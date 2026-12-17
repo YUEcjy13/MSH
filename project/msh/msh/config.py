@@ -9,6 +9,32 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# AppWorld freezes time with freezegun, which introspects every loaded module.
+# In the 0.2.0 environment we carry transformers/tokenizers without torch, and
+# transformers' lazy getattr then raises NameError while freezegun scans it.
+# Skip the ML libraries during freezegun's attribute scan; they are irrelevant
+# to AppWorld's clock.
+def _patch_freezegun_for_transformers() -> None:
+    try:
+        import freezegun.api as _freezegun_api
+    except Exception:
+        return
+    if getattr(_freezegun_api, "_msh_transformers_patch", False):
+        return
+    _original = _freezegun_api._get_module_attributes
+
+    def _safe_get_module_attributes(module):
+        name = str(getattr(module, "__name__", ""))
+        if name.startswith(("transformers", "huggingface_hub", "tokenizers", "torch")):
+            return {}
+        return _original(module)
+
+    _freezegun_api._get_module_attributes = _safe_get_module_attributes
+    _freezegun_api._msh_transformers_patch = True
+
+
+_patch_freezegun_for_transformers()
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RSI_ROOT = PROJECT_ROOT.parent.parent
 DATA_ROOT = RSI_ROOT / "dataset" / "appworld"
