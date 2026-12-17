@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-18（B2 正式 warm-start 完成；全量闭环已提交）
+
+- 在 `root_msh` + `splits_manifest_b2.json` 上完成 B2 warm-start：train 174 条（官方 90 + 扩展 84）。
+- base Qwen3-4B rollout：处理 170/174，TGC 21.8%、tgc_loaded 22.5%，导出 38 条成功轨迹。
+- 3 epoch LoRA SFT 完成，loss 0.137，adapter：`project/msh/runs/b2/warmstart_adapter`。
+- 修复 rollout worker 污染：`max_tasks_per_child=1`；SFT 前硬停 vLLM，解决同卡 OOM。
+- 已提交全量闭环作业 `1979579`（gpuB）：174 train 诊断/修复 → SFT → 63 dev_val → 84 dev_sel θ0/θ1 2×2；因 GPU 队列预计凌晨起跑。
+
 ### 2026-12-17（GPT 审查修复；B 线扩到 30 族 × 6 条 = 180）
 
 - 逐条核对 `document/GPT-advice/analysis_2026-12-17.md`：H1、H2、H4、H5、M1、M11、M13、M14 属实并修复；H3（L4 audit_ok）是方法定义的高档帮助，不是 prompt 泄漏，保留并说明；κ 按 token 归一化与方法文档一致，列为 RQ1 消融而不是代码 bug。
