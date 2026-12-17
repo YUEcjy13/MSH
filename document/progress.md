@@ -470,6 +470,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - B 线修复：s7 group 检查先取 Payment 变更；e2/f5 末尾换行容忍；5e 排序/分隔符写明；s6 四舍五入写明；t1/t2 改为专用项目；t3 只点名两个新建项目；所有受影响任务重新生成。
 - B 线扩量：全部 30 族统一为 6 条，共 180 条（train 48 / dev 66 / eval 66）。路径、标签、marker、标题等参数随机化后，指令唯一率 167/180 = 92.8%，初始状态哈希 180/180 唯一；新增 `scripts/audit_b2_diversity.py`。
 - 参考解 180/180、split/generator/语义/参考解 API/多样性审计均 `errors=[]`；5 对高 API 重叠中 4 对同 split，4c/9a 为显式 transfer。
+- 已提交并推送到 GitHub `main`，commit `72fab27`（GPT 审查修复与 180 条数据）。
 - 文档：新增 `document/gpt_advice_response_20261217.md`；`appworld_ext.md`、`README.md` 更新到 180 条。30 族各 1 条校准完成：学生 12/30 = 40.0%（easy 3/6、medium 6/16、hard 3/8），教师 30/30；7b 首次失败为末尾换行误拒，修复后重跑成功。1 条/族无法区分 medium/hard。
 
 ### 2026-12-17（扩展数据第四批 10 族完成，20→30）
