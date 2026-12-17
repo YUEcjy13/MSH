@@ -43,7 +43,8 @@ def main() -> None:
     if a.task_ids:
         ids = [x for x in a.task_ids.split(",") if x]
     else:
-        manifest = json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())
+        from msh.splits import load_splits
+        manifest = load_splits()
         ids = list(manifest[a.split])
         if a.n:
             ids = ids[:a.n]

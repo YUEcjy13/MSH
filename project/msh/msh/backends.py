@@ -121,7 +121,8 @@ class EvaluationBackend:
     def _ids(self, split: str) -> list[str]:
         if split in self.split_ids:
             return self.split_ids[split]
-        manifest = json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())
+        from msh.splits import load_splits
+        manifest = load_splits()
         return list(manifest[split])
 
     def evaluate(self, theta_path: str, harness: DeploymentHarness, split: str) -> dict:

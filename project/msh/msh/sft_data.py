@@ -13,6 +13,7 @@ from pathlib import Path
 
 from msh.component_data import clean_sft_record
 from msh.harness import DeploymentHarness
+from msh.splits import splits_path
 from msh.splice import to_sft_record
 from msh.trace import Trajectory
 
@@ -95,7 +96,7 @@ def build_round_data(warmstart_path: str | Path, repairs: list[dict],
 
 def load_split_map(path: str | Path | None = None) -> dict[str, str]:
     from msh.config import PROJECT_ROOT
-    p = Path(path) if path is not None else PROJECT_ROOT / "manifests" / "splits_manifest.json"
+    p = Path(path) if path is not None else splits_path()
     m = json.loads(Path(p).read_text())
     out = {}
     for split in ("train", "dev_val", "dev_sel", "test_normal", "test_challenge"):

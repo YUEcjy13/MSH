@@ -33,7 +33,8 @@ def main() -> None:
 
     store = ArtifactStore(a.out_root or None)
     rd = store.round_dir(a.run_id, a.round)
-    manifest = json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())
+    from msh.splits import load_splits
+    manifest = load_splits()
     ids = [x for x in a.task_ids.split(",") if x] or list(manifest[a.split])
     harness = DeploymentHarness.load(a.harness_json) if a.harness_json else DeploymentHarness()
     rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed, model_name=a.alias)

@@ -116,7 +116,8 @@ def main() -> None:
 
     from msh.config import PROJECT_ROOT
 
-    split_ids = json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())[a.split]
+    from msh.splits import load_splits
+    split_ids = load_splits()[a.split]
     rec_a = _load(a.src)
     m_a = _metrics(rec_a, split_ids)
     result = {"split": a.split, "src": a.src,

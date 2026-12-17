@@ -41,8 +41,17 @@ def main() -> None:
     routing = json.loads(Path(a.routing).read_text()) if a.routing else store.read_json(a.run_id, f"round_{a.round:03d}/routing.json")
     harness = DeploymentHarness.load(a.harness_json) if a.harness_json else DeploymentHarness()
     internal = {k for k, v in routing.items() if v == "internalize"}
-    reps = [r for r in repairs if routing.get(str(r.get("category") or "unlocated"), "defer") == "internalize"]
-    cluster_by_task = {str(r.get("task_id")): str(r.get("category") or "unlocated") for r in reps}
+    catalog = store.read_json(a.run_id, f"round_{a.round:03d}/catalog.json") or {}
+    cluster_by_repair = {}
+    for cluster in catalog.get("clusters", []):
+        cid = str(cluster.get("id"))
+        for item in cluster.get("evidence", []):
+            cluster_by_repair[(str(item.get("task_id")), str(item.get("category") or "unlocated"))] = cid
+    def cid_for(r):
+        key = (str(r.get("task_id")), str(r.get("category") or "unlocated"))
+        return cluster_by_repair.get(key, key[1])
+    reps = [r for r in repairs if routing.get(cid_for(r), "defer") == "internalize"]
+    cluster_by_task = {str(r.get("task_id")): cid_for(r) for r in reps}
     tb = SubprocessTrainingBackend(
         python=a.python or __import__("sys").executable,
         warmstart_path=a.warmstart,

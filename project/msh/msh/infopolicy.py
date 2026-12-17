@@ -36,7 +36,8 @@ REFERENCE_SPLITS = ("train", "dev_val")
 
 
 def _reference_ids() -> set[str]:
-    sp = json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())
+    from msh.splits import load_splits
+    sp = load_splits()
     return {t for s in REFERENCE_SPLITS for t in sp[s]}
 
 

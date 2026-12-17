@@ -103,7 +103,8 @@ def main() -> None:
     if a.task_ids:
         ids = [t for t in a.task_ids.split(",") if t]
     else:
-        ids = select_ids(json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())[a.split],
+        from msh.splits import load_splits
+        ids = select_ids(load_splits()[a.split],
                          a.n, a.per_scenario, a.rotate_tasks)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

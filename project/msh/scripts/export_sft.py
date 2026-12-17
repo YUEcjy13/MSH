@@ -65,7 +65,8 @@ def main() -> None:
     from msh.splice import to_sft_record
     from msh.trace import Trajectory
 
-    split_ids = set(json.loads((PROJECT_ROOT / "manifests" / "splits_manifest.json").read_text())[a.split])
+    from msh.splits import load_splits
+    split_ids = set(load_splits()[a.split])
     paths = sorted(glob.glob(f"{a.src}/*.json"))
     rows, skipped, errors = [], 0, 0
     for p in paths:
