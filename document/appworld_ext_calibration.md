@@ -112,7 +112,19 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 | q1c4e7f | 成功 | 13 |
 | v1e6c3a | 成功 | 10 |
 
-第三批学生 smoke 作业 `1977340` 已提交到 gpuB，仍等待资源；完成后补充学生结果。
+第三批学生 smoke 已在 gpuB 的 `1977340` 上完成（H100，1 条/族）：
+
+| 族 | 学生结果 | 步数 | stop reason | 教师结果 |
+|---|---|---:|---|---|
+| t2d5e8a | 成功 | 12 | completed | 成功 |
+| f4a7c2d | 失败 | 7 | completed | 成功 |
+| s7b3d6e | 失败 | 9 | completed | 成功 |
+| q1c4e7f | 成功 | 12 | completed | 成功 |
+| v1e6c3a | 成功 | 10 | completed | 成功 |
+
+第三批学生 **3/5**；教师 **5/5**。这是 1 条/族 smoke，不能作为族级难度结论。
+
+监控问题：作业在 gpuB 排队时间超过 monitor 的 30 分钟有效期，monitor 先过期，作业随后才启动；结果文件完整落盘，不是作业失败。
 
 ## 4. 初步解释
 
