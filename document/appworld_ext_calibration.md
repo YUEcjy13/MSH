@@ -102,6 +102,18 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 
 之前用于监控的 monitor 在作业结束前到期/未正确送达事件，导致没有自动提示；结果文件本身已完整落盘。
 
+### 3.2 第三批 5 族的 teacher smoke
+
+| 族 | teacher 结果 | 步数 |
+|---|---|---:|
+| t2d5e8a | 成功 | 12 |
+| f4a7c2d | 成功 | 13 |
+| s7b3d6e | 成功 | 13 |
+| q1c4e7f | 成功 | 13 |
+| v1e6c3a | 成功 | 10 |
+
+第三批学生 smoke 作业 `1977340` 已提交到 gpuB，仍等待资源；完成后补充学生结果。
+
 ## 4. 初步解释
 
 1. **难度排序方向正确**：学生 easy 33.3% > medium 16.7% > hard 0%，但样本量很小，不能给出置信区间或稳定结论。
