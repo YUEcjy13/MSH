@@ -73,6 +73,6 @@ GPT 对 A 线统计功效的判断基本成立：dev_sel 30 题、单次 SD 约 
 | 实例级检查不足 | 新增 `audit_b2_instances.py`：180/180 实例结构完整、目标列表非空、no-op 被拒绝 |
 | 版本/暴露不可追溯 | 新增 `b2_snapshot.json`（任务/评测哈希、AppWorld 与 MSH commit）和 `b2_exposure_ledger.json`（当前仅 calibration_smoke，无训练/选择暴露） |
 | 能力标签与跨应用缺口 | 增加 `capability_primary/secondary`；跨应用仍只有 2/30，明确列为 P1 缺口，不在本轮无证据批量生成 |
-| 完整校准 | 已提交 30 族 × 3 实例 × 2 rollout seed 的学生作业和 30 族 × 3 实例教师作业；结果写入 `appworld_ext_calibration.md` |
+| 完整校准 | 协议与汇总脚本已就绪（30 族 ×3 实例 ×2 seed 学生、30 族 ×3 实例教师）；本轮 GPU 队列/V100 速度不足以跑完，已取消排队作业，当前只有每族 1 条的 30 条 smoke，未冒充完整校准 |
 
 仍未完成、不能宣称已完成：结构性不同的第二类合法替代解、h2 外部 oracle 交叉验证、独立 final 冻结、正式多轮等预算实验。完整校准若尚未跑完，文档会保留“进行中”标记，不把 30 条 smoke 冒充 180 条结论。

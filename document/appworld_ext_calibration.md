@@ -4,7 +4,7 @@
 >
 > 边界：全部使用 AppWorld 0.2.0.dev0 开发 root 中的扩展任务；**未读取官方 test_normal / test_challenge**；未训练模型、未做 SFT。
 >
-> 当前版本：2026-12-17 重新生成 30 族、每族 6 条后的第一次全量校准。每族只取 `_1` 一条，共 30 条；样本量很小，不能给出族级置信区间。
+> 当前版本：2026-12-17 重新生成 30 族、每族 6 条后的初步校准。每族只取 `_1` 一条，共 30 条；样本量很小，不能给出族级置信区间。
 
 ## 1. 实验配置
 
@@ -43,6 +43,24 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 | DeepSeek-V4.1-Flash | 30/30 | 100% | 6/6 | 16/16 | 8/8 |
 
 学生失败 18 条，全部 `stop_reason=completed`：不是不会调用 `complete_task`，而是状态副作用、目标集合、排序/格式或计算错误。教师唯一一次失败是 7b 的末尾换行误拒；修复 verifier 后重跑成功（12 步）。
+
+## 2.1 完整校准（尚未完成）
+
+完整协议已写入 `scripts/summarize_calibration_90.py` 和本节：学生 30 族 × 3 个实例 × 2 个 rollout seed（180 次），教师 30 族 × 3 个实例（90 次）。本轮 GPU 队列与 V100 速度不足以在数据冻结阶段跑完，已取消排队作业，避免占用正式实验资源；当前只保留每族 1 条的 30 条 smoke。
+
+跑完整校准时使用：
+
+```bash
+# 学生，seed 100 / 101 各一个作业；task ids 为每族 _1.._3
+CALIB_OUT=$BASE/runs/ext30_calib_student_90_s100 CALIB_SEED=100 ... sbatch ...
+CALIB_OUT=$BASE/runs/ext30_calib_student_90_s101 CALIB_SEED=101 ... sbatch ...
+# 教师
+... --task-ids <30 families x 3> --out runs/ext30_calib_teacher_90 --seed 100
+# 汇总
+$BASE/env/bin/python $BASE/scripts/summarize_calibration_90.py   --student-dirs runs/ext30_calib_student_90_s100,runs/ext30_calib_student_90_s101   --teacher-dir runs/ext30_calib_teacher_90 --out runs/ext30_calib_90_summary.json
+```
+
+下面的 30 条结果只是初步可解性 smoke，不能替代 3×2 校准，也不能把两者混合统计。
 
 ## 3. 逐族结果
 
