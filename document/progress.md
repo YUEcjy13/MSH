@@ -463,6 +463,17 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-17（扩展数据第四批 10 族完成，20→30）
+
+- 新增最后 10 族，当前 **30 族 / 102 条**：`f5c8a3d` CSV 分 region + 汇总、`f6d9b4e` manifest 重命名、`s8e1f6a` Splitwise 支出更正、`q2b7e4c` Spotify 歌手清理、`v2f7a2d` Venmo 条件批准、`s9c2f7d` Splitwise 复合键去重、`t3e8b5a` Todoist 跨项目逾期、`t4f9c6b` Todoist 标签评论、`p6b3d8f` 手机标签闹钟删除、`t5a2c7e` Todoist 标签完成。
+- 难度分布：easy 6 族/24 条、medium 16 族/54 条、hard 8 族/24 条；split 为 train 8 族/30 条、dev 11 族/36 条、eval 11 族/36 条。
+- 最后 10 族均 3 条实例，参考解、no-op、5 个负例、1 个合法替代解通过；p6 初版只有 4 个负例，补 `relabel_decoy` 后达到 5 个并重跑通过。
+- 30 族全量审计：`validation_passed=102/102`，split/generator/语义/参考解 API 均 `errors=[]`；语义审计仅保留 4c 的显式 transfer warning。
+- 淘汰记录：p5 闹钟时刻平移、f7 文件压缩、q3 Spotify liked 清理均因 setup/verifier 不稳定移除，未进入统计。
+- 最后 10 族尚未做学生/教师校准；前 20 族已有 smoke（学生 38 条、教师 20 条），不能外推。
+- 文档已更新到 30 族/102 条：`document/appworld_ext.md`、根 `README.md`；最后 10 个 generator 已复制到 `extension/appworld-dev/custom_generators/`。
+- 产物：`manifests/{b2_task_manifest,b2_split_manifest,family_metadata,semantic_family_audit,reference_solution_audit,custom_generator_audit}.json`、`logs/ext30_*`。
+
 ### 2026-12-17（项目快照上传 GitHub）
 
 - 新建根 `README.md` 和 `.gitignore`，只上传代码、文档、配置和小型审计清单；不上传模型、数据、envs、runs、adapter、PDF、`.env` 和 `.ssh`。

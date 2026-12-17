@@ -42,6 +42,16 @@ FAMILY_SPLITS = {
     "s7b3d6e": "eval",
     "q1c4e7f": "eval",
     "v1e6c3a": "dev",
+    "f5c8a3d": "train",
+    "f6d9b4e": "dev",
+    "s8e1f6a": "eval",
+    "q2b7e4c": "eval",
+    "v2f7a2d": "dev",
+    "s9c2f7d": "eval",
+    "t3e8b5a": "eval",
+    "t4f9c6b": "dev",
+    "t5a2c7e": "dev",
+    "p6b3d8f": "train",
 }
 # cf6abd2 is an official-generator smoke/reference family.  Its task ids can
 # collide with official dataset ids, so it lives in tasks_reference/, not here.

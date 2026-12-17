@@ -161,24 +161,24 @@ pilot 结果：
 
 | 项 | 数量 |
 |---|---:|
-| 模板族 | 20 |
-| 任务 | 72 |
-| easy | 4 族 / 18 条 |
-| medium | 10 族 / 36 条 |
-| hard | 6 族 / 18 条 |
-| train / dev / eval | 6 / 7 / 7 族，各 24 条 |
+| 模板族 | 30 |
+| 任务 | 102 |
+| easy | 6 族 / 24 条 |
+| medium | 16 族 / 54 条 |
+| hard | 8 族 / 24 条 |
+| train / dev / eval | 8 / 11 / 11 族，30 / 36 / 36 条 |
 
 质量审计：
 
 ```text
-validation_passed: 72/72
+validation_passed: 102/102
 split audit: errors=[]
 generator audit: errors=[]
 semantic/difficulty audit: errors=[]
-reference solution audit: 72/72 errors=[]
+reference solution audit: 102/102 errors=[]
 ```
 
-主要新增能力包括：Todoist 任务/日期/标签维护、文件系统归档/内容去重/恢复、手机闹钟/联系人、Splitwise 结算/退款/重复支付、Spotify 播放列表合并、Venmo 条件支付请求。
+主要新增能力包括：Todoist 任务/日期/标签/评论维护、跨项目逾期、文件系统归档/CSV 变换/内容去重/恢复、手机闹钟/联系人、Splitwise 结算/退款/支出更正/去重、Spotify 播放列表合并与歌手清理、Venmo 条件支付请求。
 
 详细设计、每个族题面、verifier、负例和 split 见：
 
@@ -215,8 +215,8 @@ extension/appworld-dev/manifests/reference_solution_audit.json
 1. A 线 lr5e5 仍是 candidate，不是确认有效；置信区间跨零。
 2. 正式晋升必须使用 dev_sel 上的配对场景 bootstrap CI 下界 > 0；训练成功不等于接受。
 3. 旧 0.1.3 adapter、轨迹和 F0 不能直接迁到 0.2.0；0.2.0 要重新 warm-start。
-4. B 线 20 族是扩展池，不是最终 benchmark；`eval` 族也不是最终 unseen test。
-5. 30 族目标尚未冻结；新增族必须先通过参考解、verifier、负例、替代解和语义 split 审计。
+4. B 线 30 族是扩展池，不是最终 benchmark；`eval` 族也不是最终 unseen test。
+5. 30 族 final 尚未冻结；final 必须来自池外新族，且先通过参考解、verifier、负例、替代解和语义 split 审计。
 6. 官方 0.2.0 `test_normal` / `test_challenge` 继续冻结，不参与训练、诊断或调参。
 7. 远端审阅时优先检查：
    - `project/msh/msh/repair.py`：单步/迭代修复、κ 选择；

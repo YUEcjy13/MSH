@@ -160,6 +160,40 @@
       "semantic_family": "file_system_content_dedupe",
       "transfer_ok": false
     },
+    "f5c8a3d": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_train",
+      "final_eligible": false,
+      "scores": [
+        2,
+        1,
+        2,
+        2,
+        1,
+        2,
+        1,
+        0
+      ],
+      "semantic_family": "file_system_csv_transform",
+      "transfer_ok": false
+    },
+    "f6d9b4e": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "final_eligible": false,
+      "scores": [
+        2,
+        1,
+        2,
+        0,
+        1,
+        2,
+        1,
+        0
+      ],
+      "semantic_family": "file_system_manifest_rename",
+      "transfer_ok": false
+    },
     "f8c2e5b": {
       "difficulty_label": "hard",
       "evaluation_role": "ext_train",
@@ -262,6 +296,23 @@
       "semantic_family": "phone_contact_merge",
       "transfer_ok": false
     },
+    "p6b3d8f": {
+      "difficulty_label": "easy",
+      "evaluation_role": "ext_train",
+      "final_eligible": false,
+      "scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_family": "phone_alarm_delete",
+      "transfer_ok": false
+    },
     "q1c4e7f": {
       "difficulty_label": "medium",
       "evaluation_role": "pilot_eval",
@@ -277,6 +328,23 @@
         0
       ],
       "semantic_family": "spotify_playlist_merge",
+      "transfer_ok": false
+    },
+    "q2b7e4c": {
+      "difficulty_label": "medium",
+      "evaluation_role": "pilot_eval",
+      "final_eligible": false,
+      "scores": [
+        2,
+        1,
+        2,
+        0,
+        2,
+        2,
+        1,
+        0
+      ],
+      "semantic_family": "spotify_artist_cleanup",
       "transfer_ok": false
     },
     "s6d9a3f": {
@@ -313,6 +381,40 @@
       "semantic_family": "splitwise_payment_dedupe",
       "transfer_ok": false
     },
+    "s8e1f6a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "pilot_eval",
+      "final_eligible": false,
+      "scores": [
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_family": "splitwise_expense_correction",
+      "transfer_ok": false
+    },
+    "s9c2f7d": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "final_eligible": false,
+      "scores": [
+        2,
+        2,
+        2,
+        1,
+        1,
+        2,
+        2,
+        1
+      ],
+      "semantic_family": "splitwise_expense_dedupe",
+      "transfer_ok": false
+    },
     "t1a4c7e": {
       "difficulty_label": "easy",
       "evaluation_role": "ext_train",
@@ -347,6 +449,57 @@
       "semantic_family": "todoist_priority_triage",
       "transfer_ok": false
     },
+    "t3e8b5a": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "final_eligible": false,
+      "scores": [
+        2,
+        2,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1
+      ],
+      "semantic_family": "todoist_multiproject_triage",
+      "transfer_ok": false
+    },
+    "t4f9c6b": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "final_eligible": false,
+      "scores": [
+        2,
+        2,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_family": "todoist_task_comments",
+      "transfer_ok": false
+    },
+    "t5a2c7e": {
+      "difficulty_label": "easy",
+      "evaluation_role": "ext_dev_sel",
+      "final_eligible": false,
+      "scores": [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_family": "todoist_complete_label",
+      "transfer_ok": false
+    },
     "v1e6c3a": {
       "difficulty_label": "medium",
       "evaluation_role": "ext_dev_sel",
@@ -362,6 +515,23 @@
         0
       ],
       "semantic_family": "venmo_request_deny",
+      "transfer_ok": false
+    },
+    "v2f7a2d": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "final_eligible": false,
+      "scores": [
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_family": "venmo_request_approval",
       "transfer_ok": false
     }
   },

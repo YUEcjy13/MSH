@@ -1,14 +1,16 @@
-# AppWorld 9 族扩展数据：学生/教师小规模校准 smoke
+# AppWorld 扩展数据：学生/教师小规模校准 smoke
 
 > 目的：在修订后的 9 族扩展数据上做一次**小规模**学生/教师校准，检查任务难度层次和可解性，不把结果当作 MSH 方法有效性证据。
 >
 > 边界：全部使用 AppWorld 0.2.0.dev0 开发 root 中的扩展任务；**未读取官方 test_normal / test_challenge**；未训练模型、未做 SFT。
+>
+> 覆盖汇总（2026-12-17）：前 20 族已完成 smoke，学生 9/38 = 23.7%（第一批 5/27、第二批 1/6、第三批 3/5），教师 18/20 = 90%（7/9、6/6、5/5）。最后 10 族尚未校准；所有比例都只是 1–3 条/族的 smoke，无置信区间，不能外推为族级或 30 族结论。
 
 ## 1. 实验配置
 
 | 项 | 值 |
 |---|---|
-| 数据 | 前 9 族扩展任务；第二批 6 族和第三批 5 族尚未完成学生校准 |
+| 数据 | 前 20 族扩展任务；第一批 3 条/族，第二、三批各 1 条/族；最后 10 族未校准 |
 | 学生 | Qwen3-4B-Instruct-2507，本地 vLLM 0.10.2，bf16，temperature 0.2 |
 | 教师 | DeepSeek-V4.1-Flash（火山方舟），thinking enabled，reasoning effort low |
 | Harness | AppWorld 0.2.0 官方风格 simplified ReAct code prompt，最多 25 步 |

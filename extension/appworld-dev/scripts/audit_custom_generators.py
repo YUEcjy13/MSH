@@ -40,6 +40,16 @@ NEGATIVE_LOGS = {
     "s7b3d6e": "logs/negative_verifier_splitwise_payment_dedupe.log",
     "q1c4e7f": "logs/negative_verifier_spotify_merge.log",
     "v1e6c3a": "logs/negative_verifier_venmo_request_deny.log",
+    "f5c8a3d": "logs/negative_verifier_file_csv_split.log",
+    "f6d9b4e": "logs/negative_verifier_file_manifest_rename.log",
+    "s8e1f6a": "logs/negative_verifier_splitwise_expense_correct.log",
+    "q2b7e4c": "logs/negative_verifier_spotify_artist_cleanup.log",
+    "v2f7a2d": "logs/negative_verifier_venmo_request_approve.log",
+    "s9c2f7d": "logs/negative_verifier_splitwise_expense_dedupe.log",
+    "t3e8b5a": "logs/negative_verifier_todoist_multiproject_overdue.log",
+    "t4f9c6b": "logs/negative_verifier_todoist_comment.log",
+    "p6b3d8f": "logs/negative_verifier_phone_alarm_delete.log",
+    "t5a2c7e": "logs/negative_verifier_todoist_complete_label.log",
 }
 
 

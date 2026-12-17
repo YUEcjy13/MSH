@@ -98,6 +98,30 @@
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_dedupe.py",
       "task_count": 3
     },
+    "f5c8a3d": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "train",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_file_csv_split.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_csv_split.py",
+      "task_count": 3
+    },
+    "f6d9b4e": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "dev",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_file_manifest_rename.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_manifest_rename.py",
+      "task_count": 3
+    },
     "f8c2e5b": {
       "code_checks": {
         "validate_evaluation_code": "pass",
@@ -170,6 +194,18 @@
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_phone_contact_merge.py",
       "task_count": 3
     },
+    "p6b3d8f": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "train",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_phone_alarm_delete.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_phone_alarm_delete.py",
+      "task_count": 3
+    },
     "q1c4e7f": {
       "code_checks": {
         "validate_evaluation_code": "pass",
@@ -180,6 +216,18 @@
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_spotify_merge.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_spotify_merge.py",
+      "task_count": 3
+    },
+    "q2b7e4c": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "eval",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_spotify_artist_cleanup.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_spotify_artist_cleanup.py",
       "task_count": 3
     },
     "s6d9a3f": {
@@ -206,6 +254,30 @@
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_payment_dedupe.py",
       "task_count": 3
     },
+    "s8e1f6a": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "eval",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_splitwise_expense_correct.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_expense_correct.py",
+      "task_count": 3
+    },
+    "s9c2f7d": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "eval",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_splitwise_expense_dedupe.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_expense_dedupe.py",
+      "task_count": 3
+    },
     "t1a4c7e": {
       "code_checks": {
         "validate_evaluation_code": "pass",
@@ -230,6 +302,42 @@
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_triage.py",
       "task_count": 3
     },
+    "t3e8b5a": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "eval",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_multiproject_overdue.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_multiproject_overdue.py",
+      "task_count": 3
+    },
+    "t4f9c6b": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "dev",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_comment.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_comment.py",
+      "task_count": 3
+    },
+    "t5a2c7e": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "dev",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_complete_label.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_complete_label.py",
+      "task_count": 3
+    },
     "v1e6c3a": {
       "code_checks": {
         "validate_evaluation_code": "pass",
@@ -240,6 +348,18 @@
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_venmo_request_deny.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_venmo_request_deny.py",
+      "task_count": 3
+    },
+    "v2f7a2d": {
+      "code_checks": {
+        "validate_evaluation_code": "pass",
+        "validate_setup_code": "pass",
+        "validate_solution_code": "pass"
+      },
+      "family_split": "dev",
+      "issues": [],
+      "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_venmo_request_approve.log",
+      "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_venmo_request_approve.py",
       "task_count": 3
     }
   },
