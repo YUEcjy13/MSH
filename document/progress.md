@@ -476,7 +476,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - f6 教师首轮是 429 限流而非任务失败；calibrate 脚本把 429 重试从 5 次扩到 8 次，重跑 f6 成功（11 步）。
 - 文档已更新到 30 族/102 条：`document/appworld_ext.md`、根 `README.md`；最后 10 个 generator 已复制到 `extension/appworld-dev/custom_generators/`。
 - 产物：`manifests/{b2_task_manifest,b2_split_manifest,family_metadata,semantic_family_audit,reference_solution_audit,custom_generator_audit}.json`、`logs/ext30_*`。
-- 已提交并推送到 GitHub `main`（30 族最终提交，远端 head 已核对）。
+- 已提交并推送到 GitHub `main`，commit `6ce9e98`（30 族最终提交，远端 head 已核对）。
 
 ### 2026-12-17（项目快照上传 GitHub）
 
