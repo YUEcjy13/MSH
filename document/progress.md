@@ -1,0 +1,1215 @@
+# RSI 项目进展（progress.md）
+
+> 本文件记录项目必须遵守的规则、开发机环境和进展。进展日志按时间倒序，最新的在最上面。
+>
+> **新服务器上的 agent：先完整读 §M（迁移注意事项），再读 §0 规则和 §2 状态。** §1 描述的是旧开发机，不是你所在的机器。
+
+## M. 迁移注意事项（2026-11-16 整理，新服务器上的 agent 必读）
+
+> 读者是新 GPU 服务器上、没有旧对话记忆的 agent。读完本节应当知道：项目在做什么、为什么迁移、做到了哪一步、没带过来的资源去哪里拿、怎样还原环境、下一步做什么、内网怎么联网、用户有哪些固定要求。本节之后的 §0–§3 是旧机器上的原始记录，保留不动，只在必要处补注。
+
+### M.1 为什么迁移
+
+- 旧开发机 `cjy.bcc-szzj.baidu.com`：4 核 CPU、15G 内存、**没有 GPU**，CentOS 7.5，glibc 2.17。
+- P0 链路已在旧机器上搭通，剩下的工作有两件只能在 GPU 上做：
+  1. **修复距离 $\kappa$ 的打分。** 需要学生模型在 1–4 万 token 的 AppWorld 上下文上做 teacher-forcing 前向，求修复动作的对数概率。CPU 上即使只保留动作位置的 logits，注意力计算也会 OOM（§2.3）。
+  2. **真正的学生模型。** 研究用的学生是本地 Qwen3-4B-Instruct-2507，需要 vLLM 推理服务、SFT warm-start 和多轮 LoRA-SFT。P0 只能用 API 模型 deepseek-v4-flash 临时充当学生，它在 train 上 TGC 77.8%，失败分布与 Qwen3-4B 完全不同，**P0 的统计数字不能用于研究结论**。
+- 用户决定（2026-11-06）：旧机器停止跑实验，后续工作全部在 GPU 服务器上进行。
+
+### M.2 项目背景
+
+- **用户**：百度健康的 agent 策略工程师实习生。业务侧的团队项目是"基于 Agentic Loop 的百看内容自进化策略架构"，相关代码和文档在旧机器的 `~/research`、`~/baidu/health/med_new_search`，**与本项目无关，不迁移**。
+- **本项目 `rsi`**（recursive self-improvement）是用户的独立科研项目，目标是一篇关于"模型–harness 协同进化"的论文。算力和 API token 由公司提供，API 用量不设上限。
+- **方案演进**（文件都在 `document/`）：
+  1. v0.1 LAHE：用户的原始 idea（VALU 梯度对齐 + LOHI + F2S 事后转换）。文献调研后发现各组件都有先例，F2S 有三处反证，见 `idea_assessment.md`、`reference_paper.md`。
+  2. v0.2 MSH：主信号改为修复距离 $\kappa$，帮助只作用在经反事实验证的决定性步上。
+  3. v0.3：扩展为模型、部署 harness、教学 harness 三方协同进化，主指标为联合性能 $J(\theta,H)$。
+  4. **当前最终版（唯一继续修改的方法文档）**：`MSH_CoEvolution_Research_Proposal.md`。把已有工作的好思想融入同一个回路（§3.1 思想来源表），§12 是按用户提问写的疑问解释，其中发现的问题已并入正文（§12.7 清单）。v0.1、v0.2、v0.3 只作历史，不再修改。
+- **文献**：`paper/` 下 46 篇 PDF，分 A–H 八类，索引 `paper/README.md`，全文文本 `paper/_txt/`；逐篇笔记 `document/reading_notes/g1–g9`。最接近的工作：PSP、Harness-Zero、Self-HPO、COVE、CausalFlow、AHEAD、HAD、LEAP、HiLL、SkillScaffold、HarnessAdapt-RL、CoTrace、GEPA。
+
+### M.3 核心思想速读（细节以当前最终版方法文档为准）
+
+- **主问题**：一个能力缺口，该由模型学会（训练进权重），还是由 harness 补上（做成部署期组件）？标题 *Learn It or Scaffold It?*
+- **三个对象**：
+  - 学生模型 $\theta$：计划用 Qwen3-4B-Instruct-2507，先 SFT warm-start；备选 Qwen3-8B。
+  - 部署 harness $H$：起点 $H_0$ 是 AppWorld 官方的 simplified ReAct code agent（官方 prompt），我们在 `msh/agent.py` 重新实现。
+  - 教学 harness $\mathcal G$：定位器 + 帮助阶梯 + 泄漏过滤 + 搜索参数，教师是 deepseek-v4.1-flash。
+- **贡献 1：最小充分帮助 MSH（方案 §4）。**
+  1. 对一条失败轨迹，教师给出候选决定性步 $k$ 和替换动作；"重放前缀 → 替换这一步 → 学生无帮助续写 → 环境判定"，成功率 $\hat Q\ge\beta$ 才认定 $k^\star$。
+  2. 在 $k^\star$ 上沿帮助阶梯搜索：$L_0$ 让学生重采样，$L_1$ 只告诉"这一步会失败"，$L_2$ 约束提示，$L_3$ 机制提示（可读参考解），$L_4$ 教师直接给动作。
+  3. 修复距离 $\kappa_\ell=\mathrm{KL}(\pi^{\rm acc}_\ell\Vert\pi_\theta)$，等于依赖度加稀有度（式 (1)），也等于学生自身难度 $\log(1/p_\theta)$ 加帮助造成的扭曲（式 (1b)）。所以 $L_0$ 在预算内能修好就用 $L_0$；否则在能修好的档里选 $\hat\kappa$ 最小的。
+  4. 拼接：学生前缀 + 修复动作（删去帮助文本）+ 学生无帮助续写，环境复验成功后作为 SFT 数据，按 $\bar\kappa$ 加权。
+- **贡献 2：内化还是外化（方案 §5）。** 按失败簇统计可修复率 $\mathrm{Rep}_c$、可内化覆盖率 $\mathrm{Cov}_c$、平均修复距离 $\bar\kappa_c$、档位分布、可部署性 $\mathrm{Dep}_c$、外化收益 $\hat G^{\rm ext}_c$。$\bar\kappa_c\le\kappa_{\max}$ 时内化（训练进模型）；否则若可部署且外化收益的置信区间大于 0，就外化（做成 harness 组件）；都不满足则暂缓。可部署性判定保留 D1–D4 四个候选，在实验中比较。
+- **贡献 3：三方协同进化（方案 §6）。** 三方共享帮助画像 $\Phi$，有六条促进关系。模型学会某簇后，部署 harness 剪掉对应组件、重试曾被拒的组件、把搜索预算转向未解决的簇。教学 harness 在 $\mathcal S_{\rm val}$ 上按字典序进化：先比 $\mathrm{Cov}$，再比 $\bar\kappa$，$\mathrm{Leak}=0$ 是硬约束。每轮顺序：诊断 → 分流 → 更新模型 → 更新部署 harness → 更新教学 harness → 报告 → 停止判断（§6.6）。
+- **主指标**：联合性能 $J(\theta,H)$，即 AppWorld 留出集上的 TGC / SGC。每轮必报 $J(\theta,H_0)$ 和 2×2 交叉评测的交互项 $I_t$。
+- **已定的用户决定**：
+  - 教师 deepseek-v4.1-flash，thinking 开启，reasoning effort = low（实测这个参数几乎不影响推理长度）。
+  - 学生用机器能跑的模型；API 用量不限；同意下载所需模型和数据。
+  - 参考解对 train 与 dev_val 开放（方案 A），dev_sel 与测试集关闭，由 `msh/infopolicy.py` 强制。
+  - 数据按场景切分：train 90 题 / 30 场景；dev 57 / 19，拆为 dev_val（9 场景，只给教学 harness）和 dev_sel（10 场景，接受检验与选 checkpoint）；test_normal 168 / 56、test_challenge 417 / 139 只在方法锁定后报告一次。种子 20261106，见 `project/msh/manifests/splits_manifest.json`。
+  - 写方案不做过度防御：与已有工作有重叠很正常，重点是把好思想串成逻辑清晰的整体，加入我们的新理解。
+
+### M.4 进度（截至 2026-11-16）
+
+| 部分 | 状态 |
+|---|---|
+| 方案 | 当前最终版定稿，约 1130 行；§12 已并入正文，公式格式检查通过 |
+| P0 计划 `plan_P0.md` | T0–T6、T9、T11 完成；T7（$\kappa$）、T8（拼接）代码与单元测试完成，但没在真实修复上跑过；T10 端到端演练未完成。详表见 §2.2，调试中得到的事实见 §2.3 |
+| 代码 `project/msh/` | 17 项测试在旧机器上全部通过（2026-11-16） |
+| 已有运行结果 | `runs/rollout_train_r0/`：train 90 题的 API 学生轨迹（91 个文件，含 20 条失败）；`runs/repair_debug*`：单条轨迹 22cc237_2 的修复调试，$L_0$ 修好后在 $\kappa$ 打分处 OOM；`runs/smoke`：冒烟测试。换学生后这些只能用于调试 |
+
+2026-11-16 为迁移做的小改动：
+- `msh/counterfactual.py`：续写子进程原来写死旧机器的 python 路径，改为当前解释器 `sys.executable`，可用环境变量 `MSH_PYTHON` 覆盖。
+- `msh/config.py`：教师与 API 学生的代理原来写死，改为默认 `http://agent.baidu.com:8891`、可用 shell 环境变量 `MSH_PROXY` 覆盖（`MSH_PROXY=""` 表示直连；在 import 时读取，写进 `.env` 无效）。
+- `manifests/environment_manifest.json`：补齐参考仓库的 URL 与 SHA、模型的 HF 仓库名；新增 `manifests/requirements_p0_cpu.txt`（旧机器 venv 的 pip freeze，CPU 版 torch，只作参考）。
+- 项目内所有路径都由 `msh/config.py` 按代码位置推出（`RSI_ROOT = project/msh/../..`），没有写死的绝对路径。`README.md`、`environment_manifest.json` 和 `dataset/`、`model/` 下的下载脚本里出现的 `/home/work/...` 是旧机器路径，新机器上照实际路径替换。
+
+### M.5 迁移包内容与未迁移的资源
+
+**迁移包**：旧机器 `/home/work/rsi-backup`，目录结构和命名与 `rsi` 完全相同。放到新服务器后改名回 `rsi`。旧机器上 `rsi/dataset`、`rsi/model` 是指向外部存储的软链接，迁移包里是普通目录，只放了下载脚本。
+
+| 目录 | 迁移包里有 | 没放进来（在新机器上获取） |
+|---|---|---|
+| `code/` | 空目录 | 3 个参考仓库（共 182M），见下表 |
+| `dataset/` | `appworld/.tmp/dl.sh`、`pdl.sh` 两个下载脚本及日志 | AppWorld 数据 0.1.0（解包后 194M）；`appworld/experiments/outputs/`（`appworld verify` 的产物，15M，可再生） |
+| `document/` | 全部 | — |
+| `model/` | `logs/dl_models.sh` 下载脚本及日志 | Qwen3-0.6B（1.5G）、Qwen3-1.7B（3.8G）、Qwen3-4B-Instruct-2507（7.6G） |
+| `paper/` | 全部：46 篇 PDF、`_txt/`、`README.md`（共 89M） | — |
+| `project/` | `msh/` 的代码、prompts、tests、manifests、runs、`.env`、`.gitignore`、`README.md` | `__pycache__`、`.pytest_cache`；venv（1.4G，不能跨机器复用，需重建） |
+
+`project/msh/.env`（权限 600）里有火山方舟的 API key，已随包带上。迁移包要走安全渠道传输，不要放进 git 仓库或公共位置。
+
+**旧机器上的原始位置**（如果能直接从旧机器拷贝，比重新下载快）：
+
+| 资源 | 旧机器路径 |
+|---|---|
+| 参考代码 | `/home/work/rsi/code/<仓库目录>` |
+| AppWorld 数据 | `/home/work/cloud/rsi/dataset/appworld/data`（`rsi/dataset` 指向 `/home/work/cloud/rsi/dataset`） |
+| 模型权重 | `/home/work/cloud/rsi/model/<模型名>`（`rsi/model` 指向 `/home/work/cloud/rsi/model`） |
+| venv | `/home/work/cloud/envs/msh`，基于 `~/miniforge3/envs/research` 的 Python 3.11.18 |
+| HF 缓存 | `/home/work/cloud/hf_cache`（几乎是空的，不用拷） |
+
+**重新获取的来源与版本**：
+
+| 资源 | 还原到 | 来源 | 版本锁定 |
+|---|---|---|---|
+| AppWorld 代码仓库 | `code/StonyBrookNLP_appworld` | https://github.com/StonyBrookNLP/appworld | `42b5bcf3cd334fee33f0c37c02070a9f5807add5`（2026-09-03） |
+| Harness-Zero | `code/metaevo-ai_harness-zero` | https://github.com/metaevo-ai/harness-zero | `8697d54462e45caaa239b0a999acacd36399435b`（2026-10-26） |
+| AppWorld leaderboard（官方 agent 轨迹） | `code/StonyBrookNLP_appworld-leaderboard` | https://github.com/StonyBrookNLP/appworld-leaderboard | `e903f4aa1c0d34856219a042cb7990b556410373`（2026-11-04） |
+| AppWorld Python 包 | venv | PyPI `appworld==0.1.3.post1` | 与 manifest 一致 |
+| AppWorld 数据 | `dataset/appworld/data` | https://s3.us-west-2.amazonaws.com/appworld.dev/data-0.1.0.bundle（34280074 字节） | 数据 0.1.0；`data/tasks` 的 sha256 见 `environment_manifest.json` |
+| Qwen3-4B-Instruct-2507（主学生） | `model/Qwen3-4B-Instruct-2507` | HF `Qwen/Qwen3-4B-Instruct-2507`（也可用 hf-mirror.com 或 ModelScope） | 下载时的最新版 |
+| Qwen3-1.7B、Qwen3-0.6B（调试用小模型） | `model/Qwen3-1.7B`、`model/Qwen3-0.6B` | HF `Qwen/Qwen3-1.7B`、`Qwen/Qwen3-0.6B` | 同上 |
+
+参考代码只读，不在里面开发。AppWorld 仓库里的 `.bundle` 文件由 git-lfs 管理，旧机器 git 1.8.3 没有 lfs，所以环境用 pip 包安装，仓库 clone 只用于阅读 `experiments/` 代码。
+
+注意：manifest 里的 `tasks_sha256` 实际是 `data/datasets/` 目录（划分文件）的哈希，字段名不准确。算法：对目录下所有文件按相对路径排序，依次把"相对路径字符串 + 文件字节"喂进同一个 sha256。还原后用同样算法核对，值应为 `036deb39…024a04`。
+
+### M.6 新服务器还原步骤
+
+下面的命令以工作目录 `/home/work/rsi`、代理 `agent.baidu.com:8891` 为例，按新机器实际情况替换。每做完一步在 §3 记日志。
+
+1. **摸排新机器**，结果写进本文件（新增"新机器基本情况"一节，§1 改标为"旧开发机"）：
+   - GPU：`nvidia-smi`（卡型、显存、数量）、CUDA 驱动版本；
+   - CPU、内存、磁盘（`df -h`，确认哪块是大容量数据盘）；
+   - `ldd --version`（glibc）、python、git 版本；
+   - 网络：按 M.8 的表逐项 `curl -I -m 15` 测直连和代理。
+2. **放置迁移包**：解压并改名为 `rsi`。若有独立数据盘，像旧机器一样把 `rsi/dataset`、`rsi/model` 换成指向数据盘的软链接，先把包里的下载脚本挪过去。
+3. **Python 环境**（Python 3.11，venv 或 conda 都可，建议放数据盘）：
+   - `pip install appworld==0.1.3.post1`，再装与 GPU 驱动匹配的 CUDA 版 torch、`vllm`、`transformers`、`peft`、`accelerate`、`openai`、`httpx`、`pytest`。其余依赖参照 `project/msh/manifests/requirements_p0_cpu.txt`，不要原样安装其中的 `torch==2.6.0+cpu`。
+   - 注意 vLLM 会锁定特定的 torch 与 transformers 版本，以 vLLM 的要求为准，装完后跑一遍测试确认 transformers 版本变化没影响 `msh/kappa.py`。
+   - `appworld install`（解包 AppWorld 的应用代码到 site-packages）。
+   - glibc 低于 2.28 时，`libcst`、`greenlet` 编译会失败，加 `--only-binary=libcst,greenlet`。
+4. **AppWorld 数据**：
+   - 先试官方命令 `APPWORLD_ROOT=<rsi>/dataset/appworld appworld download data`。
+   - 太慢时（旧机器单连接约 4KB/s）用 `dataset/appworld/.tmp/pdl.sh` 的 24 路分段下载，脚本里的路径和代理按新机器修改。拼好后改名为 `data-0.1.0.bundle`，用下面的 Python 解包：
+
+```python
+import os
+from appworld.common.constants import PASSWORD, SALT
+from appworld.common.path_store import path_store
+from appworld.common.utils import unpack_bundle
+os.makedirs(path_store.data, exist_ok=True)   # 运行前 export APPWORLD_ROOT=<rsi>/dataset/appworld
+unpack_bundle(bundle_file_path="<rsi>/dataset/appworld/.tmp/data-0.1.0.bundle",
+              base_directory=path_store.root, password=PASSWORD, salt=SALT)
+```
+
+   - 校验：`ls data` 应有 `api_docs base_dbs datasets tasks version.txt`；`version.txt` 为 0.1.0；按 M.5 的算法核对哈希；`appworld verify tests`（旧机器 138 项通过）与 `appworld verify tasks`（147/147 通过）。
+5. **模型**：参照 `model/logs/dl_models.sh`，设置 `HF_HOME` 到数据盘，`hf download Qwen/Qwen3-4B-Instruct-2507 --local-dir <rsi>/model/Qwen3-4B-Instruct-2507 --exclude "*.gguf"`，小模型同理。HF 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
+6. **参考代码**：在 `code/` 下 `git clone <url> <目录名>`，再 `git checkout <SHA>`（目录名与 SHA 见 M.5）。
+7. **凭据**：
+   - 确认 `project/msh/.env` 权限为 600。需要的键：`ARK_API_KEY`、`ARK_BASE_URL=https://ark.cn-beijing.volces.com/api/v3`、`TEACHER_MODEL=ep-20261029211152-2mbnj`、`TEACHER_THINKING=enabled`、`TEACHER_REASONING_EFFORT=low`。若 `.env` 没带过来，向用户要 key，不要猜。
+   - GitHub token 不在迁移包里。需要调 GitHub API 时，请用户在新机器上建 `~/.secrets_env`（600，内容 `export GITHUB_TOKEN=...` 与 `export GH_TOKEN=...`），并在 `~/.zshrc` 末尾 `source`。
+8. **验证**：
+   - `cd <rsi>/project/msh && APPWORLD_ROOT=<rsi>/dataset/appworld PYTHONWARNINGS=ignore python -m pytest -q -p no:warnings tests/`，数据和模型都到位后应 17 项通过。只解压迁移包、还没下数据和模型时是 5 项通过、12 项跳过（2026-11-16 在旧机器上对迁移包实测），这是正常的。
+   - 跑一题冒烟：`python -m scripts.rollout --split train --n 1 --workers 1 --out runs/smoke_newhost`，确认教师、API 学生和代理都通。
+   - 更新 `environment_manifest.json` 中的 platform、python、torch（CUDA 版）、vllm 版本。
+
+### M.7 下一步怎么做
+
+还原并验证通过后，按顺序做下面的事。§2.4 是同一份清单的旧机器版本。开始每一步之前向用户简要汇报，大的设计选择先问用户。
+
+1. **换成本地学生（Qwen3-4B-Instruct-2507，vLLM 服务）。**
+   - 现状：学生在三处被调用，都写死为 API 学生 `msh.students.api_student`：`msh/worker.py`（反事实续写的子进程）、`scripts/rollout.py`（批量采样）、`scripts/repair_demo.py`（带帮助的采样，`temperature=1.0`）。
+   - 做法：在 `msh/students.py` 增加 vLLM 学生，接口与 `api_student(temperature)` 相同，返回 `(policy, meter)`；vLLM 用 OpenAI 兼容接口，`stop=["\nOutput:"]`，再加一个选择学生的参数或环境变量，三处统一切换。
+   - AppWorld 上下文 1–4 万 token，`max_model_len` 至少设到 32768，并确认模型支持这个长度。
+2. **$\kappa$ 打分改用 vLLM 的 prompt logprobs。**
+   - 现状：`msh/kappa.py` 的 `ActionScorer.logprob(messages, action)` 返回动作 token 的对数概率之和与 token 数，用 transformers 在 CPU 上做 teacher-forcing。`Repairer._kappa` 对每个被接受的动作分别算"带帮助"和"不带帮助"两次。
+   - 做法：实现同接口的 vLLM 打分器，把"chat 模板渲染后的上下文 + 动作"作为 prompt，设 `prompt_logprobs` 取动作位置的 logprob。打分模型必须与采样的学生是同一个模型、同一个温度（采样用温度 1，打分也按温度 1）。
+   - 保留 `tests/test_kappa.py`、`tests/test_scorer.py` 的等式检查：新打分器的结果要与 transformers 前向在短上下文上一致。
+3. **SFT warm-start**：让 Qwen3-4B 在 AppWorld 上的 TGC 达到 15–30%（未训练时 test-normal 约 5.4，见 PSP Table 1）。用 LoRA（peft）。数据来源**待用户决定**：教师轨迹、Harness-Zero 式审查数据、leaderboard 中官方 agent 的轨迹，见方案 §10。只能用 train 的数据。
+4. **补齐 `msh/profile.py`**：可修复率 $\mathrm{Rep}_c$ 与可内化覆盖率 $\mathrm{Cov}_c$ 分开记，外化收益、关联组件、行为保留率、跨轮历史，以及跨轮簇目录（方案 §5.1、§6.2、§12.1–12.2）。
+5. **完成 T10 端到端演练**：用 warm-start 后的学生在 train 上采样，取 10–20 个失败状态跑完整链路（定位 → 反事实验证 → 阶梯 → $\kappa$ → 拼接 → 复验）。报告：每个状态的环境步数、学生与教师 token、耗时、档位分布、$\hat\kappa$、拼接复验通过率。单独统计"步数耗尽型失败"，并考虑把采样步数上限从 30 调到 40（`--max-steps`）。
+6. **进入 P1 描述研究**（GPU 推理，不训练，方案 §7.6）：统计单步可修复率、档位分布、$\hat\kappa$ 形状、簇分布与可部署性、评测噪声。第一道 Go/No-Go：单步可修复率 $\ge30\%$，否则启用迭代修复（§4.7）重新评估。之后是 P2（RQ1，MSH 对比固定档位）、P3（RQ2，分流）、P4（RQ3，三方系统）。
+
+**仍待用户决定的事**：GPU 规格与数量；warm-start 数据来源；教师是否换成推理更短的模型（现在定位一次约 150 秒、约 1.2 万推理 token，`max_tokens` 必须给到 24000）；采样步数上限是否调到 40；第二环境 τ²-bench 还是 SWE 类环境；$\kappa_{\max}$ 的确定方式（方案 §10）。
+
+### M.8 内网开发注意事项（旧机器实测，新机器上逐项复测）
+
+**代理**
+- 百度内网机器默认不能直连外网。旧机器上唯一可用的外网代理是 `http://agent.baidu.com:8891`；备用代理 `gzbh-aip-paddlecloud140.gzbh:8128` 从 2026-11-02 起一直拒绝连接。新机器先用 `curl -I -m 15 -x http://agent.baidu.com:8891 https://github.com` 测试，不通就问用户该用哪个代理。
+- 旧机器在 `~/.proxy_env` 定义了 `proxy_on` / `proxy_off`，由 `~/.zshrc` 末尾 `source`。新机器可以照建，建议把默认代理设为 agent.baidu.com：
+
+```bash
+_PROXY_MAIN="http://agent.baidu.com:8891"
+proxy_on() {
+    export http_proxy="$_PROXY_MAIN" https_proxy="$_PROXY_MAIN" HTTP_PROXY="$_PROXY_MAIN" HTTPS_PROXY="$_PROXY_MAIN"
+    export no_proxy="localhost,127.0.0.1,.baidu-int.com,.baidu.com,.gzbh,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    export NO_PROXY="$no_proxy"
+}
+proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PROXY; }
+```
+
+- agent 的 Bash 工具 shell 不一定加载 `~/.zshrc`，里面默认没有代理变量。命令里直接写 `curl -x http://agent.baidu.com:8891 ...`，或在同一条命令里先 `export https_proxy=...`。
+- 代理访问内网 IP（10.x 等）会返回 502，内网地址必须直连。`requests` 能识别 `no_proxy` 里的 CIDR 网段，Python 标准库 `urllib` 不能；用 `urllib` 访问内网 IP 时要用 `urllib.request.build_opener(urllib.request.ProxyHandler({}))` 强制直连。
+- 本项目代码不依赖环境变量代理：教师与 API 学生通过 `msh/config.py` 的 `EXTERNAL_PROXY` 显式走代理（可用 `MSH_PROXY` 覆盖）。
+
+**各服务的可达性（旧机器，2026-11-05）**
+
+| 目标 | 方式 | 备注 |
+|---|---|---|
+| 火山方舟 `ark.cn-beijing.volces.com` | 走代理 | 教师与 API 学生都在这里 |
+| github.com（clone） | 走代理 | 旧机器 git 1.8.3 无 lfs |
+| api.github.com | 走代理 + token | 共享出口 IP，不带 token 返回 403；带 token：core 5000/h，search 30/min，code search 10/min |
+| huggingface.co、hf-mirror.com | 走代理 | 未登录有限速提示，可用 |
+| modelscope.cn | 走代理 | 可达 |
+| arxiv.org（PDF 与 API）、openreview.net、Google Scholar | 走代理 | 文献检索与下载 |
+| pypi.org | 走代理 | 较慢 |
+| pip 内网镜像 `pip.baidu-int.com` | **直连** | `pip install -i http://pip.baidu-int.com/simple/ --trusted-host pip.baidu-int.com <包>` |
+| conda.anaconda.org | 被代理的安全网关（度管家）拦截 | 尽量不用 conda 装包，用 pip；旧机器的 Miniforge 只用来提供 Python 3.11 |
+| AppWorld 数据（AWS S3） | 走代理 | 单连接很慢，用分段并行下载（M.6 第 4 步） |
+
+**GitHub**
+- token 只放在 `~/.secrets_env`（权限 600），变量名 `GITHUB_TOKEN`、`GH_TOKEN`，由 `~/.zshrc` source。用法 `curl -x http://agent.baidu.com:8891 -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/...`。
+- 不要 echo、打印或提交 token，不要写进代码、文档、日志。旧机器没有 `gh` CLI，用 curl 调 API。
+
+**agent 工具**
+- WebSearch 可用；WebFetch 在旧机器上连接被拒，抓网页一律用 `curl -x <代理>`。
+- 长任务用 `setsid nohup ... &` 后台运行并写日志；Bash 工具自带的后台任务会因超时被杀。
+
+**shell 的坑（旧机器是 zsh）**
+- zsh 不按空格拆分变量：`$EX` 里的多个路径会被当成一个参数，多个路径直接写在命令里。旧机器的工具 shell 中 `VAR=... && $VAR` 也不展开，命令里一律写全路径。
+- `pkill -f <模式>` 会匹配到执行命令的 shell 自身，把它杀掉；杀进程用 PID。`pgrep -f` 在等待循环里也会匹配到循环自己。
+- 给用户在终端粘贴的命令不要带 `${VAR}`，oh-my-zsh 粘贴时会转义；写成具体值。
+- 不要在 zsh 里用 `===` 之类的串当 echo 分隔符（会被当成命令展开报错）。
+
+**AppWorld 的坑**
+- AppWorld 用 freezegun 冻结 `time.time()`，计时要用模块加载时保存的真实时钟（`msh/llm.py` 已处理）。
+- 父进程加载 torch 模型后再 fork 子进程会 OOM；续写用独立子进程（`msh/worker.py`），带 8 分钟墙钟上限和 12 分钟硬超时。
+
+### M.9 用户偏好与协作规则
+
+- **大数据中心开发的四条硬约束见 §0.0，优先级最高**：只改项目目录内文件、GPU 按量计费先 smoke、中文与公式渲染、及时同步进展。
+- **一律用中文回复。**
+- 目录严格按功能存放（§0.1）；大文件（数据集、模型、环境）放数据盘；只用普通用户，不用 root。
+- 每完成一项重要工作，在 §3 追加日志（倒序，最新在上），并更新 §2 的状态；用户经常要求"同步进展"后压缩上下文，所以本文件要始终能让人接着干。
+- 方案文档：只改当前最终版方法文档；写作不做过度防御；我们的判断与论文结论分开写，论文结论带出处（表号或节号）；新论文先用 arXiv API 核实 ID 再下载，并更新 `paper/README.md`。
+- markdown 公式：行内 `$...$`；独立公式单行 `$$...$$`，前后空行；表格里的竖线用 `\mid`、`\lVert`、`\lvert`；不用 Unicode 上下标代替公式（用户专门抱怨过渲染问题）。
+- 方案中的标签：**[论文结果]**、**[理论结论（有限条件）]**、**[研究假设]**、**[工程建议]**、**[示意]**，新写的内容沿用。
+- 删除、覆盖、大规模下载之外的破坏性操作，先问用户；需求有歧义或决定影响大时先问；进展要主动汇报。
+- AppWorld `.bundle` 解包内容（数据、参考解、评测代码）不得公开、不得写进文档；教师与学生都不得读测试断言、`evaluation.py`、`private_data.json`、`answer.json`。
+
+### M.10 文件地图
+
+| 想知道 | 看哪里 |
+|---|---|
+| 方案全貌 | `document/MSH_CoEvolution_Research_Proposal.md`：§0 摘要；§4–§6 三个贡献；§6.6 每轮流程；§6.8 伪代码；§7 实验与分阶段计划；§10 待决问题；§12 疑问解释 |
+| 方法总图 | `document/figures/msh_coevolution.svg` |
+| P0 任务与验收 | `document/plan_P0.md` |
+| 文献证据 | `document/reference_paper.md`（LAHE 阶段）、`document/reading_notes/g1–g9`（g8、g9 是 v0.3 之后的 11 篇）、`paper/README.md` |
+| 代码结构与运行命令 | `project/msh/README.md` |
+| 版本、数据哈希、划分 | `project/msh/manifests/` |
+| P0 状态与调试事实 | 本文件 §2 |
+| 历史决策 | 本文件 §3 日志 |
+
+## 0. 必须遵守的规则
+
+### 0.0 大数据中心开发硬约束（2026-12-14 用户明确，优先级最高）
+
+1. **文件写入范围**：所有文件修改只能发生在项目目录 `/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH` 下；严禁修改该路径以外的任何文件。Python 环境、conda env、pip/HF 缓存、AppWorld 缓存、临时文件也必须放在项目目录内（建议 `MSH/envs/`、`MSH/envs/cache/`、`MSH/tmp/`）。当前 `msh/config.py` 的 `APPWORLD_CACHE` 指向 `MSH_extracted/envs/`，`msh/counterfactual.py` 使用 `/tmp`，这两处不符合本条，正式开发前必须改到项目目录内。
+2. **GPU 算力纪律**：大数据中心 GPU 按使用计费，不是免费的。用多少算力申请多少算力；默认只申请 1 张 GPU、最少 CPU、最短 `--time`；快速检查用 `normal_test`（30 分钟自动杀）或 `srun --immediate`；先用 Qwen3-0.6B、短上下文、单条轨迹做 smoke，确认链路和数值无误后再放大；作业结束主动 `scancel`，不留空转 allocation；不在登录节点跑实验。
+3. **语言与格式**：一律用中文回复。行内公式用 `$...$`；独立公式用单行 `$$...$$`，且前后各留一个空行；表格中的竖线用 `\mid`、`\lVert`、`\lvert`；不用 Unicode 上下标代替公式。
+4. **进展同步**：每完成一项重要工作，在 §3 追加日志（倒序，最新在上）并更新 §2 状态；涉及新机器、新环境、新决策时同步更新对应章节。
+
+> 本节优先于 §0.1–§0.5 中与旧机器路径、旧存储布局有关的约定。
+
+### 0.1 目录与存放
+工作根目录：旧机器为 `/home/work/rsi`，新服务器以实际位置为准。所有文件严格按功能存放，禁止混用。
+
+| 目录 | 用途 |
+|---|---|
+| `code/` | 获取到的开源代码，作为后续编写项目代码的基础（参考用，不在此开发） |
+| `dataset/` | 公开数据集，用于训练和评测 |
+| `document/` | 各类文档：进展文件、项目开展文件等 |
+| `paper/` | 学术论文，提供近期工作进展和理论基础 |
+| `model/` | 开源模型权重 |
+| `project/` | 我们自己的项目代码 |
+
+### 0.2 存储（下面是旧机器的布局；新服务器同样要求大文件放数据盘）
+- 大体积数据集和模型权重**必须**存放在外部存储（`/dev/vdb`，挂载于 `/home/work/cloud`），不得放在系统盘。
+- `rsi/dataset`、`rsi/model` 是指向外部存储的软链接（实际位置 `/home/work/cloud/rsi/dataset|model`），直接往里放即可。不要删除或替换这两个软链接。
+- 外部存储只用 work 用户操作，不使用 root。
+- 系统盘 `/` 可用约 13G，任何大文件下载、clone、pip/conda 安装前先 `df -h` 检查空间。
+
+### 0.3 联网（旧机器；新服务器先按 §M.8 复测）
+- 外网访问需先开代理：`proxy_on main`（agent.baidu.com:8891）；用完 `proxy_off`。
+- 当前 `proxy_on`（不带参数）默认用的 gzbh 备用代理不可用，见 §1.3。
+- 内网 pip 镜像不需要代理：`-i http://pip.baidu-int.com/simple/ --trusted-host pip.baidu-int.com`。
+- 密钥（GitHub token 等）只放在 `~/.secrets_env` 或项目 `.env`，不得写入代码、文档或日志。
+
+### 0.4 文献与文档
+- 新论文先核实 arXiv ID（arXiv API），再下载到 `paper/<类别>/`，并更新 `paper/README.md`。范围只限与当前 idea 某个具体机制直接相关的工作。
+- 文献结论必须带出处（表号/节号）；我们的判断和论文结论分开写。
+- 主文档：
+  - **当前方案**：`document/MSH_CoEvolution_Research_Proposal.md`（v0.1 / v0.2 / v0.3 保留作历史版本，不再修改）；
+  - P0 计划：`document/plan_P0.md`；
+  - 文献依据：`document/reference_paper.md`（写于 LAHE 阶段，v0.3 之后新增的 11 篇见笔记 g8、g9）；
+  - 早期评估：`document/idea_assessment.md`（针对 v0.1 LAHE，已过时，仅作历史参考）；
+  - 逐篇笔记：`document/reading_notes/g1–g9`。
+- 写方案时不做过度防御：重点是把已有好思想融入模型–harness 协同进化这个任务，加入我们的新理解，串成逻辑清晰的整体。
+- markdown 公式按 v0.1 写法：行内 `$...$`，独立公式单行 `$$...$$` 且前后空行，表格中的竖线用 `\mid`、`\lVert`、`\lvert`，不用 Unicode 上下标代替公式。
+
+### 0.5 工程
+- 代码在 `project/msh/`，说明见其 `README.md`。凭据只放 `project/msh/.env`（600，已 gitignore）。
+- AppWorld `.bundle` 解包内容（数据、参考解、评测代码）只留本机，不得公开、不得写进文档。
+- 教师与学生都不得读取测试断言、`evaluation.py`、`private_data.json`、`answer.json`；参考解只允许 train 与 dev_val 任务使用（dev_val 只服务于教学 harness 的 $\mathcal S_{\rm val}$；dev_sel 与测试集关闭），由 `msh/infopolicy.py` 强制检查。
+- 杀进程用 PID，不用 `pkill -f`（会匹配到执行命令的 shell 自身）；本工具的 shell 中 `VAR=... && $VAR` 不展开，命令里写全路径。
+
+## 1. 旧开发机基本情况（2026-11-05 摸排，只描述旧机器；新服务器的情况另写一节）
+
+### 1.1 系统与算力
+- 主机：`cjy.bcc-szzj.baidu.com`，CentOS 7.5.1804，内核 5.10，glibc 2.17。
+- CPU 4 核，内存 15G，无 swap。
+- **无 GPU**：没有 `nvidia-smi`，没有 `/dev/nvidia*`，lspci 只有虚拟显卡 Cirrus Logic GD 5446。训练和本地推理大模型不可行，模型只能通过 API 调用或在别的机器上跑。
+- 软件：系统 python3.6.8、git 1.8.3；Miniforge 位于 `~/miniforge3`，conda 环境 `research`（python 3.11）。
+
+### 1.2 存储
+| 设备 | 挂载点 | 容量 | 已用 | 可用 | 说明 |
+|---|---|---|---|---|---|
+| `/dev/vda1` | `/` | 40G | 27G | 12G（71%） | 系统盘（2026-11-06） |
+| `/dev/vdb` | `/home/work/cloud` | 492G | 约 28G | 约 440G | 外部存储，属主 work；含 research 13G、模型 13G、msh 环境 1.4G、AppWorld 数据 0.2G |
+
+- 外部存储布局：
+  - `/home/work/cloud/research`：原 `~/research` 整体迁入，`~/research` 现为指向它的软链接，原路径照常使用。
+  - `/home/work/cloud/rsi/dataset`、`/home/work/cloud/rsi/model`：由 `rsi/dataset`、`rsi/model` 软链接指向。
+  - `lost+found` 属 root，不要动。
+- 系统盘主要占用：`~/baidu` 7.4G、`~/.comate-server` 1.4G、`~/miniforge3` 1.1G。
+
+### 1.3 网络
+实测结果（curl，超时 12–25s）：
+
+| 目标 | 直连 | agent.baidu.com:8891 | gzbh-aip-paddlecloud140.gzbh:8128 |
+|---|---|---|---|
+| google / scholar.google | 不通 | 200 | 拒绝连接 |
+| github.com | 不通 | 200 | 拒绝连接 |
+| api.github.com | 不通 | 带 token 200（core 5000/h，search 30/min）；不带 token 403 | 拒绝连接 |
+| arxiv.org / arXiv API | 不通 | 200 | 拒绝连接 |
+| openreview.net | 不通 | 200 | 拒绝连接 |
+| pypi.org | 不通 | 200（较慢） | 拒绝连接 |
+| huggingface.co（含 API）/ hf-mirror.com | 不通 | 200 | 拒绝连接 |
+| modelscope.cn | 不通 | 302（可达） | 拒绝连接 |
+| conda.anaconda.org | 不通 | 被安全网关拦截 | 拒绝连接 |
+| pip.baidu-int.com（内网） | 200 | — | — |
+
+- 结论：外网只能走 agent.baidu.com:8891；gzbh 代理端口拒绝连接（11-02 起持续不可用）。
+- conda 包暂时装不了（唯一可用的代理拦截 conda.anaconda.org），Python 包改用 pip（内网镜像或 pypi）。
+- Ducc 自带的 WebSearch 工具可用；WebFetch 工具不可用，抓网页用 curl。
+- GitHub API 必须带 token（`~/.secrets_env` 中的 `GITHUB_TOKEN`），共享出口 IP 不带 token 会 403。
+
+## 1b. 新开发机基本情况（gajl-hbd-feed001，2026-11-16 摸排）
+
+### 1b.1 系统与算力
+- 主机 `gajl-hbd-feed001.gajl.baidu.com`，CentOS 6.3，内核 5.10.0-1.0.0.44，系统 glibc 2.12。
+- CPU：AMD EPYC 7502，128 线程。内存 503G，无 swap。
+- **无 GPU**：没有 `nvidia-smi`、没有 `/dev/nvidia*`，lspci 只有 ASPEED 显卡。迁移的前提（vLLM、真实长度的 $\kappa$ 打分）在本机不成立，GPU 去向待用户决定。
+- 全组共享，所有人都用同一个 Unix 账号 `work`。本项目只允许改 `/home/work/cjy`，不改 `~/.bashrc`，不写 `~`、`/tmp` 下的其他位置。
+- 文件权限挡不住同组同事：大家是同一个 uid，`chmod 600` 对他们无效。
+
+### 1b.2 存储
+| 挂载点 | 容量 | 可用 | 说明 |
+|---|---|---|---|
+| `/` | 19G | 686M（97%） | 系统盘，基本满，不要往上写 |
+| `/home`（含 `~/cjy`） | 7.0T | 2.4T | 项目、环境、数据、模型都放这里 |
+| `/home/disk1-5`、`/ssd1-3` | — | — | 在 `~/cjy` 之外，不用 |
+
+- 布局：`~/cjy/rsi`（项目，`dataset/`、`model/` 是普通目录，不再用软链接）；`~/cjy/envs/`（Python、venv、缓存、证书、环境脚本）。
+
+### 1b.3 Python 环境
+- 系统 glibc 2.12 太旧，跑不了新版 Python。做法：用 uv 装 cpython 3.11.14 到 `~/cjy/envs/python`，再用 patchelf 把解释器改为 `/opt/compiler/gcc-12/lib/ld-linux-x86-64.so.2`（glibc 2.33），原文件备份为 `python3.11.orig`。
+- venv：`/home/work/cjy/envs/msh`。torch 2.6.0+cpu 从 download.pytorch.org 走代理装，其余按 `manifests/requirements_p0_cpu.txt` 从 pip.baidu-int.com 直连装；`pip check` 无冲突。
+- uv 会擅自在 `~/.local/bin` 建软链接，用 uv 时要设 `UV_PYTHON_BIN_DIR` 到 `~/cjy` 下或加 `--no-bin`。
+- 环境脚本：`source /home/work/cjy/envs/rsi_env.sh` 设置 `APPWORLD_ROOT`、`APPWORLD_CACHE`、`HF_HOME`、pip/uv 缓存和 `TMPDIR`（都在 `~/cjy/envs` 下）；需要外网时再执行 `proxy_on`。
+- `appworld install` 默认把测试代码解到 `~/.appworld`，必须先设 `APPWORLD_CACHE=/home/work/cjy/envs/cache/appworld`（`rsi_env.sh` 已设）。
+
+### 1b.4 网络（代理用 IP，CA 用新证书包）
+- `agent.baidu.com` 解析出 172.31.46.19 和 10.228.14.34 两个 IP；后者访问 pypi、火山方舟、modelscope、openreview、hf-mirror 会超时。代理一律写 `http://172.31.46.19:8891`。
+- 系统 CA 证书包是 2010 年的，验证不了 github、huggingface 等。改用 `~/cjy/envs/certs/cacert.pem`（certifi 2026-09），由 `proxy_env.sh` 导出 `SSL_CERT_FILE` 等变量。
+- 走 172.31.46.19 的实测：github、google、scholar、arxiv（含 API）、openreview、pypi、huggingface.co、download.pytorch.org 均 200；modelscope 302；火山方舟 401（能连上）；api.github.com 不带 token 403；conda.anaconda.org 超时。直连只有 pip.baidu-int.com 可用。
+- 下载大文件时的坑：
+  - git 链接的是系统 libcurl + NSS，过代理连 GitHub 报 SSL connect error。参考仓库改从 codeload.github.com 下指定 SHA 的源码包（`code/logs/clone_refs.sh`），没有 `.git`，版本记在各目录的 `REVISION`。
+  - AppWorld 的 S3 HTTPS 地址过代理不返回数据，HTTP 地址可以；HTTP 无加密校验，所以解包后核对哈希。
+  - hf-mirror 和 ModelScope 过代理都不返回文件数据；huggingface.co 单连接约 0.1–0.4 MB/s，多路 Range 并行约 2 MB/s（`model/logs/pdl_models.py`）。
+
+## 1c. 当前开发机基本情况（SCU 大数据计算中心 login01，2026-12-14 摸排）
+
+> 这是项目当前实际所在的机器。§1、§1b 描述的是此前的两台旧机器，不再用于实验。
+
+### 1c.1 系统与调度
+- 主机 `login01`，Rocky Linux 8.5，Slurm 调度系统。登录节点无 GPU；平台明确要求**禁止在登录节点直接运行程序**，所有实验用 `sbatch` / `srun` 提交。
+- 可用 GPU 队列（实测/`sinfo`）：
+  - `gpu_v100`：8 节点 × 8 张 Tesla V100-SXM2-32GB，单节点最多 8 卡；每申请 1 卡自动配 3 个 CPU 核。当前可申请到单卡。
+  - `gpu_v100_low`：3 节点，同 V100，低优先级。
+  - `gpuB`：5 节点，每节点 8 卡，每卡 80GB 级（H100 级，节点名 h002–h005、h008）。
+  - `miggpuB`：1 节点 16 个 MIG 3g.40gb 实例。
+  - `gpu-A6000`：1 节点 × 8 张 48GB；`gpu-L20`：1 节点 × 8 张 48GB。
+  - `normal_test`：CPU 验证队列（fat01），**30 分钟自动杀掉所有任务**，只用于快速检查脚本。
+- 登录节点 28 核 / 251G 内存；GPU 节点内存 480–960G。GPU 驱动 580.126.20，CUDA 13.0。
+- 已装模块：`anaconda3-2024.10-1`、`cuda-11.3`–`cuda-12.8`、`gcc-12.3.0` 等；系统 Python 3.12，未装 appworld。
+
+### 1c.2 存储
+- 项目位置 `/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH`（nvme；用户组免费配额 500G，share 目录 2T）。
+- 当前项目约 14G：模型 13G、AppWorld 数据 136M、论文与文档约 90M、代码与轨迹少量。
+- `dataset/`、`model/` 是普通目录，不再使用旧机器的软链接布局。
+
+### 1c.3 网络
+- 登录节点与计算节点（fat01 实测）**都可直连外网**：pypi、github、hf-mirror 返回 200；火山方舟返回 401（说明可达，缺鉴权）；`huggingface.co` 不通。
+- 旧的百度代理 `agent.baidu.com:8891` 在本机无法解析，**不能再用**。运行项目时用 shell 环境变量 `MSH_PROXY=""` 覆盖 `msh/config.py` 的默认值（或后续把默认值改为直连）。
+- conda 官方源、conda-forge、`download.pytorch.org` 均可达。
+
+### 1c.4 资源还原
+- 2026-12-14 用 7z 补齐 `MSH.zip` 的解压：`unzip` 因 “overlapped components” 拒绝，7z 正常。当前 25,093 个文件 / 14G。
+- AppWorld 数据 0.1.0 已还原：`data/datasets` 的 sha256 为 `036deb39…024a04`，与 `environment_manifest.json` 一致；`version.txt` 为 0.1.0。
+- 模型齐全：Qwen3-0.6B 1.5G、Qwen3-1.7B 3.8G（2 个分片）、Qwen3-4B-Instruct-2507 7.6G（3 个分片，index total_size 8,045,591,552 字节）。
+- 项目代码、文档、论文、参考仓库均已完整还原。`runs/rollout_train_r0/` 的 90 条 API 学生轨迹：70 成功 / 20 失败（TGC 77.8%），失败中 16 条 `completed`（评测未通过）、4 条 `max_steps`。这些数字仍只能用于调试，不能作为研究结论。
+
+### 1c.5 已重建的 CPU 环境（2026-12-14）
+
+| 项 | 值 |
+|---|---|
+| 环境 | `MSH/envs/msh`，Python 3.11.18（conda，`-p` 前缀） |
+| AppWorld | 0.1.3.post1，pydantic 1.10.27 |
+| 训练/推理依赖 | torch 2.6.0+cpu、transformers 5.22.1、peft 0.21.2、accelerate 1.15.0、openai 3.46.0 |
+| 测试 | pytest 8.4.2；项目 17 项全通过 |
+| 缓存 | `MSH/envs/cache/appworld`、`MSH/envs/cache/pip`、`MSH/envs/cache/hf`、`MSH/envs/cache/torch`、`MSH/envs/cache/xdg` |
+| 临时文件 | `MSH/tmp` |
+| 包缓存 | `MSH/envs/conda_pkgs` |
+| 项目内 condarc | `MSH/envs/condarc`（官方 `repo.anaconda.com`；用户级清华镜像返回 403） |
+
+数据已从 `.tmp/data-0.1.0.bundle` 完整恢复；旧的残缺数据保留为 `dataset/appworld/data.partial`。
+
+## 2. 当前状态与下一步（2026-11-06；续接先读 §M）
+
+### 2.1 一句话状态
+方案 v0.3.1 已定稿为初版；P0 基础链路在旧的无 GPU 机器上搭通并调试到“单条失败轨迹修复”一步。2026-12-14 项目已完整还原到 SCU 大数据计算中心的 `login01`（有 GPU，但必须经 Slurm 提交），**项目内 CPU 环境与 AppWorld 已重建，17 项项目测试、`appworld verify tests`、`verify tasks` 均通过；vLLM 学生与 GPU 上的 $\kappa$ 打分尚未重建**。下一步按 §1c 与 §M.7 继续。
+
+### 2.2 P0 完成情况（对照 `plan_P0.md`）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| T0 环境 | 完成（新机器已重建） | 旧机器 venv `/home/work/cloud/envs/msh`，verify tests 138 通过；新机器 venv `/home/work/cjy/envs/msh`，verify tests 1553 通过；两台都是 tasks 147/147 通过（§1b） |
+| T1 数据口径与划分 | 完成 | train 90/30 场景，dev 57/19（拆 dev_val 9 场景、dev_sel 10 场景），test_normal 168/56，test_challenge 417/139；`project/msh/manifests/` |
+| T2 $H_0$ 与轨迹记录 | 完成 | 官方 ReAct code agent 的重新实现 + 官方 prompt；train 90 题采样完（API 学生 TGC 77.8%、SGC 60%），轨迹在 `project/msh/runs/rollout_train_r0/` |
+| T3 前缀重放 | 完成 | 重置后按序重新执行已记录代码，测试 100% 一致 |
+| T4 反事实续写 | 完成 | 每次续写是独立子进程，带 8 分钟墙钟上限和 12 分钟硬超时；续写在修复步之后固定再给 15 步 |
+| T5 定位器 | 跑通 | 教师读轨迹 + 训练集参考解，给候选步与替换动作，再用反事实续写验证 |
+| T6 帮助阶梯 + 泄漏过滤 | 跑通 | $L_0$–$L_4$ 生成与审计；泄漏测试通过 |
+| T7 $\kappa$ 计算 | 公式与代码完成，本机无法在真实长度上运行 | 单元测试通过（分解等式、估计量收敛、teacher-forcing 与生成一致）；AppWorld 上下文 1–4 万 token，在 15G 内存的 CPU 上前向会 OOM，留到 GPU |
+| T8 拼接与复验 | 代码完成，未在真实修复上验证 | `msh/splice.py` |
+| T9 帮助画像与分流 | 骨架完成 | `msh/profile.py`，可部署性默认 D1 |
+| T10 端到端演练 | 未完成 | 只在 1 条轨迹上跑到"阶梯搜索"一步：定位约 130 秒，反事实验证与 $L_0$ 修复成功，随后在 $\kappa$ 打分处 OOM |
+| T11 文档 | 完成 | `project/msh/README.md`、本文件 |
+
+### 2.3 调试中得到的事实
+- 单个失败状态的修复约 4–6 分钟（$m=n=2$），主要花在教师定位（约 2 分钟）和续写上。
+- 教师 deepseek-v4.1-flash 的 reasoning effort 几乎不影响推理长度：low 和 minimal 在定位任务上都用约 1.2 万推理 token、约 150 秒。max_tokens 必须给到 24000，否则推理耗尽预算、没有答案。
+- 第一条调试轨迹（22cc237_2）的"失败"其实是 30 步用完，修复步之后给足步数，$L_0$（让学生重来）即可修好。演练时需要单独统计"步数耗尽型失败"，并建议把采样步数上限从 30 调到 40。
+- P0 的 API 学生（deepseek-v4-flash）在 train 上 TGC 77.8%，比 Qwen3-4B 强得多；真实学生的失败分布会完全不同，P0 的统计数字不能用于研究结论。
+
+### 2.4 迁移到 GPU 机器时要做的（已细化为 §M.5–§M.7，以 §M 为准）
+1. 拷贝：`rsi/project/msh`（代码与 manifests，`.env` 单独安全传输或重新配置）、`rsi/document`、`rsi/paper`；模型（Qwen3-4B 等，约 13G）和 AppWorld 数据可以重新下载，也可以从外部存储拷贝。AppWorld 数据下载慢时用 `dataset/appworld/.tmp/pdl.sh` 的分段方式。
+2. 环境：Python 3.11；`pip install appworld==0.1.3.post1`、`appworld install`、准备数据、跑 `appworld verify tests` 与 `verify tasks`；装 vLLM、transformers、peft。新机器的 glibc 若不低于 2.28，就不需要 `--only-binary` 绕过。
+3. 学生换成本地 Qwen3-4B（vLLM 服务）：在 `msh/students.py` 增加 vLLM 学生；$\kappa$ 的对数概率改用 vLLM 的 prompt logprobs 计算（不再用 CPU 的 `ActionScorer`，也不需要截断上下文）。
+4. 先做 SFT warm-start，让 Qwen3-4B 在 AppWorld 上的 TGC 达到 15–30%（方案 §7.2）。
+5. 补齐 `msh/profile.py`：可修复率 Rep 与可内化覆盖率 Cov 分开记、外化收益、关联组件、行为保留率、跨轮历史，以及跨轮簇目录（方案 §5.1、§6.2）。
+6. 然后完成 T10：10–20 个失败状态的端到端演练与成本报告，再进入 P1（描述研究，第一道 Go/No-Go 是单步可修复率）。
+
+### 2.5 待办
+- [x] 外部存储授权。
+- [x] 方向确定：v0.3.1（学会还是补上；MSH + 内化/外化分流 + 三方协同进化），主指标 $J(\theta,H)$。
+- [ ] 确定 GPU 机器（卡型、数量），完成迁移（§2.4）。
+- [ ] warm-start 数据来源（教师轨迹或 Harness-Zero 式审查数据），见方案 §10。
+- [ ] 教师 reasoning effort 是否调整，或换推理更短的教师；在 GPU 阶段按定位准确率决定。
+- [ ] 确认是否把 `proxy_on` 的默认代理改为 agent.baidu.com:8891。
+
+## 3. 进展日志
+
+### 2026-12-17（低风险清理 A）
+
+- 用户确认只清理低风险 A 层；未动 `runs/full`、`runs/sft`、`data/full`、`dataset/appworld`、模型、envs、官方参考数据和 invalid 证据。
+- 已清理：`envs/cache/pip`（约 4.3G）、B 线 `*_smallscale_20261216_180556` 三个目录（约 15M）、`project/msh/.pytest_cache`、`project/msh` 下 `__pycache__`。
+- 已清理 `tmp/`（约 911M）和 `extension/appworld-dev/root/experiments/outputs`（约 93K）；清理时旧作业已取消、新作业 `1977241` 刚启动。
+- 未清理 `runs/invalid_round1_devval_leak` 和 `runs/reference_smoke_2026-12-15`；前者是证据，后者仍被文档引用，按约定不动。
+
+### 2026-12-17（扩展数据第三批 5 族完成，15→20）
+
+- 新增 5 族，当前 20 族 / 72 条：`t2d5e8a` Todoist 截止日优先级、`f4a7c2d` 文件内容去重、`s7b3d6e` Splitwise 重复支付清理、`q1c4e7f` Spotify 播放列表合并、`v1e6c3a` Venmo 条件拒绝请求。
+- 难度分布：easy 4 族/18 条、medium 10 族/36 条、hard 6 族/18 条；split 为 train 6 / dev 7 / eval 7，每 split 24 条。
+- 所有 72 条任务参考解、no-op、负例、合法替代解通过；split/generator/语义/参考解 API 审计 `errors=[]`。
+- 第三批 5 族尚未进行学生/教师校准；前 9 族校准 smoke 不能外推。
+- 暂时不继续到 30：先等第三批（以及第二批）学生 smoke，确认难度和 verifier 质量后再筛选 10 个候选。
+- 产物：`document/appworld_ext.md` §3.7、`manifests/{b2_task_manifest,b2_split_manifest,family_metadata,semantic_family_audit,reference_solution_audit}.json`、`logs/ext20_*`。
+
+### 2026-12-17（扩展数据第二批 6 族完成，9→15）
+
+- 按 9→15→30 节奏新增 6 族，当前 15 族共 57 条任务：4 个既有族各 6 条，11 个新族各 3 条。
+- 新增族：
+  - `t1a4c7e` Todoist 逾期任务滚动（easy/train）
+  - `f3b7d2a` 文件系统日期归档（medium/dev）
+  - `p3c6e9a` 手机闹钟冲突（medium/dev）
+  - `p4d8f1c` 手机联系人合并（hard/eval）
+  - `f8c2e5b` 文件系统中断归档恢复（hard/train）
+  - `s6d9a3f` Splitwise 50% 退款（hard/eval）
+- 难度分布：easy 4 族/18 条、medium 6 族/24 条、hard 5 族/15 条；split 为 train 5 / dev 5 / eval 5。
+- 所有 57 条任务参考解、no-op、负例、合法替代解通过；split/generator/语义/参考解 API 审计 `errors=[]`。
+- 第二批 6 族 teacher smoke：t1/p3/p4/s6 直接成功，f8 重跑成功，f3 trace 在当前任务上重放通过（4/4）；学生校准仍未覆盖第二批，不能外推。
+- 产物：`document/appworld_ext.md` 已更新 15 族设计；`manifests/b2_task_manifest.json`、`b2_split_manifest.json`、`family_metadata.json`、`semantic_family_audit.json`、`reference_solution_audit.json`；日志 `logs/ext15_*`。
+- 下一步：先对新 6 族做 1 条/族 smoke，再决定是否进入 30 族候选筛选；不一次性批量展开。
+
+### 2026-12-17（9 族扩展数据学生/教师校准 smoke）
+
+- 新增 `document/appworld_ext_calibration.md`；在 0.2.0 开发 root 上跑小规模校准，未使用官方 test，未训练模型。
+- 学生：Qwen3-4B-Instruct-2507（vLLM 0.10.2，bf16，temperature 0.2），9 族 × 3 条 = 27 条，max 20 steps。结果 **5/27 = 18.5%**：easy 3/9、medium 2/12、hard 0/6；24 条正常 `completed`，3 条 max_steps。逐族成功：4c 2/3、9a 1/3、7b 1/3、m1 1/3，其余 e1/e2/5e/h1/h2 为 0/3。
+- 教师：DeepSeek-V4.1-Flash（thinking enabled，effort low），每族第 1 条 = 9 条，max 25 steps。首次 **7/9 = 77.8%**：easy 3/3、medium 3/4、hard 1/2；5e 首次失败但 trace 重跑成功，h2 25 步上限失败。
+- 结论方向：学生 easy > medium > hard，教师明显高于学生；但样本小、无 CI，不能据此改难度标签或声称 MSH 有效。4c 的 transfer 表现（2/3）不能作为未见场景泛化证据。
+- 产物：`extension/appworld-dev/scripts/calibrate_families.py`、`aggregate_calibration.py`、`calibrate_9family_student.slurm`；结果 `runs/ext9_calib_student_all27/`、`runs/ext9_calib_teacher_deepseek/`、`runs/ext9_calibration_summary_27.json`；日志 `logs/ext9_calib_1976608.out`、`logs/ext9_calibration_summary_27.log`。
+- 下一步：先做失败轨迹标注和 5e/h2 复测，再扩到每族 3 条 × 2 seeds；30 族仍不一次性展开。
+
+### 2026-12-17（GPT 第二轮审查修订：数据质量与语义审计）
+
+- 按 `document/GPT-advice/appworld_0_2_0_review1.md` 逐条核对；不把审查中的待验证判断直接当缺陷，全部以代码/任务数据/日志复核。
+- H2 `h2d8a4c`：Verifier 改为从起始账本独立做零和子集划分 DP，要求支付数严格等于精确最少值；参考解也输出最优划分。新增 `min_payments` 私有字段和负例（余额仍为零但非最优的冗余环、超付、错描述、额外支付）；替代最优解接受。
+- E1 `e1a7c3d`：题面/目标/参考解统一为“未完成任务”，已完成任务只作 decoy；重新生成 3 条。
+- M1 `m1c9d5e`：Verifier 增加目标原标签保留、目标标签集合精确、项目内非目标任务标签集合不变；重新生成 3 条。
+- 5e `5e3a9d2`：撤销人为 hard 标签，回到 difficulty 2/medium；重新生成 6 条。pilot 实际难度分布为 easy 15 / medium 18 / hard 6，hard 覆盖不足留待 30 族补齐。
+- 新增 `manifests/family_metadata.json`（8 维 0–2 分难度 rubric、语义族、evaluation_role、final_eligible）和 `scripts/audit_semantic_families.py`。9a/4c 同属 `simple_note_tag_edit`，4c 标为 `pilot_transfer_eval`，所有 pilot 族 `final_eligible=false`。
+- 修正官方覆盖口径：13 个公开 YAML 是应用组合文件；当前注册 official class 52 个、应用组合 14 个（含 wallet），不能混称“13 个模板族”。
+- `document/appworld_ext.md` 增加 §3.4 难度/语义审计、§3.5 既有 4 族完整复核、§5.2 能力矩阵、§5.3 21 个候选池、§7.2 难度校准协议和 §8 审查修订表；`README`/B 线 README 同步。
+- 最终静态审计：39/39 `validation_passed=true`，split/generator/semantic/参考解 API 审计 `errors=[]`；4c 的语义跨 split 只产生显式 transfer warning。
+- 未做、不能声称已做：Qwen3-4B/强模型/教师难度校准、决定性状态重放、分级帮助、30 族候选生成。下一步先做小规模校准 smoke，再按 9→15→30 扩族；官方 test 继续冻结。
+
+### 2026-12-17（AppWorld 扩展 9 族 pilot 完成；新的扩展文档）
+
+- 新建 `document/appworld_ext.md`，记录扩展数据集构建思路、9 族 pilot、难度/split、质量门槛、30 族路线和论文披露字段；`document/README.md` 已登记。
+- 在独立 0.2.0 开发栈新增 5 个模板族，pilot 达到 9 族：
+  - `e1a7c3d` todoist 分区批量重命名，easy/train，3 条；
+  - `e2f4b8a` file_system 收件箱按扩展名归档 + 排序索引，medium/dev，3 条；
+  - `m1c9d5e` todoist 条件标签 + 高优先级，medium/dev，3 条；
+  - `h1b6e2f` todoist → simple_note 清单导出 + 批量完成，hard/eval，3 条；
+  - `h2d8a4c` splitwise 群组余额结算，hard/eval，3 条。
+- 既有 4 族各 6 条；`5e3a9d2` 保持 difficulty 2/medium 并重新生成 6 条。pilot 共 39 条任务。
+- 全部任务参考解通过、`validation_passed=true`，测试数固定；新增 5 族的 no-op、部分完成、错对象、错值、多余副作用负例全部被拒绝，合法替代解全部被接受。
+- 族级 split：train 3 族（`9a1c4e2`、`5e3a9d2`、`e1a7c3d`）、dev 3 族（`7b2d9f1`、`e2f4b8a`、`m1c9d5e`）、eval 3 族（`4c8e2a7`、`h1b6e2f`、`h2d8a4c`）。`eval` 是扩展池内部留出，不是最终测试集。
+- 审计产物：`extension/appworld-dev/manifests/{b2_task_manifest,b2_split_manifest,custom_generator_audit,semantic_family_audit}.json`，`errors=[]`；日志 `logs/ext9_split_audit2.log`、`logs/ext9_generator_audit2.log`、`logs/ext9_semantic_audit.log`。
+- 设计调整：H1 改为 todoist + simple_note；H2 改为**精确最少支付**：Verifier 从起始账本独立做零和子集划分 DP，要求实际支付数严格等于最优值，余额容差仅用于 ±0.02 的分数汇总误差。E1 改为只重命名未完成任务，已完成任务作为 decoy；M1 增加目标原标签与非目标任务标签关系检查。
+- 根据 GPT 第二轮审查：新增多维度难度 rubric 与 `family_metadata.json`；5e 不强行标 hard；9a/4c 标为同一语义族，4c 改为 `pilot_transfer_eval` 且所有 pilot 族 `final_eligible=false`；官方覆盖口径修正为“13 个公开 YAML 应用组合文件、52 个注册 official class、14 个应用组合”。
+- 下一步：在修订后的 9 族上做小规模学生/教师难度校准；通过后再按 9→15→30 扩族，不一次性批量生成；官方 0.2.0 test 继续冻结。
+
+### 2026-12-16（P1b 完成；v5 首次失败已修复并重跑）
+- P1b `1971456` 在 A6000 完成，耗时 4h12；17 个状态中 `repaired=12`、`multi_step=4`、`error=1`；12 条 repaired 档位为 L0=8、L1=1、L2=2、L4=1。
+- 其中 `76f2c72_1`、`b0a8eae_2`、`ccb4494_2` 虽然 `replay_success=true`，但 `replay_mismatch` 非空；`select_clean_repairs` 已排除，未进入 SFT。P1b 实际贡献 9 条干净修复。
+- v5 数据 CPU 重建成功：22 条唯一干净修复 × repeat 3 + 221 warm-start = 287 条；`data/full/round1_v5_mix.jsonl`。
+- 首次 v5 SFT `1971457` 启动 1 秒失败：`ModuleNotFoundError: No module named 'msh'`。根因是直接执行 `scripts/build_round1_sft.py` 时 `sys.path[0]` 是 `scripts/`，没有 `project/msh`；v3/v4 不执行 build 脚本所以未暴露。
+- 已给 `round1_v5_sft.slurm` 加 `PYTHONPATH=$MSH/project/msh`；重新提交 SFT `1972336`，并提交依赖评测 `1972337`（dev_sel，2 workers，seed=100，afterok）。
+- v5 SFT `1972336` 已完成（8m32s），`train_loss=0.4440`，adapter 已保存到 `runs/full/round1_v5_sft/adapter`。
+- 首次评测 `1972337` 只跑了 3/30 题：`g1_eval.slurm` 默认 `EVAL_N=3`，在 `per_scenario=0` 下 `select_ids` 取 manifest 前 3 题；该 `tgc_loaded=1/3` 不能作为正式结果。
+- 已把 `g1_eval.slurm` 默认改为 `EVAL_N=30`，提交完整 dev_sel 评测 `1972426`（gpu-A6000，2 workers，seed=100，同一输出目录补跑剩余 27 题）。
+- v5 完整 30 题结果：TGC **14/30 = 0.467**、SGC **0.300**；θ0 同配置 13/30=0.433、SGC 0.100；v4 13/30=0.433；v3 pilot 18/30=0.600。
+- 配对场景 bootstrap：v5−v3 = **−13.3 pp**，95% CI **[-36.7, +10.0]**；v5−θ0 = **+3.3 pp**，95% CI **[-20.0, +26.7]**。均跨零。v5 未显示稳定增益，也未追上 v3；不能声称 MSH 已初步有效。
+- 固定状态 a* NLL probe 完成：base 0.8717、v3 0.3917、v5 0.3876；v5 与 v3 基本持平（8 条更低、5 条更高），说明 v5 仍学到了决定性动作，但局部学习没有迁移到完整任务。当前更像局部拟合/遗忘，而不是动作信号无效。
+- 已提交 v5 的多评测 seed 对照：`1972565`（seed101）和 `1972567`（seed102，afterok 1972565），同一 adapter、同一 30 题 dev_sel；用于判断 v5 与 v3 的 −4 题差异是否只是评测 seed 波动。
+- v5 三 seed 均为 14/30；为避免把单轮负结果当成方法失败，启动保守学习率对照：同一 v5 数据、同一 canonical 初始化、`lr=5e-5`（原 1e-4），SFT `1972776` 已完成（`train_loss=0.4477`，adapter `runs/full/round1_v5_lr5e5_sft/adapter`）。
+- lr5e5 seed100 完成：**17/30、TGC 0.567、SGC 0.300**，比 v5 的 14/30 +3，比 θ0 seed100 的 13/30 +4，接近 v3 seed100 的 18/30。
+- lr5e5 seed101 完成：**16/30、TGC 0.533、SGC 0.200**；v3 seed101 17/30，θ0 17/30，均 −1。
+- lr5e5 seed102 完成：**21/30、TGC 0.700、SGC 0.400**。三 seed 汇总：lr5e5 54/90=0.600，v3 49/90=0.544，θ0 47/90=0.522，v5 42/90=0.467；SGC 均值 lr5e5/v3/θ0=0.300/0.300/0.200。三 seed bootstrap：lr5e5−v3 +5.6 pp CI [-10.0,+20.0]；lr5e5−θ0 +7.8 pp CI [-7.8,+24.4]；lr5e5−v5 +13.3 pp CI [-0.0,+28.9]。方向偏正但全跨零；保守学习率挽回了 v5 退化，支持“更新过强/遗忘”，尚不能称显著有效。
+- 用 P1b repairs 做了 H 侧 CPU 预检：`build_catalog(n_min=3)` 得到 4 个簇（unlocated n=14、其余 n=1），全部路由为 internalize，`round_harness_probe` 的 externalize candidates=0。即当前 P1b 画像没有满足 n_min=3 的外化簇；完整 round 的 H 更新应记录为 no-op，而不是硬造组件。
+- 首次 pilot `1972802` 因 `sbatch --export` 用逗号分隔环境变量，`TASK_IDS` 只传入了第一个任务（diagnose rollouts=1），已取消；不能把这个残缺 run 当作完整 round。
+- 已用 `export` + `--export=ALL` 修正并重新提交完整闭环 pilot `1973373`：canonical θ0、6 个 train 状态（m=n=2）、9 个 dev_val 场景、10 个 dev_sel 场景。
+- pilot stage A 完成：6 个 train 状态实际 rollout=6；3 个失败；profile 得到 2 个簇，`unlocated`（2 个，route=defer）和 `wrong_action`（1 个，route=internalize）；SFT 只保留 1 条内化修复。H proposal/audit 仍然 externalize=0，H 保持 H0（no-op），这是 n_min=3 下的真实结果。
+- stage B 完成：1 条内化修复、`train_loss=0.4567`，theta1 adapter 已生成。
+- stage C dev_val 完成：9 题、TGC 0.444、5 个失败；随后 teaching 阶段暴露代码 bug：`round_teach.py` 的 `repair_factory` 返回 `Repairer` 对象，而 `TeachingEvaluationBackend` 按 callable 调用，报 `TypeError: 'Repairer' object is not callable`。任务 `1973373` FAILED。
+- 已修复 `repair_factory` 返回 `lambda traj: repairer.repair(traj)`，新增 `round_resume_stage_c.slurm`，复用已有 diagnosis/model/dev_val 产物，提交 `1973714` 续跑 teaching G + 2×2。
+- `1973714` 在 teaching 第 3 个 dev_val 失败处收到教师 API **429 account-level concurrent requests limit**（deepseek-v4-1-flash-economy），任务失败；不是代码逻辑错误。
+- 已给 `round_teach` 增加 `--m/--n` 控制，使用 `m=n=1`、`TEACH_WORKERS=1` 降低教师并发，重新提交 `1973977`。
+- `1973977` 的 old_eval 5 个失败已完成，但在 teaching proposer 的第一个请求又遇到 429；说明是共享账号级并发限制，不是分步采样并发。
+- 已把 `ChatModel` 的 429 重试改为 10 次、指数 backoff（5→60s），并重新提交 `1974208`。
+- `1974208` 的 teaching 已完成：old/new coverage 均为 0.6、kappa_bar 0.0；3 个 proposal 均因配对目标 CI 下界不正而被拒绝，`accepted_events=0`，G 保持 version 0。这是正确的拒绝/回滚行为，不是失败。
+- 当前进入 2×2 eval（theta0/theta1 × H0，10 个 dev_sel 场景）；H 仍为 no-op。
+- 原 `1974208` 在 teaching 完成后 eval 阶段未继续发请求，已取消并拆出 eval-only `1974702`（同一 theta0/theta1、10 题）；不改动已完成的 teaching 结果。
+- 2×2 完成：theta0/H0 = 5/10（TGC 0.500），theta1/H0 = 6/10（TGC 0.600），+1 题；pilot 闭环跑通，但 H 无外化组件、G 无接受 proposal，不能作为 MSH 有效性证据。详见 `experiment_results.md` E11。
+- 已把 P1b 诊断与 lr5e5 组合为一个 replay round `round_lr5e5_20261217`：复用 P1b repairs/profile/routing，theta1=lr5e5 adapter；执行 dev_val → teaching G → 完整 30 题 2×2（theta0/theta1 × H0）。作业 `1974786` 已提交并运行。
+- lr5e5 replay dev_val：9 题、TGC/SGC 0.889（8/9），只有 `b119b1f_1` 失败；H externalize=0（no-op）。
+- lr5e5 teaching：3 个 proposal 均因 objective CI 下界不正被拒，G 保持 version 0。
+- 原 `1974786` 在 teaching 后同样停在 eval 前，已取消；拆出完整 30 题 2×2 评测 `1975157`（theta0/theta1 × H0）。该轮是 replay round，不是新的独立诊断。
+- seed101 完成：v5 14/30（SGC 0.2），v3 17/30（SGC 0.3），θ0 17/30（SGC 0.2）；v5 相对两者都是 −3 题。
+- seed102 完成：v5 14/30（SGC 0.2）。三 seed 汇总：θ0 47/90、v3 49/90、v5 42/90。三 seed 场景 bootstrap：v5−v3 = −7.8 pp，95% CI [-16.7, +1.1]；v5−θ0 = −5.6 pp，CI [-17.8, +7.8]；v3−θ0 = +2.2 pp，CI [-8.9, +13.3]。v5 三个 seed 全是 14/30，稳定低于 v3/θ0；v3 仅弱正向，不能称 MSH 已初步有效。
+
+### 2026-12-16（B 线 B0/B2 pilot：独立 0.2.0 环境 + 任务生成打通）
+- 按用户要求，在 A 线等 GPU 期间用 CPU 搭建 B 线隔离环境：`extension/appworld-dev/{repo,env,root}`，AppWorld `0.2.0.dev0`、commit `42b5bcf`、Python 3.11.18，未写入旧版 `dataset/appworld`。
+- 依赖踩坑：最新 pydantic 2.14 + fastapi 0.168 在 import 阶段报 `match_type()`；fastapi 0.168 还移除了 `Path(..., embed=...)`。固定 `pydantic==2.12.5`、`fastapi==0.121.3`、`starlette==0.50.0` 后正常。
+- 登录节点自建 small-scale base DB 时，`amazon`/`venmo`/`splitwise`/`todoist` 多次被外部 `SIGKILL`（rc=137，RSS 约 240 MB，无项目 cgroup OOM 计数）。改为下载官方 `data-0.2.0.bundle`（34,908,601 bytes）到 `root_official`，解包后 12 个 base DB 全部完整、约 135 MB；开发 root 使用该完整库，并移除 test 列表。早期 small-scale 目录以 `*_smallscale_*` 归档。
+- B2 实测：
+  - 官方 `simple_note` 生成器 `cf6abd2` 生成 3 条同模板实例，全部通过（每条 8 个 verifier 测试，no-op 1/8）；
+  - 单应用新模板 `9a1c4e2`（“给所有 quotes 笔记加新 tag 并取消置顶，其他笔记不动”）生成 6 条，全部通过（每条 5 个测试，no-op 1/5）；
+  - 跨应用新模板 `7b2d9f1`（“把 quotes 笔记备份到 file_system 并取消置顶”）生成 6 条，全部通过（每条 5 个测试，no-op 0/5）；
+  - 条件式新模板 `4c8e2a7`（“只处理 pinned quotes 笔记，替换 tag 并取消置顶”）生成 6 条，全部通过（每条 5 个测试，no-op 1/5）；
+  - 多阶段新模板 `5e3a9d2`（“给 unpinned quotes 笔记追加归档行，并创建标题索引笔记”）生成 6 条，全部通过（每条 5 个测试，no-op 0/5）；
+  - 单应用负例 `no_op`、`wrong_target_only`、`partial_targets`、`wrong_tag_value`、`wrong_pinned`、`extra_target_edit` 全部被拒绝；跨应用负例 `no_op`、`missing_file`、`wrong_content`、`extra_file`、`missing_unpin`、`extra_note_edit` 全部被拒绝；条件式负例 `no_op`、`partial_targets`、`wrong_tag_value`、`still_pinned`、`edit_unpinned_decoy`、`extra_note_edit` 全部被拒绝；三类合法替代解均被接受。
+- 产物：`document/appworld_b_line_pilot.md`、`extension/appworld-dev/manifests/environment_manifest.json`、`extension/appworld-dev/scripts/{collect_manifest.py,export_task_manifest.py,audit_task_pool.py,audit_custom_generators.py,negative_verifier_check.py,negative_verifier_cross_app.py,negative_verifier_quote_archive.py,negative_verifier_note_archive.py}`、`extension/appworld-dev/configs/custom_generators.yaml`、`extension/appworld-dev/repo/generate/tasks/task_generators/{msh_dev_simple_note.py,msh_dev_note_backup.py,msh_dev_quote_archive.py,msh_dev_note_archive.py}`。
+- 边界：新版只作为扩展开发环境，不能替代 0.1.3 正式 benchmark；官方 test_normal/test_challenge 全程未使用，开发 root 不含 test 列表。模板族级 split 审计已完成：`9a1c4e2`/`5e3a9d2`→train、`7b2d9f1`→dev、`4c8e2a7`→eval，4 族各 6 条共 24 条，审计无重复指令/无官方 train/dev id 重叠；官方 `cf6abd2` 仅作 reference，已移到 `tasks_reference/`。另加 `configs/custom_generators.yaml` + `scripts/audit_custom_generators.py`：4 个生成器均通过官方 `validate_setup_code`/`validate_solution_code`/`validate_evaluation_code`，YAML 元数据、任务数、split 和负例日志审计 errors=[]。
+
+### 2026-12-16（新增正式实验记录 experiment_results.md）
+- 新建 `document/experiment_results.md`，按 E1–E9 记录 warm-start、F0、P1 m1/m2、迭代修复、round1 v1/v3/v4、当前 P1b/v5 的配置、数据来源、指标、结论和问题。
+- 明确排除 smoke/G0/G2/v2 等过期试跑；后续每个正式实验完成后同步更新该文件，便于外部分析。
+- `document/README.md` 已登记该文件。
+
+### 2026-12-16（AppWorld 扩展任务池可行性评估）
+- 浅克隆 main 与 v0.1.3.post1；main commit 42b5bcf（0.2.0.dev0），tag 66ad809。main 有 `generate/data/all.py`、TaskGenerator DSL、`generate_and_validate_tasks.py`、13 个 YAML 场景族和完整验证器；base DB 生成 45–60min 且不需要 LLM。
+- **关键阻塞**：当前项目是 appworld 0.1.3/data0.1.0；main 生成栈要求 DB 0.2.0，`BaseTaskGenerator` 会拒绝 0.1.0；v0.1.3 公开 tag 没有 `generate/` 目录，0.1.3 生成器在 protected bundle/private repo。
+- 已下载 main 的 LFS bundles 并解包 task generators 到 `code/repos/appworld/generate/tasks/task_generators/`（仅项目内审阅，遵守不公开再分发）。
+- 结论与路线写入 `document/appworld_task_generation_feasibility.md`：近期不生成；后期优先在 0.1.3 上写 3–5 个自定义 pilot（phone/venmo/splitwise/spotify/simple_note/file_system，避开 Amazon/Gmail），按模板族隔离，官方 test 全程冻结；或另建独立 0.2.0 生成环境但不得混入当前 benchmark。
+
+### 2026-12-16（固定状态 probe：v3 的 a* NLL 0.392 vs canonical 0.872）
+- 新增 `scripts/probe_repair_nll.py`（H100 前向，无教师）：13 条 train-only 修复，比较 canonical / v3 / v4 对 a* 的 token NLL。
+- 结果：canonical **0.872**、v3 **0.392**、v4 **0.483**。v3 确实学会了决定性动作，v4 弱于 v3；v3 的 TGC 不稳定更可能是局部学习未稳定迁移/评测样本小，而不是完全没学到。
+- probe 结果已写入 `experiment_results.md` E9；v5 完成后继续用同一 probe 对比。
+
+### 2026-12-16（P0 修复：κ 权重被归一化抵消；改为 token 数分母）
+- GPT 审计指出并已从代码确认：Repair-Only 样本内所有监督 token 共享同一个 κ 权重时，`sum(w*CE)/sum(w)` 会把 w 约掉；E7/E8 实际上没有有效 κ 加权。
+- `weighted_causal_lm_loss` 改为 `sum(w*CE)/count(valid labels)`，并加单测：全 1 权重等于普通 CE；权重放大 2 倍，loss 放大 2 倍。6 tests passed。
+- v3/v4 结果保留为“Repair-Only vs Repair+Suffix”的监督范围比较；v5（1971457）将首次使用修正后的 κ 加权目标。v5 数据仍为 train-only + Repair-Only，P1b 完成后构建。
+- canonical warm-start 权重全为 1，不受该归一化改动影响；其 8× gradient accumulation 历史问题另记。
+
+### 2026-12-16（P1b 迁移：gpuB 计算节点无教师 DNS）
+- P1b 在 gpuB 上 4/17 全部 `locator: chat failed Connection error`；`srun` 诊断：gpuB 计算节点 `/etc/resolv.conf` 指向 172.22.2.254，但 `getent hosts ark.cn-beijing.volces.com` 失败，Ark IP 443 也不可达。**gpuB 不能调教师 API**。
+- 已取消 gpuB P1b 和依赖的 v5 链；P1b 重提 **1971456** 到 A6000（教师网络可用），6h，m=n=2，17 个 train 状态；v5 SFT **1971457**（gpuB）和评测 **1971459** 依赖它。
+- 结论：模型 SFT/评测可以用 gpuB/H100；教师修复必须 A6000/L20。后续作业按网络能力分区，不重复浪费。
+- v3 多 seed 汇总仍为不显著（净 +2/90，CI [-0.089,0.144]），v5 目标是把 train-only 干净修复从 13 扩到 25–30。
+
+### 2026-12-16（v3 多 seed 汇总：不显著；启动 P1b 扩数据）
+- v3 vs θ0，3 个 rollout seed 各 30 题：seed100 13→18、seed101 17→17、seed102 17→14；合并 90 配对：净 **+2**，均值 +0.022，95% CI **[-0.089, 0.144]**。**v3 没有跨 seed 稳定增益**，不能宣称 MSH 已有效。
+- 直接原因之一：train-only 干净修复只有 13 条，L0 7、L2 4、L1 1、L4 1；修复动作监督量太小，且多为模型本就会的状态。
+- 已从剩余 train 失败中分层选 **17 个新状态**（每场景 1 个）到 `runs/full/p1b/src/`，提交 **1971431**（gpuB，1 GPU，6h，m=n=2，locator high/help low）做 P1b 扩展修复。
+- 提交 **1971432**：P1b 完成后自动合并 p1/p1_m2/p1_iter/p1b 的 train-only 干净修复，构建 Repair-Only v5 数据并训练；**1971433**：v5 dev_sel 评测（依赖）。
+- 目标：把 train-only 干净修复从 13 条扩到约 25–30 条，再判断 MSH 是否产生稳定增益。
+
+### 2026-12-16（v4 Repair+Suffix 无增益：0.433）
+- v4 Repair+Suffix SFT `train_loss=0.486`，dev_sel 30 题：**TGC 0.433（13/30）、SGC 0.10**，与当前 θ0 相同，低于 v3 Repair-Only 0.600。
+- v4 vs v3 配对：n11=9、n10=9、n01=4、n00=8，净 -5；说明把成功后缀/前缀重新纳入监督会稀释决定性动作信号。
+- 当前结论：**Repair-Only 明显优于 Repair+Suffix**；后缀不是当前瓶颈，动作监督强度才是。后续主线暂用 Repair-Only，并扩 train-only 数据，而不是继续加后缀。
+- seed 101/102 的 θ0/v3 评测仍在跑。
+
+### 2026-12-16（同代码 θ0 复测 0.433；v3 与当前基线配对 +5）
+- 当前代码、同 dev_sel 30 题、同 seed 下 θ0 baseline 复测：**TGC 0.433（13/30）、SGC 0.10**；旧记录 0.533（16/30）与本次差 3 题，说明单次 30 题评测有明显采样波动，不能再用旧 0.533 当唯一基线。
+- v3（Repair-Only）对当前 θ0：n11=10、n10=3、n01=8、n00=9，**净 +5 题**；FRR=0.471、SRR=0.769；配对 bootstrap delta=+0.167，95% CI **[-0.033, 0.367]**，接近显著但仍跨 0。
+- v3 对旧 θ0 为净 +2；两套基线都为正，但需要多 rollout seed/多训练 seed 才能下结论。
+- v4 Repair+Suffix SFT 正在 H100 运行；v4 评测依赖等待。
+
+### 2026-12-16（v3 首次正增益：dev_sel TGC 0.600 vs 0.533）
+- v3 Repair-Only SFT（train-only 13 条 ×3 + warm-start 221，修正 Trainer scaling）完成，`train_loss=0.458`；adapter `runs/full/round1_v3_sft/adapter`。
+- dev_sel 30 题：**TGC 0.600（18/30）、SGC 0.30**；baseline 0.533/0.30。配对 n11=11、n10=5、n01=7、n00=7，FRR=0.500、SRR=0.688；Delta=+0.0667，配对 bootstrap 95% CI **[-0.167, 0.267]**，点估计正、尚未显著。
+- 说明：修复 dev_val 污染、保留 a*、修正 8× 缩放后，MSH 数据第一次产生正向信号；但 30 题/单 seed 证据不足，需要同代码 θ0 复测、v4 Repair+Suffix 和多 seed。
+- 已提交 **1971163** 当前代码 θ0 复测；**1971164** Repair+Suffix v4；**1971165** v4 评测（依赖）。
+
+### 2026-12-16（确认 8× 缩放 bug；v3 修正版已运行）
+- `WeightedTrainer` 加 `model_accepts_loss_kwargs=False` 后，warm-start 8 条、accum=8、1 step 的 loss 从预期约 3.9 降到 **0.487**，确认为 HF Trainer 对 Qwen3 `**kwargs` 的 loss scaling 误判；修复有效。
+- 这也解释了 round1 的 `train_loss=4.001`：约为 8×0.5，不是数据本身异常。之前 warm-start 也受同一缩放影响（其 0.533 也是 8×放大后的记录；模型本身有效）。
+- v2 SFT/eval 已取消；v3 **1971082** 用修正 Trainer + Repair-Only train-only 数据重跑，**1971083** 依赖它做 dev_sel 评测；当前 v3 SFT RUNNING。
+- 仍未评估：修缩放后 warm-start 是否应重训以对齐训练协议；先看 v3 是否带来正增益，再决定是否重训 θ0。
+
+### 2026-12-16（发现 8× loss/梯度缩放风险；暂停 v2 重跑）
+- 对照：train-only extra（4 条）accum=1、1 step：loss **0.953**；warm-start 4 条 accum=1：**0.413**；fresh LoRA：**1.033**。说明 extra 数据本身不是 4.0 的直接来源。
+- 检查 HF Trainer：Qwen3 forward 含 `**kwargs`，Trainer 判定 `model_accepts_loss_kwargs=True`，因此不会按 gradient_accumulation_steps 再除 loss；而 `WeightedTrainer` 的自定义加权 loss 没有按 `num_items_in_batch` 归一化。结果可能是：8 个 micro-batch 的 loss/梯度被放大 8 倍，4.001 ≈ 8×0.5。
+- 已在 `WeightedTrainer.__init__` 加 `self.model_accepts_loss_kwargs = False`，让 Trainer 按 accum 做标准缩放；提交 **1971074**（warm-start 8 条，accum=8，1 step）验证。预期 loss 约 0.4–0.5，而不是 3–4。
+- 暂停 v2 SFT/eval（1970991/1970992），避免用未确认的 8× 梯度继续；确认修复后再跑 v3。数据根因仍是：dev_val 污染 + 修复动作截断，二者已修。
+
+### 2026-12-16（根因：修复动作被 head+tail 截断；加入 Repair-Only）
+- 对 13 条 train-only 干净修复做 token 审计：**至少 4 条的 $a^\star$ 在 12K head+tail 截断后不在训练 token 内**（`22cc237_1`、`34d9492_1`、`ce359b5_1`、`e3d6c94_2` 等）；这意味着原 round1 full-splice SFT 可能根本没学到修复动作，是比 dev_val 泄漏更直接的内化失败根因。
+- 新增 `make_repair_only`：保留合法前缀作为上下文，只监督决定性动作，把 $a^\star$ 放在序列末尾，保证 tail 一定保留；`build_round1_sft --repair-only` 可生成。
+- 新数据 `data/full/round1_repair_only_mix.jsonl`：13 条 train-only 干净修复 × repeat3 + 221 warm-start = 260 条；审计确认 13 条动作都有监督 token。
+- 尚未训练；等 train-only extra 1-step loss 诊断（1970451）后提交受控 Repair-Only round1。全量测试 75+ 通过。
+
+### 2026-12-16（审计确认 round1 混入 dev_val；标记 invalid，改 train-only）
+- 逐条核查 `round1_mix.jsonl`：18 条干净修复中 **7 条来自 dev_val**，54 条 extra 记录中 **21 条来自 dev_val**；221 条 base 全为 train。该 round1 SFT 违反“dev_val 只给教学 harness、不进入 SFT”的协议，**round1 adapter 与评测标记 invalid_for_official_protocol**。
+- 已归档到 `runs/invalid_round1_devval_leak/`（adapter、eval、diag）和 `data/invalid_round1_devval_leak/`（旧 mix/extra）；不删除，保留证据。
+- 已给 `sft_data.select_clean_repairs` / `build_round1_sft` 增加 split 硬过滤，默认只允许 train；旧 round1 的 dev_val 记录不会再进入训练。
+- 新建 train-only mix：`data/full/round1_train_mix.jsonl`，13 条唯一干净 train 修复 × repeat 3 + 221 warm-start = **260 条**。
+- 文档同步：方法文档 §6.6、`experiment_protocol.md`、`full_framework_design.md` 明确“dev_val 修复可做教学/P1 统计，但不得进入 SFT”。
+- 仍待定位 round1 `train_loss=4.0`；extra-only 1-step 诊断 1970424 仍排队。
+
+### 2026-12-16（round1 dev_sel 结果：0.500，无增益；启动 SFT loss 对照）
+- round1 adapter dev_sel 30 题：**TGC 0.500（15/30）、SGC 0.20**，低于 canonical warm-start 的 0.533 / 0.30；28 completed、2 max_steps。**不能视为正增益，不进入 F2。**
+- 已提交 **1969806**（A6000，30m）做三组 1-step 对照：warm-start 数据 + init canonical、round1 mix + init canonical、warm-start + fresh LoRA；用于判断 loss=4.0 是续训路径、加权 loss，还是新增修复数据造成。
+- 目前不重训、不启动 F2；先定位再决定。
+
+### 2026-12-16（round1 SFT 完成，但 train_loss 异常待查）
+- 1969662 COMPLETED（30m）：275 条 round1 mix，从 canonical adapter 继续 1 epoch；adapter 保存到 `runs/full/round1_sft/adapter`。
+- **异常**：`train_loss=4.001`，逐段 4.16→3.70，而 canonical warm-start 训练 loss≈0.53。数据标签/权重检查正常（base 样本 824 监督 token，extra 样本 1719；权重和正常），adapter 权重与 canonical 接近。
+- 1969663 dev_sel 评测已启动（adapter round1）；先等 TGC，再判断是 loss 口径/数据混合问题还是续训适配器未生效。**在确认前不把 round1 adapter 当作有效结果，也不据此进入 F2。**
+
+### 2026-12-16（P1 m=n=2 复核 + 迭代修复完成；round1 SFT 已提交）
+- **1967872 m=n=2** COMPLETED（5h35m）：24 状态中 **20 repaired、4 multi_step**（raw 83%）；干净 repaired（排除 replay mismatch）**18/24 = 75%**，与 m=n=1 的干净 17/24 一致。档位：L0 10、L2 5、L4 3；m2 明显把选择推向更弱帮助。0 error。
+- **1967874 迭代修复** COMPLETED（2h25m）：6 个 multi 中 4 repaired、2 multi；其中干净仅 2 条（`cf6abd2_1` L1、`383cbac_1` L4），另 2 条 replay mismatch；iter 没有新增干净状态。说明 replay mismatch 是当前主要数据质量问题。
+- 干净数据构建：`scripts.build_round1_sft` 读取 m2+iter，过滤 replay mismatch 并按 task 去重，保留 **18 条修复**；与 warm-start 221 条混合、修复数据 repeat=3，得到 **275 条** `data/full/round1_mix.jsonl`。
+- 已提交 **1969662**：从 canonical warm-start adapter 继续 LoRA-SFT 1 epoch/12k；**1969663**：依赖 afterok，dev_sel 30 题评测 round1 adapter。
+- 当前两作业排队；无其他 GPU 作业。
+
+### 2026-12-15（P1 复核与迭代修复已排队）
+- **1967872**：同一 24 状态 $m=n=2$ 复核，A6000 1 GPU，10h，输出 `runs/full/p1_m2/`；用于确认 75% 不是 $m=n=1$ 采样偶然。
+- **1967874**：6 个 multi_step 的迭代修复（`e3d6c94_2,cf6abd2_1,6ea6792_1,383cbac_1,afc0fce_1,29caf6f_2`），`--iterative --max-fix 3`，6h，`--dependency=afterok:1967872`，输出 `runs/full/p1_iter/`。
+- 两作业均在队列，m2 第 1、iter 依赖等待；只占 1 张卡，不并行烧资源。
+
+### 2026-12-15（P1 24 状态完成：18/24 可修复，75%）
+- 1966632 COMPLETED（约 4h）：24 个分层失败状态，$m=n=1$，locator high / help low。
+- **18 repaired / 6 multi_step，单步可修复率 75%**，显著高于 30% Go/No-Go。
+- 档位分布：$L_0$ 9、$L_1$ 1、$L_2$ 1、$L_4$ 7；per-token $\hat\kappa$ 0–1.19，L0 多为 0，L4 多在 0.77–1.19，L1=0.082、L2=0.007。
+- 18 条 repaired 的 verifier：17 条 `replay_success=true` 且 mismatch 为空；`b119b1f_2` 成功但 `replay_mismatch=[46]`，来自请求上限错误后的空动作，暂标记为“成功但需复核”，不默认进入 SFT。
+- 教师成本：locator 24 次、prompt 172k / completion 377k / reasoning 364k、约 4354s；help 17 次、82k prompt / 5.6k completion、约 175s。
+- 导出 `runs/full/p1/export_repairs.jsonl`：18 条，6 条 multi_step 跳过，0 error。profile/teacher_usage 在 `runs/full/p1/repairs/`。
+- 结论：MSH 单步修复在更大样本上成立；但 $m=n=1$ 有噪声（`29caf6f_2` 首跑 L4、这次 multi_step），下一步需 $m=n=2$ 复核并对 6 个 multi_step 做迭代修复。
+
+### 2026-12-15（P1 首跑因 locator 输出截断停止；修正后重提）
+- P1 1966179 在 3/24 时停止：`22cc237_1` 的 locator high effort 返回 24,000-token 截断内容，JSON 不完整，`_parse_json` 报 `no JSON in teacher reply`。
+- 诊断确认不是网络/服务故障：高 effort 下 reasoning 很长，原 `max_tokens=24000` 被耗尽；单独调用 `max_tokens=48000` 后返回 19,458 completion tokens，JSON 正常，候选为 `[15,34,36]`。
+- 修复：`TeachingHarness` 支持 `MSH_LOCATOR_MAX_TOKENS`（默认 48,000）和 `MSH_HELP_MAX_TOKENS`（默认 12,000）；locator 解析失败自动重试一次；help/locator 已支持独立教师客户端（定位 high、帮助 low）。
+- 首跑 3 条修复轨迹归档到 `runs/reference_smoke_2026-12-15/p1_partial_1966179/`；P1 重提 **1966632**（A6000，6h，24 状态，m=n=1，locator high/help low），当前 PENDING 第 1。
+- 同一批状态单条 L0/L4 修复约 4–16 分钟，24 条需要更长时限，因此 P1 时限从 3h 调到 6h。
+
+### 2026-12-15（P1 24 状态修复已提交）
+- 从 F0 失败中按场景分层选 **24 个状态**（16 train + 8 dev_val，每场景最多 1 个，优先 max_steps），源轨迹在 `runs/full/p1/src/`，清单 `runs/full/p1/selected.json`。
+- 提交 **1966179**（A6000，1 GPU，3h）：单一 MSH 全阶梯，$m=n=1$，`kappa_max=10` 仅记录不拦，canonical warm-start adapter，`repair_demo --locator-effort high --help-effort low`。
+- 输出：`runs/full/p1/repairs/`、`runs/full/p1/export_repairs.jsonl`；目标统计单步可修复率、L0–L4、per-token kappa、verifier、教师成本。
+- 当前 PENDING 第 1；监视器/后台监听已挂。
+
+### 2026-12-15（F0 全量 rollout 完成）
+- Job **1965299** COMPLETED，约 1h17m；完整 **train 90 + dev_val 27**，0 个 context 错误，7 条轨迹触发 32k 窗口截断。
+- **train H0**：TGC **0.500（45/90）**，SGC **0.200**，95% CI [0.378, 0.622]；82 completed、8 max_steps；失败 45（37 completed 近失、8 max_steps）。
+- **dev_val H0**：TGC **0.556（15/27）**，SGC **0.111**，95% CI [0.407, 0.704]；26 completed、1 max_steps；失败 12（11 completed 近失、1 max_steps）。
+- 失败清单写入 `runs/full/failures/train.json`（45）和 `devval.json`（12）；F0 数据在 `runs/full/rollouts/{train,devval}_h0/`。
+- 结论：warm-start 学生 + H0 在完整 train/dev_val 上约 50–56% TGC，失败主要是 completed 近失，适合进入 P1；context 策略有效，未再出现 400 context 错误。
+
+### 2026-12-15（登录节点代理工具与直连测试）
+- 直连测试（login01，无代理）：GitHub 网页/API/tarball、`git clone`、Gitee、阿里云 PyPI、hf-mirror 文件下载可用；arXiv、HuggingFace 直连、Google/Bing、OpenReview/ACL/NeurIPS/CVF 不可用；Crossref API 可用。
+- 新增项目内 `tools/proxy/`：`proxy_on.sh`、`proxy_off.sh`、`check_proxy.sh`、`local_ssh_config.example`、`README.md`。不修改项目外文件。
+- 当前登录节点无 7897 监听；`check_proxy.sh` 显示 direct GitHub 200、arXiv 000，代理未建立（需用户在本机 `ssh -R`）。
+- 只用于登录节点检索/下载；GPU 计算节点不接代理。
+
+### 2026-12-15（context 窗口策略实现并修正计数 bug；F0 重跑）
+- 用户选择“统一窗口截断”。新增 `msh/context.py`：保留初始 system/task + 最近 assistant/observation 对，插入 `[Context note]`，prompt 预算 32768、生成预算 3000；`ReactCodeAgent.fit_history` 与 `Repairer._context` 统一使用。
+- **发现并修正**：`tokenizer.apply_chat_template(tokenize=True)` 返回 `BatchEncoding`，原实现用 `len(ids)` 只数到 2 个 key，导致从未真正截断。改为取 `input_ids` 再计数；真实 Qwen tokenizer 验证：40k 上下文可截到 3,588/4,096。
+- 旧 F0 的 31 条轨迹归档到 `runs/reference_smoke_2026-12-15/f0_partial_1965054/`（旧策略不一致，不混入正式数据）。
+- F0 重跑 **1965299** 已提交（A6000，1 GPU，4h，完整 train 90 + dev_val 27，`MSH_PROMPT_BUDGET=32768`）；当前 PENDING 第 1。测试 **74 passed, 4 skipped**。
+
+### 2026-12-15（F0 因上下文溢出暂停，待定 context 策略）
+- F0 1965054 运行到 train **31/90** 时手动取消；已完成轨迹保留在 `runs/full/rollouts/train_h0/`，未写 dev_val。
+- 两个任务报 `BadRequestError`：`2a163ab_3` 请求 **264,002** tokens、`22cc237_3` 请求 **99,035** tokens，均超过 Qwen3 的 40,960 context；错误来自 AppWorld 长输出 + 40 步累积，不是 vLLM/服务故障。
+- 当前 F0 口径会把这类任务算作失败但没有轨迹，既不能用于 MSH 修复，也会让 TGC 分母含 missing。需要先确定统一的 context 策略（截断旧 observation / 只保留最近窗口 / 将 context-overflow 标记为不可修复失败并排除），再重跑/续跑 F0。
+- 已停止，不继续烧 GPU；等待用户决定 context 处理方式。
+
+### 2026-12-15（F0 全量 rollout 已提交）
+- Job **1965054**（A6000，1 GPU，4h，队列第 1）已提交：canonical warm-start student + H0，完整 **train 90 + dev_val 27**，`max_steps=40`，`seed=100`。
+- 输出：`runs/full/rollouts/train_h0/`、`runs/full/rollouts/devval_h0/` 及各自 metrics；用于后续 MSH 诊断和失败集。
+- 监视器 + 后台完成监听器已挂；当前 PENDING。该作业只做数据收集，不做方法结论。
+
+### 2026-12-15（全链路 GPU smoke 通过：多 LoRA + 续训 + 矩阵）
+- Job **1964809**（A6000，1 GPU，2m27s）COMPLETED：
+  - theta0 LoRA alias 生成正常；
+  - `--init-adapter` 从 canonical warm-start adapter 继续 1 step，`train_loss=0.718`，adapter 保存到 `runs/full/smoke_1964809/theta1`；
+  - theta0/theta1 双 LoRA 同 server 服务，两个 alias 均正常生成；
+  - 1 题矩阵 `theta0/theta1 × H0` 写出两个 cell。
+- 该 smoke 的矩阵任务 `530b157_1` 是 0/1，原因是 smoke 把 `max_steps` 限制为 5，`stop_reason=max_steps`；**不是**方法或评测链路失败。正式 F0 用 40 步和完整任务集。
+- 无功能性错误；只有 PEFT 对 transformers 版本的 FutureWarning。smoke 产物在 `runs/full/smoke_1964809/`。
+
+### 2026-12-15（方法文档去版本化：只保留最终版）
+- 最终方法文档已重命名为 `document/MSH_CoEvolution_Research_Proposal.md`，去掉 v0.3.1；头部只保留“当前最终版（持续维护）”，后续方法优化直接改该文件，不再建版本号。
+- 将历史方法/评估/旧计划移入 `document/archive_method_docs/`：v0.3、v0.2、v0.1、`idea_assessment.md`、`plan_P0.md`；归档 README 明确只读、不作为当前理论依据。
+- `document/MSH_CoEvolution_Research_Proposal.md` 现在**唯一方法理论依据**；其前置文档链接改为归档目录，`plan_P0` 链接同步修正。
+- 新增 `document/README.md` 文档索引：方法理论 / 工程实验 / 参考材料 / 历史归档四层，避免后续判断被旧版本干扰。
+- 工程文档（full_framework_design、implementation_plan、full_experiment_plan、experiment_protocol、progress）保留；它们不是方法版本，不与方法理论冲突。
+
+### 2026-12-15（全方法框架核心模块落地；无实验）
+- 所有 Slurm 作业已停止，`squeue` 为空；旧 smoke 已归档到 `runs/reference_smoke_2026-12-15/`，旧 SFT 数据归档到 `data/reference_smoke_2026-12-15/`；canonical 仅保留 `runs/sft/warmstart_4b_clean_3ep_12k` 与 `data/sft/warmstart_train_combined3_plan.jsonl`。
+- 新增 `document/full_framework_design.md`：固定七步编排、外化 schema/触发/接受/剪枝、教学 harness 进化、artifact 布局和实现顺序。明确外化不是全局 prompt 搜索：候选必须来自簇级最小充分帮助，带 provenance/trigger/审计，并通过 dev_sel 配对接受。
+- 新增核心模块：
+  - `msh/artifacts.py`：run/round manifest、状态快照；
+  - `msh/budget.py`：环境/教师/scorer/训练四轴账本；
+  - `msh/cluster.py`：按类别 + 帮助文本相似度聚类、n_min 合并/拆分、从 failure observation 数据驱动推断 trigger；
+  - `msh/harness.py` 扩展：Trigger/Scope/Provenance/Acceptance、状态局部组件、`hook_spec` 兼容旧 meta.pattern；
+  - `msh/externalize.py`：簇种子候选、教师 synthesizer、泄漏审计、接受/剪枝、组件档案；
+  - `msh/search.py`：GEPA 式 candidate/evaluate/reflective/proposal/Pareto/paired bootstrap 搜索内核；
+  - `msh/teaching_evolution.py`：教学版本诊断、教师提议器、Cov−λκ 配对接受；
+  - `msh/round.py`：七步 RoundRunner、2×2 指标、停止条件；
+  - `msh/pipeline.py`：可注入 backends 的完整 MSHPipeline（诊断→模型→部署 harness→教学→评测）。
+- `RepairResult` 新增 `failure_signature`，`Repairer` 可选 `TeachingVersion`；新增 `msh/component_data.py`（同簇组件文本删除、loss mask 修正）与 `msh/component_eval.py`（dev_sel 配对接受）；新增 CPU 测试（`tests/test_full_framework_core.py`）。全量测试 **68 passed, 4 skipped**。未启动任何 GPU 作业。
+- 并发工作流新增 `msh/evaluation.py`（2×2 交互项）与 `msh/baselines.py`；与本轮新增模块互补，不重复。
+- 新增真实 backends 与数据管线：`msh/backends.py`（AppWorld 多进程 rollout / Repairer / dev_sel 评测 / 子进程 SFT / 教学评测）、`msh/sft_data.py`（修复数据导出 + 组件感知清理 + warm-start 混合）、`msh/teaching_eval.py`（Cov−λκ 目标）；`VLLMStudent`/`VLLMScorer` 支持显式 LoRA alias，为theta0/theta1 的 2×2 评测做接口准备。
+- 完成一轮 dry-run 集成测试：`MSHPipeline` + `RoundRunner` 走通诊断→分流→模型更新→外化接受→教学进化→2×2；全量测试 **70 passed, 4 skipped**。仍未启动 GPU 实验。
+- 新增多 LoRA / 2×2 评测工具：`scripts/eval_matrix.py` + `scripts/eval_matrix.slurm`（同一 server 挂载 theta0/theta1 alias，跑 alias × harness 矩阵）；`scripts/component_accept.py`（H0 vs H0+component 的配对接受）。
+- 新增 round 阶段脚本：`scripts/round_diagnose.py`（rollout+repair+簇画像）、`scripts/round_train.py`（筛选内化簇、组件感知数据清理、从 theta_t 继续 LoRA）。
+- `scripts/train_sft.py` 新增 `--init-adapter`：从当前 adapter 继续训练，而不是每轮重置到 base；`SubprocessTrainingBackend` 已接线。
+- 新增 `scripts/round_devval.py`（用当前 theta/H 重建 dev_val 失败集）与 `scripts/round_teach.py`（固定 S_val 上 GEPA 式教学版本提议/接受），补齐第 5 步。**修正**：教学 diagnostics 现在来自 S_val 的旧版本修复记录，而不是 train 诊断集，避免提议器看到不同分布。
+- 新增 `scripts/round_cycle.slurm`：单卡串联 diagnosis→训练 theta1→dev_val/teaching→theta0/theta1 × H0/H_t 的 2×2；`bash -n` 通过，尚未提交。
+- 新增 `scripts/smoke_full_chain.slurm`：只验证 (1) theta0 LoRA alias、(2) `--init-adapter` 1-step 续训、(3) theta0/theta1 双 LoRA 服务、(4) 1 题矩阵；`bash -n` 通过。当前 A6000/L20 均被其他用户占满，**未提交**，不为排队浪费资源。全量测试 **70 passed, 4 skipped**；仍未启动 GPU。
+
+### 2026-12-15（旧 smoke 归档；启动全量框架 F0）
+- 11:57 旧 runs 被归档到 `runs/reference_smoke_2026-12-15/`（adapters/eval/repair/logs 等），README 明确：**旧 smoke 只作参考，不进入后续全量数据/训练/评测**；canonical 保留 `runs/sft/warmstart_4b_clean_3ep_12k` 与 `data/sft/warmstart_train_combined3_plan.jsonl`。我们此前的 P1/SFT/eval 链因重组被取消；P2 等结果保留在归档 README/上一条日志，仅作先验。
+- 新建 `document/full_experiment_plan.md`：F0 全量失败集 → F1 P1 → F2 固定档位/选择信号/MSH → F3 加权 SFT 一轮 → F4 分流/三方；新产物一律写 `runs/full/`、`data/full/`。
+- canonical adapter 与 warm-start 数据已备份到 `MSH/artifacts/`。
+- 读完 `document/full_framework_design.md` 后确认当前硬约束是**“方法实现完成前不启动 GPU 实验”**；已取消 1964441/1964444/1964445，当前无 GPU 作业。
+- 补齐设计 §2 唯一缺失模块 `msh/baselines.py`（P2/P3/P4 基线注册表：H0/专家模仿/L0–L4/AHEAD/CausalFlow/random/选择信号/MSH/PSP-SFT/Harness-Zero；路由与系统臂），并加 `tests/test_baselines.py`（5 passed）。不启动实验。
+- 补设计 §9 验收缺口 `msh/evaluation.py`：2×2 表、交互项 $I_t$、harness/model gain、配对 bootstrap；加 `tests/test_evaluation.py`。全量测试 **66 passed, 4 skipped**，当前 GPU 队列为空。
+
+### 2026-12-15（外网诊断：HTTP/2 被阻断，HTTP/1.1 可用；已下载相关工作源码）
+- 外网不是“完全没网”，也不是代理配置错误：DNS 正常，GitHub/百度/Gitee/火山 Ark 的 TCP 443 可连，TLS 握手成功；但 **curl/git 默认 HTTP/2 在握手后挂起**，加 `--http1.1` 后 GitHub 返回 200。`git -c http.version=HTTP/1.1 clone` 可用。
+- `agent.baidu.com:8891` 旧代理 **DNS 无法解析**；环境没有 `HTTP(S)_PROXY`，`127.0.0.1:7890` 也未监听。结论：当前是**网络中间设备对 HTTP/2 的阻断**，不是代理没配好。
+- `WebSearch` 工具返回 403（Volcano Ark Console 的 web search 未激活）；`WebFetch` 对 GitHub 域名报安全验证失败。两者是工具侧/策略侧问题，不影响 Bash 直连 GitHub。
+- GitHub API 未认证共享出口 IP 已触发 60 次/小时限流；`git clone` 不受影响，后续大规模检索最好提供只读 GitHub token。
+- arXiv、HuggingFace、`anonymous.4open.science` 的 443 被阻断；HuggingFace 可用 `hf-mirror.com`，CausalFlow/COVE 的匿名仓库暂不可达。
+- 已下载到 `code/repos/`（只读参考）：GEPA、HarnessAdapt-RL、Self-HPO、CoEvo-RSI、WHALE、HiLL、SAGE、Scaf-GRPO、PATS、SkillScaffold、Ecdysis、hal-harness、Qwen-Character/HarnessRL、PSP（仅项目页）；已有的 `code/metaevo-ai_harness-zero` 保留。清单见 `code/repos/MANIFEST.md`。
+- 初步源码结论：GEPA 的 `GEPAAdapter` 接口（evaluate / reflective dataset / proposal / acceptance / budget）可以直接映射到教学 harness 和结构性组件搜索；Self-HPO 是“H-step 搜索 + P-step 训练”的交替实现，但只追加不剪枝；HarnessAdapt-RL 的 proposal prompt 明确要求“诊断当前 harness + 跨轨迹证据 + 最小 coherent 修改 + 分类为 tool/hook/guidance”，可作为我们组件提议器的模板。
+
+### 2026-12-15（动态 RecoveryHook 也低于 H0；P2 首轮进行中）
+- DevOps 评测 **1963528**（动态 `RecoveryHook`、同 4B 3ep adapter、dev_sel 30）完成：**n_loaded=28/30，TGC=0.3667，tgc_loaded=0.3929，SGC=0.2**；27 completed、1 max_steps。对比纯 $H_0$ 的 **0.533** 和 $H_0+$ 全局规则的 **0.400**，动态 hook 也没有带来收益，当前规则注入方式仍会干扰模型。需要检查 2 条未加载任务与 hook 的误触发/注记格式，不能据此断言“所有局部外化无效”，但**规则式外化必须先过 dev_sel 接受检验，不能默认有益**。
+- P2 首轮 **1963542** 正在 A6000 运行（dev_val 前 5 个失败，$m=n=1$，arm=msh/L0/L4/random，同一 vLLM server）：
+  - `msh` 臂 **5/5 repaired**，档位 L4×3、L2×1、L1×1，verifier 重放均成功、无帮助残留；
+  - `L0` 臂 **0/5**（含 multi_step），说明“只重采样”不足以修复这些状态；
+  - `L4` 臂已跑 4 个：2 repaired、2 multi_step；`random` 尚未开始。
+  - 这是 $m=n=1$ 的 smoke，不能作为最终结论；但它给出了“档位选择有意义、$L_0$ 单独不够”的首个同失败集对照。
+- 后续依赖链：`1963543 P1 10 状态 → 1963544 首轮加权 SFT → 1963545 dev_sel 评测`，均在等待 1963542。
+
+### 2026-12-15（H0+ 全局恢复规则证伪；动态 hook 与 P2/P1 链启动）
+- 完整 H0+ 全局恢复组件（auth/param/var/loop/submit 五条规则加到初始 prompt）：**dev_sel TGC=0.40（12/30）、SGC=0.20**，低于 H0 的 **0.533 / 0.30**；配对 24 题 H0 12/24 → H0+ 10/24，平均 completion token **+659**。`4ec8de5_1`、`d4e9306_3`、`37a8675_1`、`0d8a4ee_2` 等从成功变失败；仅 `530b157_1`、`23cf851_2` 等少数改善。
+- 结论：**全局静态加规则会干扰模型，不能作为外化方案**；帮助必须状态局部/按需触发。已实现 `RecoveryHook` 动态 hook（只在 401/422/NameError/重复错误后向 observation 注入 note），并排队 dev_sel 30 题对照（1963528）。
+- H0 的 dev_val 27 题 rollout（同一 1963510 extra split）完成：**TGC=0.481（13/27）、SGC=0.333**，14 个失败、全部 `completed`，足够 P2/P1 使用（`runs/g1_eval_4b_devval`）。
+- 自动化链：H0+ → 动态 hook(1963528) → P2 四臂(1963542) → P1 10 状态(1963543, 自动导出+混合) → round1 SFT(1963544) → dev_sel 评测(1963545)。
+- 动态 hook 全量最终：**`tgc=0.367`、`tgc_loaded=0.393`、`sgc=0.20`**（28/30 有效，2 条因旧 max_tokens=3000 超限），显著低于 H0 的 0.533/0.30。带 note 的任务成功率明显更低；`4fab96f_3`、`396c5a2_2/_3`、`6c2c621_1` 等从成功变失败。
+- **提示级外化正式判负**：全局规则 0.40/0.20、动态 note 0.367/0.20，均低于 H0 0.533/0.30。文本帮助会干扰模型；外化必须走结构性组件（真正改变动作/观测格式），或者回到模型侧的单步修复 + 加权 SFT。已把 `MSH_VLLM_MAX_TOKENS` 默认改为 512 避免 40k 附近超限。
+- P2 四臂 **1963542 已启动**（msh/L0/L4/random，dev_val 前 5 个失败，$m=n=1$）；P1 10 状态、round1 SFT/评测链在后。
+- P2 的 MSH 臂前 3 个状态全部修复：
+  - `383cbac_1`：L4，$k^\star=22$，`incorrect_yesterday_filter`，序列 $\hat\kappa=246.7$，verifier 成功，906s。
+  - `383cbac_3`：L4，$k^\star=25$，`incomplete_search`，$\hat\kappa=300.8$，成功，508s。
+  - `57c3486_1`：**L2**，$k^\star=22$，`wrong_song_set`，$\hat\kappa=23.19$，成功，677s。
+  - `57c3486_2`：**L1**，$k^\star=4$，`pagination_error`，$\hat\kappa=6.74$，成功，346.5s。
+  - `57c3486_3`：L3 与 L4 都可修复，MSH 选 **L3**，$\hat\kappa=1.076$（L4 为 69.90），成功，554.5s。
+  - **MSH 臂 5/5 修复，平均档位 2.80，平均 per-token $\hat\kappa=0.424$，平均 598.5s/状态。** 这是“最小充分帮助”的直接证据：固定 L4 需要教师动作，MSH 在 L1/L2/L3 能修时选更低档，$\hat\kappa$ 低 1–2 个数量级。
+  - $\kappa_{\max}=0.5$ 路由：`missing_pagination`(0.024)、`pagination_error`(0.143)、`wrong_song_set`(0.070) → internalize；`incomplete_search`(0.890)、`incorrect_yesterday_filter`(0.995) → defer。P3 的“低 $\kappa$ 内化、高 $\kappa$ 暂缓”首次在真实修复数据上出现。
+  - L0 固定臂最终 **0/5**：3 个 `unrealizable`（`missing_phone_authentication`、`uncomputed_answer`、`wrong_api_workflow`）+ 2 个 `multi_step`（`57c3486_2/_3`）。**MSH 5/5 vs 固定 L0 0/5**，直接证明“只重采样”覆盖不足，按需帮助必要。
+  - L4 臂在 10:56 才开始，P2 于 11:27 到达 2h 时限：**L4 只完成 2/5**（`383cbac_1` L4 $\hat\kappa=389.7$、`383cbac_3` 316.5，均 verifier 成功；其余 3 个未跑完），random 臂未开始。需要补跑 L4/random 才能做完整公平对比。
+  - 一个额外亮点：`383cbac_1` 上 MSH 选到更晚的 $k=22$（$\hat\kappa=246.7$），而固定 L4 定位到 $k=18$（$\hat\kappa=389.7$）——MSH 不仅档位更低，决定性步也更好。
+- 新增 `document/experiment_protocol.md`：固定 train/dev_val/dev_sel 的用途、P2 arm 定义（H0、L0–L4、random、CausalFlow-L4、AHEAD-hint、PSP-SFT、Harness-Zero、MSH、选择信号消融）、预算与统计口径。
+- 修复/对比代码：
+  - `Repairer` 新增 `--selection {kappa,dependence,rarity,level}` 和 `--random-level`；`repair_demo`、`g2_repair.slurm` 已接入。
+  - `scripts/p2_arms.slurm`：一个 vLLM server 顺序跑多 arm（msh/L0–L4/random/dep/rar/lev），最后用 `scripts/compare_repairs.py` 汇总修复率、档位、$\kappa$、教师 token、耗时。
+  - `msh/psp.py` + `scripts/collect_psp.py`：PSP-SFT 核心（教师读失败+参考→任务级提示→学生带提示重跑→保留提示做 SFT）。
+  - `msh/reviewer.py` + `scripts/collect_hz.py` + `ReactCodeAgent(reviewer=...)`：Harness-Zero 式 PASS/REPLACE reviewed 数据收集。
+  - `g1_eval.slurm` 支持 `EVAL_HARNESS_JSON`；已生成 `runs/harness/h0_recovery_v1.json`（auth/param/变量/重试/提交五条失败恢复规则），用于 H0 vs H0+组件的外化对照。
+- 全量 dev 失败画像：401/422 最多，另有大量 `name '*_access_token' is not defined`、`Number of requests exceeded the limit of 1000`、`list index out of range` 等；多数是单步可恢复错误，支持外化组件与 MSH 修复假设。
+- GPU 资源：A6000/L20 均被占用；dev_val 27 题 rollout 曾被排到 13:22，已取消。后续改为**排队链**，有空卡即自动运行：
+  - **1963510**：H0+`h0_recovery_v1` 的 dev_sel 30 题 + H0 dev_val 27 题（同一 server；dev_val 作为 P1/P2 失败集）。
+  - **1963511**（afterok 1963510）：P2 首轮四臂 `msh/L0/L4/random`，dev_val 前 5 个失败，$m=n=1$，同 server，输出 `runs/p2_devval5_*`。
+  - **1963514**（afterany 1963511）：P1 扩展，dev_val 前 10 个失败，MSH 单步，$m=n=1$，输出 `runs/p1_devval_10`。
+- 新增 `scripts/route_compare.py`：在 P1 画像上对比全内化/全外化/随机/本文路由；P1 5 状态结果为 `wrong_final_answer → internalize`、`incorrect_payment_requests/wrong_note_parsing/unlocated → defer`。
+- 新增 `scripts/mix_sft.py`：warm-start 与修复数据加权混合（用于下一轮 SFT）。
+- 新增 `msh/teaching.py`：版本化教学 harness（locator/L1/L2/L3 模板可注入，默认行为不变），为 P4 的 GEPA 式模板进化提供入口。
+- H0+恢复组件评测 **1963510 已于 08:18 在 A6000 运行**（dev_sel 30 题 + dev_val 27 题同 server）；其后的 P2 四臂和 P1 10 状态将自动接续。
+- 新增**动态恢复 hook**（`RecoveryHook` + `ReactCodeAgent(obs_hook=...)` + `rollout --harness-json` 自动加载）：只在 401/422/NameError/重复错误出现后，把恢复 note 追加到该步 observation，而不是全局加规则。已建 `runs/harness/h0_dynamic_recovery_v1.json`，并排队 **1963528** 在 dev_sel 30 题上对照 H0+全局提示。全量测试 50 passed。
+- 完整 MSH 一轮自动链（均为 A6000，前序成功后自动接）：
+  - **1963510**：H0+全局提示 dev_sel 30 + dev_val 27（运行中）。
+  - **1963528**：动态 hook dev_sel 30（afterok 1963510）。
+  - **1963529**：P2 四臂 `msh/L0/L4/random`，dev_val 前 5 失败，$m=n=1$（afterok 1963528）。
+  - **1963531**：P1 10 状态 MSH（afterany 1963529），结束后自动 `export_repairs` + `mix_sft` 生成 `data/sft/round1_mix.jsonl`。
+  - **1963532**：round1 加权 SFT（afterok 1963531，1 epoch/12k）。
+  - **1963533**：round1 dev_sel 30 评测（afterok 1963532）。
+- `g2_repair.slurm` 已修正重复的 `--kappa-max` 并支持 `REPAIR_EXPORT_OUT`/`REPAIR_MIX_OUT`；CPU 已验证动态 hook rollout（API 学生 7 步成功，hook_spec 跨进程正常）。
+- **H0+ 全局规则是负向的**：截至 18/30，配对比较（13 个共同任务）为 **H0 6/13 → H0+ 4/13**，平均 completion token **+759**；`4ec8de5_1`、`d4e9306_3`、`37a8675_1` 等从成功变失败，只有 `530b157_1`、`23cf851_2` 等少数改善。结论：**不能全局加规则**，帮助必须状态局部/按需触发；这正是 MSH 与动态 hook 的动机。
+- CPU smoke：PSP 的 `287e338_1` 带提示重跑 8 步成功、提示保留在 SFT；`collect_psp`/`collect_hz` 的 meter 统计 bug 已修。迭代修复 smoke 正在跑（L0 失败、进入 L1），验证 force 路径。
+- **Harness-Zero smoke 通过**（API 学生 + CPU）：`287e338_1` 7 步成功；reviewer 调用 7 次、**REPLACE 3 次**；教师 completion 7,238 tokens。reviewed SFT 记录已导出 `data/sft/hz_cpu_smoke.jsonl`，说明 `ReactCodeAgent(reviewer=...)` 的 PASS/REPLACE 钩子与数据路径可用。
+- 当前未消耗额外 GPU；CPU 侧 PSP/HZ/迭代 smoke 在跑。
+
+### 2026-12-15（P1 5 状态：单步可修复 3/5，档位 L0/L4；加权 SFT 实现）
+- P1 作业 1961697 完成（5 个 train 失败，$m=n=1$）：
+  - 修复 3/5：`287e338_1` **L0**（$\hat\kappa=0$）、`22cc237_3` **L4**（per-token 0.752）、`29caf6f_2` **L4**（per-token 1.241）；三者 verifier 重放均成功。
+  - `2a163ab_3`、`6104387_1` 为 **multi_step**（候选反事实全部 Q=0），留作迭代修复案例。
+  - **单步可修复率 3/5 = 60%**，显著高于 P1 的 30% Go/No-Go。档位分布 L0:1、L4:2，$\hat\kappa$ 与档位同向；profile 输出 `incorrect_payment_requests/wrong_final_answer/wrong_note_parsing` 三簇。
+  - 用 $\kappa_{\max}=0.5$ 重算路由（CPU）：**`wrong_final_answer`（$\bar\kappa=0$）→ internalize；`incorrect_payment_requests`（0.752）、`wrong_note_parsing`（1.241）→ defer（可部署性未满足）；`unlocated`（多步）→ defer**。这是 P3 分流规则的第一个真实分布样例。
+- **加权 SFT 已实现并接入训练**（方案式 (3)）：
+  - `to_sft_record` 给 $k^\star$ 的 assistant 段写入 `weight=exp(-max(\kappa_{\rm per-token},0)/T_w)`；`SFTDataset` 产出 token 级 `weights`；`WeightedTrainer` 用 `(CE*weights).sum()/weights.sum()`，其余 token 权重 1。
+  - **$T_w$ 校准**：P1 的 per-token $\hat\kappa$ 为 0–1.24，原默认 $T_w=0.05$ 会把 L4 权重压到 $10^{-15}$ 量级（等于丢掉修复动作）；改为 **$T_w=1.0$**，三个修复记录权重为 0.471 / 1.0 / 0.289。`export_repairs --tw` 默认已改为 1.0。
+  - 已导出 `data/sft/p1_repairs_tw1.jsonl`（3 条），全量测试 49 passed。L20 排队把 1-step smoke 推到 05:12，已取消 1961880；改投 A6000 的 **1961952**：1 step 完成，`train_loss=1.7023`、3.4s，adapter 保存到 `runs/sft/weighted_smoke`，加权 Trainer 的 GPU 路径验证通过。
+
+### 2026-12-15（G2 GPU smoke 通过：真实 LoRA + vLLM scorer 修好单步）
+- G2 作业 1961643（L20，4B 3ep adapter + vLLM scorer，目标 `287e338_1`）**status=repaired**：定位 `k*=11`（`wrong_final_answer`：提交 `Stuart Carson` 而非上一步算出的 `Ava Morgan`），反事实验证 `Q=1.0`；**L0 学生重采样即修复**，$\hat\kappa=0.0$；拼接轨迹 verifier `replay_success=true`、`replay_mismatch=[]`、`help_in_history=false`；总耗时 71.4s。profile 输出 `cluster=wrong_final_answer, rep=1.0, kappa_bar=0.0, route=internalize`。
+- scorer 预检返回 `logprob=-0.000303`（1 token），确认 vLLM LoRA + `/v1/completions` `prompt_logprobs` 通路正常；此前最担心的 GPU 数值环节已验证。
+- 至此 G0/G1/G2 全部通过：学生、打分器、warm-start、定位、反事实、L0/L1–L3 生成与审计、$\kappa$、拼接、复验、画像与修复导出均已端到端跑通。下一步是 P1 的多失败状态描述统计，以及补加权 SFT。
+- P1 描述性统计已启动（1961697，L20，4B 3ep + vLLM scorer，`runs/g1_rollout_train_sft_10scen` 前 5 个 train 失败，$m=n=1$，$\kappa_{\max}$ 仅记录不拦）。每个状态输出 status/k_star/category/level/$\hat\kappa$/verify，用于估计单步可修复率与档位分布。
+- P1 前两个状态（`runs/p1_repair_5/`）：
+  - `22cc237_3`（28 步、difficulty 3）：定位候选 `[8,9,24]`，前两个反事实 Q=0，`k*=24` Q=1；**L0–L3 全部失败，L4 教师动作修复**，类别 `incorrect_payment_requests`；序列 $\hat\kappa=351.89$、468 tokens、**per-token 0.752**；verifier 重放成功，675.5s。
+  - `287e338_1`（12 步、difficulty 1）：`k*=11`，**L0 直接修复**，$\hat\kappa=0$，73.7s。
+  - `29caf6f_2`（36 步、difficulty 2）：`k*=15`，类别 `wrong_note_parsing`；L0/L1/L2 失败，L3 审计未过被跳过，**L4 修复**；序列 $\hat\kappa=289.20$、233 tokens、**per-token 1.241**；verifier 成功，418.9s。
+- 三例分别落在 L0 与 L4，说明档位选择与 $\kappa$ 确实在区分“学生自己能修”与“必须教师给动作”。P1 继续处理 `2a163ab_3`、`6104387_1`。
+- `2a163ab_3`（27 步、difficulty 2）：定位候选 `[13,16,23]`，三个候选的反事实续写全部 Q=0，**status=multi_step**（不是单步可修复）。P1 目前单步可修复 **3/4 = 75%**，已远超 30% 的 Go/No-Go；该状态留作迭代修复（`repair_iterative`，$M_{\rm fix}=3$）的案例。
+
+### 2026-12-15（G1 完整 dev_sel 30：TGC 0.533 / SGC 0.30，warm-start 通过）
+- 完整 dev_sel 30 题（1961603 + 1961683 补跑，30/30 全部有效）最终：**`tgc=0.5333`（16/30，95% CI [0.30, 0.77]）、`sgc=0.300`（3/10，95% CI [0.10, 0.60]）**。平均 22.4 步、中位 21 步；27 条 `completed`、3 条 `max_steps`。
+- 首轮 1961603 有 2 条因 32768 上下文配置超限（`0d8a4ee_2` 40,569 tokens；`4fab96f_1` 30,670+3,000 max_tokens）；1961683 在 40960 下只补跑这两条：`0d8a4ee_2` 成功（29 步），`4fab96f_1` 失败（31 步 completed）。说明前者是配置问题，不是模型失败。
+- 全过的场景：`d4e9306` 3/3、`396c5a2` 3/3、`6c2c621` 3/3，共 3 个；`4ec8de5` 2/3、`37a8675` 1/3、`530b157`/`0d8a4ee`/`3ab5b8b` 0/3。
+- 失败主体仍是 `completed` 近失，仅 3 条 40 步 max_steps；失败类型以 422/401 与答案细节错为主。warm-start 显著超过方案 §7.2 的 15–30% 目标。
+- 据此 G1 验收通过，进入 G2：1961643 已启动，scorer 预检返回 `logprob=-0.000303`（1 token），LoRA + `prompt_logprobs` 通路正常。
+
+### 2026-12-14（G1 warm-start 通过：4B/12k/3ep dev 4/10）
+- 4B-Instruct + 221 条教师成功轨迹 + 12k 头尾截断 + 3 epochs（1961303，L20，70.4 分钟，最终 `train_loss≈0.53`）完成；1ep/2ep/3ep adapter 均已保存（`runs/sft/warmstart_4b_clean_{1,2,3}ep_12k`）。
+- dev_sel 分层轮换 10 题评测（`runs/g1_eval_4b_clean3_10scen`）：**4 成功 / 6 失败，`tgc_loaded=0.4`，`sgc_evaluated=0.4`**。成功：`d4e9306_3`（12 步）、`4ec8de5_2`（15 步）、`6c2c621_2`（27 步）、`23cf851_1`（19 步）。失败：`530b157_1`（22 步，金额 \$541 vs \$54）、`0d8a4ee_1`（30 步，5 项测试部分失败）、`3ab5b8b_3`（25 步）、`37a8675_2`（36 步）、`396c5a2_3`（14 步）、`4fab96f_1`（36 步）；**全部 `stop=completed`，没有 `max_steps`**。
+- 结论：warm-start 达到并超过方案 §7.2 的 15–30% 目标；失败模式从 8B 的“崩溃/伪造”转为“完成流程但细节错”，正是 MSH 单步修复的目标分布。已提交完整 dev_sel 30 题评测（1961603）以得到稳定 TGC/SGC，并提交 G2 smoke（1961643，目标 `287e338_1`，依赖 1961603）。
+- train 10 题（同 3ep adapter，1 场景 1 题轮换）最终 **2 成功 / 8 失败**（成功 `27e1026_2`、`afc0fce_3`），与 dev 的 4/10 接近，说明模型没有简单记忆训练题。train 失败全部 `completed`，是新鲜的学生近失；`287e338_1`（12 步，difficulty 1）在打印 `Ava Morgan` 后提交 `Stuart Carson`，`692c77d_2`（24 步，difficulty 2）被定位到 `step 12 hardcoded_partial_list`（只硬编码前 5 个 song ID）。G2 smoke 用前者（短、清晰），P1 可用后者检验帮助阶梯。
+- 1961416 完成（dev 10 + train 10），完整 dev_sel 30 题 **1961603** 已于 23:45 启动；G2 1961643（目标 `287e338_1`，LoRA + vLLM scorer）依赖它，随后自动运行。
+- G2 目标的定位器预检查（CPU）：`287e338_1`（“Name the artist most recommended to me on Spotify”）只返回一个候选 **step 11 `wrong_final_answer`**，替换动作为 `complete_task(answer=artist_counts.most_common(1)[0][0])`。前一步输出明确是 `[["Ava Morgan", 3]]`，学生却提交 `Stuart Carson`；这是最干净的单步错误，适合验证 L0/L1/L2 与 vLLM scorer。
+- 失败类型统计（dev 6 + train 8 条失败轨迹的学生步）：422 共 24 次、401 共 8 次，另有少量 `name 'venmo_access_token' is not defined`、`list indices must be ...`、`'artist_ids'` 等。绝大多数是单步 API 契约/认证错误，符合 MSH“帮助让修复可达”的假设。
+
+### 2026-12-14（修正早期评测的场景偏置：按场景分层采样）
+- 发现 `EVAL_N=3` 取的是 `splits_manifest.json` 的前 3 题（`530b157_1/2/3`），属于**同一个场景**，三题高度相关；此前所有 `0/3` 只能说明该场景失败，不能代表 dev_sel。
+- `scripts/rollout.py` 新增可选 `--per-scenario k`（默认 0，保持原行为），`select_ids()` 按场景前缀分层抽样；`g1_eval.slurm` 新增 `EVAL_PER_SCENARIO`。新增单测 `tests/test_rollout_select.py`，3 passed。
+- 后续 dev 决策评测改为 `EVAL_N=10 EVAL_PER_SCENARIO=1`（10 个场景各 1 题），减少场景相关性；最终报告仍用完整 dev_sel 30 题。
+- 同步修正子集评测的统计口径：原 `sgc` 把未跑任务当失败，10 题子集下恒为 0；`evaluate.py` 新增 `sgc_evaluated` 与 `n_scenarios_evaluated`（只统计实际跑过的场景），bootstrap 也只在已跑任务上重采样，原 `sgc` 保留为完整 split 口径。已加单测。
+- 发现一个待消融的回归：**同一 adapter（`warmstart_combined_8192`）、同一题 `530b157_1`**，停止串修复前成功（30 步、35k completion），修复后失败（34/40 步、2.5k completion）。可能“闭合 fence 立即停止”削掉了模型自纠错所需的长续写，也可能只是单题波动。为可消融，`VLLMStudent` 的停止串改为可由 `MSH_VLLM_STOP` 覆盖（默认不变，`||` 分隔），并加单测；等 4B 12k 评测后若仍差，再用同 adapter/同题做短停止 vs 长续写对照。
+- 明确 G2/P1 的数据约束：`reference_solution()` 只对 train/dev_val 开放，dev_sel 参考解关闭。因此修复实验必须用 **train 失败轨迹**，不能用 dev_sel 失败轨迹。评测作业 1961416 已在同一 vLLM 服务内追加 10 个 train 任务（`EVAL_EXTRA_SPLIT=train`，每场景 1 题），产出 `runs/g1_rollout_train_sft_10scen` 作为 G2 的候选失败集；时限 60 分钟。
+- 进一步修正早期评测的任务序号偏置：`--per-scenario 1` 原先总取每个场景的 `_1`，而 AppWorld `_1` 通常更简单（`530b157_1` 旧 adapter 能解、`_2/_3` 不能）。`select_ids()` 新增 `--rotate-tasks`，按场景轮换 `_1/_2/_3`；10 题 dev 子集变为 `530b157_1, 4ec8de5_2, d4e9306_3, ...`，覆盖三种序号。评测作业相应重提为 **1961416**（dev_sel + train 均开启轮换）。
+- 另：8B 在 `530b157_1` 的失败根因是登录时把提示中给出的电话号码 `4886643554` 写成 `+14886643554`，随后没有改回正确格式；这属于**单步可修复**的典型样例（L1/L2 可指出“用户名必须与任务中电话号码完全一致”），说明 warm-start 后仍有大量此类可修复失败，符合 MSH 的研究设定。
+- 已在 CPU 上单独验证教师定位器（目标 `22cc237_2`，train，30 步耗尽）：返回 1 个候选 `step 29`，类别 `missing_task_completion`，替换动作包含 `complete_task`。说明 `LOCATOR_PROMPT`、JSON 解析和当前教师直连均正常。不过该失败“只差收尾”，作为 G2 smoke 过于简单；正式 smoke 优先选学生 train rollout 中 `stop_reason=completed` 但 verifier 失败的轨迹，以检验真正的错误步定位。
+- **CPU 端到端修复 smoke 通过**（API 学生 + `--scorer none` + `--fixed-level 0`，零 GPU）：`22cc237_2` 定位器返回候选 `[9, 22]`，选 `k*=9`（`incomplete_note_parsing`：只打印原始 note，未解析每行份额）；翻转后学生无帮助续写 `Q=1.0`，L0 接受，拼接轨迹经 verifier 重放 `replay_success=true`、`replay_mismatch=[]`、`help_in_history=false`，总耗时 338.8s。产物在 `runs/g2_api_cpu_smoke/`。说明定位→反事实→L0→拼接→复验链路可用，剩余待验的是 vLLM 打分器与 LoRA 学生。
+- 教师单次定位耗时约 2 分钟（122.6s 定位到候选，200.6s 完成反事实验证），`ChatModel` 默认超时已从 180s 提到 300s，避免长定位被误判超时。
+- 第二个定位器检查（`82e2fac_3`，train，19 步 completed 但 verifier 失败，题目是“album library 中最常播放的歌”）返回 3 个候选，最早为 **step 8 `wrong_library_source`**（错误地从 liked songs 取数，而非 album library），后续 step 15/18 为同源错误与提前提交。说明定位器对“已完成但答案错”的失败也能找到早期决定性步，且替换动作只用学生已见信息。正在另做一次真实教师的 L1–L3 生成 + 泄漏审计 smoke。
+- **L1–L3 真实生成 + 审计通过**：同一题的另一次定位返回 `[(6, wrong_data_source), (8, invalid_parameter), (16, wrong_scope)]`；L1（静态失败提示）、L2（指出忽略 album library 约束）、L3（指向 album library + 分页 + play_count）均 `audit_ok=True`，无泄漏。两次定位的候选步不同（教师非确定性），后续 P1 需统计重复定位一致率，或固定温度为 0 做对照；不影响当前 G2 链路。
+- **修复轨迹 → 加权 SFT 导出通过**：`scripts.export_repairs --src runs/g2_api_cpu_smoke` 产出 1 条 `data/sft/repair_cpu_smoke.jsonl`，`weight=1.0`（L0，$\kappa=0$）、28 个 assistant 段、历史中无帮助文本（`to_sft_record` 已删除帮助）。G2 的“修复→训练数据”后半段也已打通，剩余是真实 LoRA + vLLM scorer 的数值验证。
+- **已知缺口（进入 P2 前必须补）**：`train_sft.py` 目前**没有使用** `record["weight"]`，而方案式 (3) 要求对修复动作 $a^\star$ 按 $w=\exp(-\max(\bar\kappa,0)/T_w)$ 加权、其余 token 权重为 1。warm-start 数据权重全为 1，不影响当前训练；但 MSH 的 token 级加权 SFT 尚未实现。计划在 G2 后用自定义 loss/`Trainer` 补上，并把 $T_w$ 纳入 P1 校准（当前导出默认 $T_w=0.05$ 只是占位）。
+- 同时检查 8B clean 的失败轨迹：模型后段出现语言退化并伪造假设后 `complete_task`，确认是任务闭环/规划能力问题，不是格式问题；在更广的 10 场景评测前不扩大结论。
+- 曾提交 1961335（8B clean 的 10 场景诊断评测），但 A6000 预计 00:57 才有资源，等待成本高于诊断价值，已取消；正式评测留到 4B 12k 训练结束、用 L20 资源时进行。
+
+### 2026-12-15（warm-start 达标：纯 H0 的 dev_sel 30 题 TGC 0.533）
+- 4B-Instruct clean 221 条、3 epochs、12288 的 SFT 作业 **1961303** 于 23:30 完成：84 步、1h10m、`train_loss=0.533`，adapter 保存到 `runs/sft/warmstart_4b_clean_3ep_12k`（含 checkpoint-56/84）。
+- **纯 H0** 的完整 dev_sel 30 题（1961603 + 1961683 补跑）：**TGC 0.533（16/30，95% CI [0.30, 0.77]）、SGC 0.300（3/10）**；平均 22.4 步，27 completed、3 max_steps。这是 warm-start 的正式验收结果。
+- 评测作业 **1963510**（A6000、同一 adapter）的第一段是 **H0+ 全局恢复规则**，不是纯 H0：dev_sel 30 题 TGC 0.400（12/30）、SGC 0.200；同作业的 dev_val 27 题是纯 H0，TGC 0.481（13/27）、SGC 0.333。H0+ 的 0.40 低于纯 H0 的 0.533，已作为“全局静态规则有害”的负结果记录。
+- 这是从 8B/8192 的 0/3 到 4B/12288/head+tail 的质变，显著超过实施方案 §1.5 的 15–30% 目标；说明成功轨迹的“收尾”监督是关键。
+- 另一条同 adapter 的 dev_sel 30 复评 **1963528**（动态 RecoveryHook）正在 A6000 上运行；后续依赖链 `1963542 p2-arms → 1963543 g2-repair → 1963544 g1-sft → 1963545 g1-eval`，不重复提交。
+- 下一步：用该 adapter 跑 G2 MSH 单条失败轨迹修复 smoke（已在 1961643 通过），随后进入 P2 帮助阶梯/选择信号对照与首轮加权 SFT。
+
+### 2026-12-14（定位到 warm-start 关键缺陷：训练截断切掉收尾）
+- 8B clean 1 epoch 评测 1961238（L20，3 题）结果 **0/3**：三题均 31–37 步 completed，completion 2.7k–4.3k tokens，但 verifier 全失败。轨迹显示模型会在结束时直接“假设”已完成并 `complete_task(answer=...)`，例如第 35 步只剩注释与乱码、执行成功，随即提交；不是格式问题，是没学会任务闭环。
+- 根因排查：统计 221 条 clean 数据的渲染长度，**中位数 10,259 tokens，p75=12,594，77% 训练样本超过 8192**；而 `train_sft.py` 原先用 `ids[:max_length]` 做**头部截断**，把成功轨迹末尾的 `complete_task` 与收尾动作切掉，模型只被监督到任务中段。这能直接解释“会做中间步骤、不会收尾”。
+- 修复：`train_sft.py` 增加 `_truncate_head_tail`，保留至多 4096 token 的头部（system + 任务指令）和剩余预算的尾部（成功收尾），默认上下文相应提高到 12288。已验证标签仍覆盖尾部（5 条抽样尾 2048 token 内标签 532–1060 个）。
+- 因此取消尚在排队的 8192/3ep 作业 1961297（未消耗 GPU），改提交 **1961303**：4B-Instruct + clean 221 条 + 3 epochs + 12288，L20，输出 `runs/sft/warmstart_4b_clean_3ep_12k`。训练完成后评 dev_sel 3 题，重点看是否出现正常收尾。
+- 备份实验：8B + **保留规划文本**的 221 条数据已导出（`warmstart_train_combined3_plan.jsonl`，标签中位 1048），训练 **1961310** 排在 A6000 00:57；若 1961303 的 4B 12k 评测已解决收尾问题，就取消它。
+- 后续核查发现 `clean` 与 `plan` 两份 221 条数据只有 **1 条**轨迹不同（`d0b1f43_3` 的规划文本），其余完全一致；1961310 等价于已评 0/3 的 8B clean 1ep/8192，无信息增量，已于 22:44 取消（已启动约 10 分钟，止损）。
+
+### 2026-12-14（8B 干净数据训练完成）
+- 8B 训练 1961114 完成：26m00s、28 step、`train_loss=0.6429`；adapter 167M 保存到 `runs/sft/warmstart_8b_clean_8192`（含 `checkpoint-28`）。
+- 提交 8B dev_sel 3 题评测 **1961221**（8B base + adapter、bf16/FlashAttention、40960 上下文）；排队等 A6000。结果决定是否扩 10 题或继续扩数据。
+
+### 2026-12-14（8B 模板兼容 + 干净数据重训）
+- 8B 首次训练 1961059 失败：`SFTDataset` 按完整 assistant 文本在渲染结果中查找，但 Qwen3-8B 模板会把 `</think>` 前的文本移入 reasoning block，导致 `<soapnote>` 记录找不到。已修复：按 `</think>` 后可见内容对齐，失败时退化为代码块，最坏跳过该段。
+- `export_sft.py` 已加入 `sanitize_assistant`（移除 `<soapnote>`/`</think>` 痕迹），重导出干净数据 `warmstart_train_combined3_clean.jsonl`（221 条，0 残留标记、0 构造错误，标签中位 722、最少 211）。
+- 重新提交 8B 训练 **1961114**（8192、1 epoch、A6000），排队；如果 8192 OOM 则降 6144。
+
+### 2026-12-14（Qwen3-8B 下载完成并提交训练）
+- Qwen3-8B 完整下载到 `model/Qwen3-8B`：16G、5 个分片、index total 16,381,470,720；config 为 Qwen3ForCausalLM、bfloat16、max_position_embeddings 40960。
+- 提交 8B 训练作业 **1961059**：221 条合并数据、8192 上下文、1 epoch、LoRA、A6000，输出 `runs/sft/warmstart_8b_combined3_8192`；排队等待 GPU。若 8192 OOM 则降 6144。
+- 脚本已支持 `SFT_MODEL` / `EVAL_BASE_MODEL` 切换 4B/8B。
+
+### 2026-12-14（train 诊断 1/3：4B 容量不足）
+- train 前 3 题（同 8192 adapter、新停止串）：**1/3 成功**（82e2fac_2，10 步），另两题 40 步/19 步失败；`tgc_loaded=0.333`。
+- 结合 dev_sel 0/10 与 API 9/10：4B 连 train 任务都不能稳定学会，问题不是单纯 dev 泛化，而是 SFT 数据/容量不足（4B + 145/221 条 + 1 epoch）。
+- Qwen3-8B 后台下载约 7.6G/16G；下载完成后用 8B + 221 条（必要时 code-only loss）重训，再评 3/10 题。
+
+### 2026-12-14（停止串修复生效；模型仍循环）
+- 修正后 1 题验证 1960776：40 步仅 **2,486 completion tokens（约 62/步）**，每步都有代码；之前约 1.2k/步、40 步约 35k。停止串问题解决。
+- 但任务仍失败：模型在 `530b157_1` 上反复 `phone.login`/查文档，40 步耗尽；不是格式或输出长度问题，而是规划/任务约束没学会。API 强学生在同样 10 题 9/10，确认题目可解。
+- 提交 train 前 3 题诊断 **1960824**（同 8192 adapter、新停止串），判断是“SFT 欠拟合”还是“dev 泛化差”；排队等 A6000。
+- 同时后台下载 **Qwen3-8B** 到 `model/Qwen3-8B`（方案 backup），若 4B 容量不足可直接换学生。
+
+### 2026-12-14（停止串修正：只保留闭合 fence）
+- 新停止串第一次验证 1960654：`"\n```"` 会匹配“思考文本换行 + 开头 fence”，在代码块开始前就停止，前几步 code 为空，40 步全部无代码、失败。
+- 修正：只保留 `"```\n"`（闭合 fence）和 `"\nOutput:"`；开头 fence 通常是 ` ```python\n`，不会误触发。
+- 重新提交 1 题验证 **1960776**（A6000、8192 adapter），排队；目标：每步都有 code、动作长度明显下降。
+
+### 2026-12-14（API 10 题参照 9/10；新停止串验证运行）
+- 强 API 学生在 dev_sel 前 10 题：**9/10 成功，tgc_loaded=0.9，sgc=0.2**（18 步中位，~1 分钟/题），确认题目可解，Qwen 的 0/6 是模型能力/行为问题。
+- 新停止串的 1 题验证 1960654 已提前在 A6000 运行：LoRA 8192 adapter，server healthy 35s，单请求生成约 23 tok/s，已连续多步；等待是否成功及动作长度。
+
+### 2026-12-14（code-only 数据备份）
+- 导出只监督代码块的 221 条数据：`data/sft/warmstart_train_combined3_code.jsonl`（r0 70 + r1 75 + r2 76）。
+- 用途：如果停止串修复后模型仍生成过长/跑偏，下一轮用 code-only loss 训练，避免模仿长思考文本。
+- 1 题新停止串验证 1960654 仍在 A6000 排队（预估 21:56）；L20 备选已取消。
+
+### 2026-12-14（发现停止条件问题：动作生成过长）
+- 10 题评测 1960329 在 6/10 完成时全部失败，动作平均约 1.2k completion tokens/步；API 学生只有 80–320 tokens/步。根因判断：Qwen 不会输出 API 学生的 `\nOutput:` 停止串，导致每个动作一直生成到 3000 tokens，既慢又容易跑偏。
+- 修改 `msh/students.py` 的 `VLLMStudent`：停止串增加代码块结束 `"```\n"`、`"\n```"`（`extract_code` 的 `PARTIAL_CODE` 可处理缺少闭合 fence 的情况），避免无意义续写。
+- 已提交 1 题验证作业 **1960654**（A6000、8192 adapter、新停止串），当前排队；若动作长度显著下降且成功，再扩大评测。
+
+### 2026-12-14（10 题 dev_sel 评测启动）
+- 10 题评测 1960329 已提前在 A6000 启动（8 workers、LoRA 8192 adapter、bf16/FlashAttention、1.5 小时）；覆盖 530b157/4ec8de5/d4e9306 三个完整场景 + 0d8a4ee 一题，可同时估计 TGC 与 SGC。
+- 同时把 `scripts/g2_repair.slurm` 适配为 LoRA 学生：支持 `SFT_ADAPTER`，服务名切到 `qwen3-4b-msh-sft`，`repair_demo` 的采样与 `VLLMScorer` 都使用同一 adapter；10 题结果出来后可直接跑 G2 单条轨迹 smoke。
+
+### 2026-12-14（8192 评测 1/3，扩大 dev_sel 评测）
+- 8192 全上下文 adapter 的 3 题评测 1960188：**`tgc_loaded=1/3`（33.3%）**，`sgc=0`（同场景 3 题未全对）；成功题 30 步 completed，失败题 23 步 completed 但 verifier 失败。
+- 与旧 6144 版 0/3 相比有改善，说明**截断假设部分成立**；3 题样本太小，不能作为 P1 结论。
+- 提交 **10 题 dev_sel** 评测 1960329（覆盖 530b157/4ec8de5/d4e9306 三个完整场景 + 0d8a4ee 一题），A6000、8 workers、1.5 小时、8192 adapter；排队等待 GPU。
+- 数据备用：第三种子 76 条已合并为 221 条（`warmstart_train_combined3.jsonl`），若 10 题估计仍低可继续扩数据/换 8B。
+
+### 2026-12-14（第三种子数据：221 条）
+- API train seed 102：90 题，76 成功；导出 `data/sft/warmstart_train_r2.jsonl`（76 条）。
+- 与 145 条合并为 `data/sft/warmstart_train_combined3.jsonl`（**221 条**），作为下一轮训练备用。
+- 8192 全上下文 adapter 评测 1960188 运行中（A6000、3 题），监视器等待 TGC。
+
+### 2026-12-14（8192 全上下文 warm-start 完成）
+- A6000 作业 1960077 完成：145 条、`max_length=8192`、1 epoch、19 step、11m49s；loss 0.8197 → 0.5647 → 0.5135，最终 `train_loss=0.6137`；adapter 保存到 `runs/sft/warmstart_combined_8192`。
+- 提交同 3 题评测 **1960188**（A6000、LoRA、bf16/FlashAttention），排队等 GPU；结果用于判断 6144 截断是否是主因。
+
+### 2026-12-14（合并数据评测仍 0/2，转向 8192 全上下文）
+- 合并 adapter 评测 1959907：前两题 `530b157_1`（40 步 max_steps）与 `530b157_3`（23 步 completed）仍失败；第三题取消。模型在最后一题用错 `send_text_message` 参数名（`to_phone`），说明 API 细节没有学会；合并版生成更啰嗦（23 步约 25k completion tokens），且 loss 更低但行为更差。
+- API 参照仍为 3/3，任务可解。当前最可疑的原因是 **6144 截断**：初始上下文约 4–6k，轨迹后段（精确动作、`complete_task`）被截掉，模型只学到前段探索。
+- 提交 A6000 作业 **1960077**：145 条、`max_length=8192`、1 epoch、LoRA，输出 `runs/sft/warmstart_combined_8192`；排队等待 A6000。若 8192 仍 0/3，下一步扩大数据/换 Qwen3-8B，而不是继续在 70/145 条上重复。
+
+### 2026-12-14（合并数据 warm-start 完成）
+- 145 条合并数据训练 1959516 完成：19 个 optimizer step、44m11s；分段 loss 0.8413 → 0.5814 → 0.5543，最终 `train_loss=0.6443`（低于 70 条版的 0.7363）；adapter 保存到 `runs/sft/warmstart_combined_1ep`（142M，含 `checkpoint-19`）。
+- 提交同 3 题评测作业 **1959907**（A6000、LoRA、bf16/FlashAttention、40960 上下文），排队等待 GPU；结果将直接对比旧 warm-start 的 0/3。
+
+### 2026-12-14（扩大 warm-start 数据：145 条）
+- 第二种子 API 轨迹：train 90 题、seed 101、8 workers，75 成功 / 15 失败；导出 `data/sft/warmstart_train_r1.jsonl`（75 条）。
+- 与第一版 70 条合并为 `data/sft/warmstart_train_combined.jsonl`（**145 条**）。
+- 3-epoch/70 条作业 1959427 在 6/27 step 时取消（重复同 70 条收益有限），改跑合并数据 1 epoch：作业 **1959516**（V100、145 条、约 19 个 optimizer step、6144 上下文），输出 `runs/sft/warmstart_combined_1ep`。
+
+### 2026-12-14（G1 首轮评测：warm-start 0/3，API 参照 3/3）
+- A6000 评测 1959329（LoRA、dev_sel 3 题）：`tgc_loaded=0/3`，两条 `completed` 但 verifier 失败、一条 `max_steps`；步数 22/29/40，模型确实在查 API/写代码，不是格式或 LoRA 加载问题。
+- 同一 3 题用强 API 学生（deepseek-v4-flash）跑参照：**3/3 成功**，20–24 步；说明任务可解，Qwen3-4B warm-start 目前太弱。
+- 诊断：第一版 warm-start 只训练 1 epoch、9 个 optimizer step（70 条轨迹、6144 上下文），明显欠拟合；`train_loss=0.7363` 下降但不足以学会任务约束。
+- 下一步：V100 上 3 epochs（6144、grad_accum=8）重训，输出 `runs/sft/warmstart_r0_6144_3ep`；若仍 0/3，再扩大 warm-start 数据（教师轨迹/更多 train 任务）或提高 LoRA rank。A6000 当前又满，先排队/用 V100。
+
+### 2026-12-14（A6000 G1 评测运行）
+- V100 V1 + `TRITON_ATTN` 测试也回退到 V0，确认 V100 无法通过换后端提高吞吐；V100 测试已取消。
+- A6000 评测作业 **1959329 已开始运行**（17:03，gpu24，比 19:49 的预估早）：LoRA 已加载，bf16、`max_model_len=40960`、chunked prefill。等待 3 题 `dev_sel` rollout 与 TGC/SGC。
+
+### 2026-12-14（V100 推理吞吐不可用，G1 评测改 A6000）
+- G1 评测 1959290 在 V100 上成功加载 LoRA，但 vLLM V0 + XFORMERS 的生成吞吐只有约 0.3–0.4 token/s（3 个并发请求），40 步 AppWorld rollout 无法在 30 分钟内完成；已取消。
+- 结论：**V100 只用于训练**；推理/rollout 必须用 A6000/L20 的 bf16 + V1 FlashAttention。V100 训练（6144 上下文）约 145s/optimizer step，仍可接受。
+- 提交 A6000 G1 评测作业 **1959329**（`dev_sel` 3 题、LoRA、bf16/FlashAttention、40960 上下文），排队等待 GPU；启动后检查 TGC/SGC。
+
+### 2026-12-14（全量 warm-start 完成 + G1 评测启动）
+- 作业 1959152（6144、V100）完成：总耗时 21m52s，9 个 optimizer step；`train_loss=0.7363`；adapter 142M 保存到 `runs/sft/warmstart_r0_6144`（含 `checkpoint-9`）。
+- 提交 G1 评测作业 **1959290**：V100 + vLLM LoRA 服务、`dev_sel` 前 3 题、`max_model_len=32768`、`gpu_memory_utilization=0.70`、关闭 chunked prefill。重点确认 LoRA 加载、rollout 与 TGC/SGC 输出。
+
+### 2026-12-14（全量 warm-start：8192 OOM，改 6144）
+- 作业 1959143（8192 上下文）在第一个 optimizer step 的 backward OOM：需要额外 4.64 GiB，只剩 4.37 GiB；PyTorch 还预留了 8.6 GiB 未分配。
+- 监督 token 统计：`max_length=3072` 时中位 1（不可用）；4096 中位 80.5、最少 32；5120 中位 116；6144 中位 314.5、最少 87。选择 **6144**。
+- 重新提交作业 **1959152**（V100、6144、grad_accum=8、`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`），运行中；状态/日志监视器跟踪 OOM 与 `train_loss`/adapter。
+
+### 2026-12-14（G1 4 步 SFT smoke 通过）
+- V100 作业 1959139 完成：4B LoRA 可训练参数 33,030,144（0.8145%），`max_length=2048`、4 步训练 25.0s、`train_loss=1.9007`，adapter 保存到 `runs/sft/v100_smoke`。
+- 立即提交全量 warm-start：作业 **1959143**（V100、1 小时、70 条 train 成功轨迹、`max_length=8192`、`grad_accum=8`、输出 `runs/sft/warmstart_r0`）。已挂状态/日志监视器，重点看 8192 上下文是否 OOM。
+
+### 2026-12-14（G0 通过）
+- V100 作业 1959097 完成（2m42s）：`/health` 200；chat 生成 `print("hello")`；`VLLMScorer` 返回 `logprob=-15.18750727174119`、4 tokens、有限值；`/v1/completions` 200。
+- 结论：本地 Qwen3-4B 学生与 vLLM `prompt_logprobs` 打分链路打通。V100 配置固定为 fp16 + XFORMERS、`gpu_memory_utilization=0.70`、`max_model_len=32768`、关闭 chunked prefill。
+- 立即进入 G1：提交 4 步 LoRA-SFT smoke（作业 1959139，V100，`SFT_LIMIT=8`、`SFT_MAX_STEPS=4`、`SFT_MAX_LENGTH=2048`、`grad_accum=1`）。
+
+### 2026-12-14（G0：V100 作业 1959097 运行中）
+- 1959097 已在 gpu18 运行（30 分钟窗口），配置为 fp16 + XFORMERS、`gpu_memory_utilization=0.70`、`max_model_len=32768`、关闭 chunked prefill。
+- 状态与日志监视器均在跟踪；服务器启动后先看 `/health`，再看 chat 生成与 `prompt_logprobs` 是否返回。
+
+### 2026-12-14（G0：V100 参数修正与重提）
+- 1959094 失败于参数写法：`--enable-chunked-prefill` 是布尔开关，不接受 `=False`。已改为在 `MSH_VLLM_CHUNKED_PREFILL=0` 时传 `--no-enable-chunked-prefill`。
+- 重新提交 V100 作业 **1959097**：`gpu_memory_utilization=0.70`、`max_model_len=32768`、关闭 chunked prefill、fp16 + XFORMERS、30 分钟。已挂状态与日志监视器。
+
+### 2026-12-14（G0：V100 OOM 诊断与重试）
+- V100 上 vLLM 服务与模型加载正常，但首次 chat 请求在 `PagedAttention.forward_prefix` 的 Triton kernel 报 `CUDA out of memory`。原因是 `gpu_memory_utilization=0.90` 把 28.56GB 都预留给权重+KV cache，留给 kernel 临时内存不足。
+- 处理：V100 重试改为 `gpu_memory_utilization=0.70`、`max_model_len=32768`、`--enable-chunked-prefill=False`；作业 1959094（30 分钟）运行中，监视器跟踪启动/结果/报错。
+- 同时把 `gpu_memory_utilization`、`max_model_len`、chunked prefill 做成环境变量，后续 A6000/L20 仍用 0.90/40960，V100 用 0.70/32768。
+
+### 2026-12-14（G1 训练脚本在 vLLM 环境验证）
+- 在 `MSH/envs/vllm`（transformers 4.57.6 + peft 0.22.0 + torch 2.8 cu128）用 Qwen3-0.6B 跑 1 步 CPU LoRA-SFT smoke：loss 8.2966，adapter 正常保存到 `runs/sft_vllm_env_cpu_smoke`。
+- PEFT 提示 transformers <5.6 将在 v1.0 移除支持；当前 vLLM 必须用 4.57.6，暂不升级，后续若 peft 不兼容再评估。
+- G0 备选作业 1959064（A6000，预计 19:29）与 1959069（V100，30 分钟）均在排队；监视器会在先运行者出现时取消另一个。
+
+### 2026-12-14（G0：transformers 固定与重提）
+- 发现装 peft/accelerate 时 pip 把 transformers 升回 5.27.1（vLLM 只要求 `>=4.55.2`，无上限），导致 `keras_nlp` 后端错误。已重新固定 `transformers==4.57.6`、`tokenizers==0.22.2`，卸载 `kernels`；`pip check` 通过，`import vllm` 正常。
+- 重新提交 A6000 G0 smoke，作业 **1959064**（1 卡、15 分钟、bf16、FlashAttention、离线模式），并已挂 30 分钟状态监视器；排队/运行/结束都会实时报告。
+- 以后不得在该环境随意 `pip install`；需要装包时先确认不会升级 transformers。
+
+### 2026-12-14（G0：A6000 生成成功，离线 tokenizer 修复）
+- A6000 bf16 + V1 + FlashAttention 启动成功：模型加载 9.7s、KV cache 33.64 GiB、`/health` 200、`POST /v1/chat/completions` 返回 200。Qwen3-4B 生成链路已验证。
+- 发现并修复离线环境问题：`VLLMScorer` / `ActionScorer` / `train_sft.py` 的 `from_pretrained` 未加 `local_files_only=True`，在 `huggingface.co` 不通时会卡在网络等待。已全部改为本地加载；所有 Slurm 脚本增加 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`。
+- 新增 `tests/test_vllm_scorer_parse.py`（不依赖 GPU 的 `prompt_logprobs` 解析测试）。当前 CPU 测试 **35 passed, 2 skipped**。
+- 重新提交 A6000 G0 smoke（作业 1958863），当前 GPU 队列全满，作业排队（不计费）。G0 只差 `prompt_logprobs` 打分结果。
+
+### 2026-12-14（SFT 数据长度校验）
+- 70 条 warm-start 记录在 vLLM 环境（transformers 4.57.1）下可正确构造 `input_ids/labels`。
+- 长度统计：`max_length=8192` 时输入中位 8192、监督 token 中位 736、最少 282；`12288` 时监督中位 1148；完整记录最长 19342。第一版 warm-start 用 8192（A6000 可考虑 12288），不会出现“只有 1 个监督 token”的记录。
+- `scripts/train_sft.py` 的 1 步 CPU smoke 已在 Qwen3-0.6B 上通过（loss 8.297，adapter 正常保存）。
+
+### 2026-12-14（G0：V100 服务启动成功，首次请求编译超时）
+- V100（gpu11）单卡 fp16 + XFORMERS 成功启动 vLLM 0.10.2：模型加载 21s（7.61 GiB），KV cache 19.47 GiB，`max_model_len=40960`；API server `/health` 200，`Application startup complete`。
+- 首次 chat 请求触发 Triton/ptxas 的 `sm_70` kernel 编译（`ptxas` 占用单核 90%+，GPU 利用率 0%），15 分钟作业在编译完成前到期，因此 `scripts.smoke_vllm.py` 未输出结果。这是 V100 特有的首次编译成本，不是链路错误；Triton 缓存在 `MSH/envs/home/.triton`。
+- 为避开 V100 首次编译，改提交 `gpu-A6000` 的 bf16 + FlashAttention（V1 引擎）G0 smoke，作业 1958830；当前 GPU 队列全满，作业排队（不计费）。
+- 结论：vLLM 环境与 Qwen3-4B 加载已验证；剩下的只是首次请求的编译/可用 GPU 问题。
+
+### 2026-12-14（G0 代码补齐 + GPU 排队）
+- 新增/补齐：`msh/harness.py`（部署 harness 组件）、`msh/routing.py`（全部内化/外化、随机、fault-side、COVE 路由接口）、`scripts/export_repairs.py`（MSH 修复轨迹导出，按 $\bar\kappa$ 加权）、`scripts/g1_eval.slurm`、`scripts/g2_repair.slurm`。
+- `msh/repair.py` 支持 `fixed_level`（固定档位 baseline）与 `repair_iterative`；`msh/profile.py` 已补 Rep/Cov、外化收益 CI、组件、保留率、历史。
+- CPU 测试：**34 passed, 2 skipped**（vLLM live tests 跳过）。
+- vLLM 环境已可用：vLLM 0.10.2、torch 2.8.0+cu128、transformers 4.57.1、tokenizers 0.22.2；`pip check` 通过。**V100 不可用**（vLLM 要求 compute capability $\ge 8.0$），只能用 A6000/L20/gpuB。
+- G0 smoke 最终改为 `gpu_v100` 单卡、15 分钟、`float16` + `XFORMERS`（作业 1958807），因为 A6000/L20 当时被占满、V100 可用且成本更低。`miggpuB` 实测暴露整张 H100 而非隔离的 40GB 切片，已取消以免浪费整卡算力。
+
+### 2026-12-14（G0：vLLM 环境与首次 smoke）
+- 建立 `MSH/envs/vllm`：Python 3.11.18、torch 2.8.0+cu128、vLLM 0.10.2、peft 0.22.0、accelerate 1.16.0。
+- 安装中遇到镜像限速：pip 对大 wheel 只有 40–135 KB/s。改用直链下载并结合预装 torch/opencv/ray/xformers/llvmlite/cupy，完成安装。
+- 版本兼容：vLLM 0.10.2 与 pip 默认安装的 transformers 5.27.1 不兼容（`Qwen2Tokenizer` 缺 `all_special_tokens_extended`）。固定 `transformers==4.57.1`、`tokenizers==0.22.2`，卸载不兼容的 `kernels`；`pip check` 通过。
+- **GPU 约束（已更正）**：vLLM 的 compute capability $\ge 8.0$ 检查只针对 bfloat16；V100（7.0）显式用 `--dtype float16` + `VLLM_ATTENTION_BACKEND=XFORMERS` 仍可用。优先 A6000/L20 的 bf16，V100 作为低成本回退。
+- 教师 API smoke：计算节点直连可用，短请求 1.56s、35 prompt tokens。
+- Warm-start 数据：`scripts/export_sft.py` 从 70 条 train 成功轨迹生成 `data/sft/warmstart_train.jsonl`（2.9M，70 条）。
+- G0 smoke：首次 A6000 单卡作业因 transformers 版本失败；修正后重新提交作业 1958758（A6000、1 卡、15 分钟、bf16），当前排队等待 GPU。未跑 AppWorld。
+
+### 2026-12-14（实施计划 + G0 代码骨架）
+- 新建 `document/implementation_plan.md`：锁定主 benchmark AppWorld、第二 benchmark 暂缓、baseline 三档、教师 DeepSeek-V4.1-Flash（默认 effort=low）、初始超参（`max_steps=40`、`m=n=4`、`beta=0.5`、`M_fix=3`）、warm-start 用 70 条 train 成功轨迹、G0–G4 验收 Gate。
+- G0 代码改造：
+  - `msh/config.py` 增加 vLLM 配置（base URL、served model name、模型路径、`max_model_len=40960`、温度）。
+  - `msh/students.py` 新增 `VLLMStudent` / `vllm_student` / `student()`；API 学生保留为 fallback。
+  - `msh/kappa.py` 新增 `VLLMScorer`：以 token id 发送 prompt，用 `/v1/completions` 的 `prompt_logprobs` 取动作 token 对数概率，完整上下文、不截断。
+  - `msh/worker.py`、`scripts/rollout.py`、`scripts/repair_demo.py` 统一通过 `MSH_STUDENT=api|vllm` 选学生；`repair_demo` 增加 `--scorer-backend vllm`、`--iterative`、`--max-fix`。
+  - 新增 `scripts/export_sft.py`、`scripts/train_sft.py`（LoRA-SFT + loss mask）、`scripts/evaluate.py`（TGC/SGC + 按场景 bootstrap）、`scripts/smoke_vllm.py`、`scripts/smoke_vllm.slurm`、`scripts/g1_rollout.slurm`。
+  - `msh/repair.py` 增加 `repair_iterative`（§4.7）：单步失败时强制修最早候选，沿学生续写到下一个失败；`RepairResult.iterations` 记录每步。
+  - `msh/profile.py` 补齐 `rep/cov` 分开、外化收益置信区间、关联组件、行为保留率、历史快照。
+- CPU 验证（`normal_test`，8 CPU，未用 GPU）：`pytest` **24 passed, 2 skipped**；SFT 导出 smoke 2 条成功轨迹（49 消息 / 13 assistant 段）；SFT tokenization smoke 7787 tokens / 902 监督 tokens。
+- vLLM 环境：`MSH/envs/vllm`（Python 3.11.18、torch 2.8.0+cu128、torchaudio/torchvision）；vLLM 0.10.2 正在安装。GPU smoke 待安装完成后提交（计划：A6000 单卡、15 分钟、只做生成 + `prompt_logprobs`，不跑 AppWorld）。
+
+### 2026-12-14（P0.5 第 1–2 步：路径修正 + 项目内 CPU 环境）
+- 第一步（路径修正）：`msh/config.py` 增加 `ENV_ROOT`、`CACHE_ROOT`、`TMP_ROOT`，`APPWORLD_CACHE` 改到 `MSH/envs/cache/appworld`；`msh/counterfactual.py` 的续写临时 JSON 从 `/tmp` 改到 `MSH/tmp`。所有写入仍在项目目录内。
+- 第二步（CPU 环境）：创建 `MSH/envs/msh`（Python 3.11.18）。用户级 conda 配置的清华镜像返回 403，改用项目内 `MSH/envs/condarc` 指向官方 `repo.anaconda.com`；`HOME`、`CONDA_PKGS_DIRS`、`PIP_CACHE_DIR`、`TMPDIR`、`HF_HOME`、`TORCH_HOME`、`XDG_CACHE_HOME` 全部指向项目内。
+- 依赖安装：appworld 0.1.3.post1、pydantic 1.10.27、torch 2.6.0+cpu、transformers 5.22.1、peft 0.21.2、accelerate 1.15.0、openai 3.46.0、pytest 8.4.2；`pip check` 无冲突。PyPI 直连只有约 5–8 kB/s，改用阿里云镜像；torch CPU 轮子从 `download.pytorch.org` 下载。
+- 数据修复：`MSH.zip` 内的 `dataset/appworld/data` 只有 136M，`ground_truth/` 为空（zip 内也只有 153 个空目录）。用 `.tmp/data-0.1.0.bundle`（34,280,074 字节）解包到 `dataset/appworld_rebuild/data`，`data/datasets` 的 sha256 与 manifest 一致；把旧数据保留为 `data.partial`，换入完整数据（164M，5,127 个 ground truth 文件）。
+- 验证结果（全部在 `normal_test`/fat01，8 个 CPU，**未申请 GPU**）：
+  - 项目 `pytest`：**17 passed**（21.9s）。
+  - `appworld verify tests`：**1553 passed**（应用测试）+ **138 passed**（package 测试），43.6s。
+  - `appworld verify tasks`：**147/147 完成，exit 0**，2m33s。
+- 体积：`envs/msh` 1.5G，`envs/conda_pkgs` 484M，`envs/cache` 282M。
+- 下一步：创建 `MSH/envs/vllm`，在**单张 GPU**上做 Qwen3-4B 的最小 smoke（模型加载、短生成、prompt logprobs）；具体资源申请方案先向用户报告，确认后再提交。
+
+### 2026-12-14（大数据中心开发硬约束入档）
+- 用户明确四条硬约束，已写入 §0.0，并同步到长期记忆：① 只允许修改 `/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH` 内的文件；② GPU 按量计费，最小申请、先低算力 smoke、结束即释放；③ 一律中文回复，公式与表格按规定的 markdown 写法渲染；④ 每完成重要工作同步本文件。
+- 据此修正后续计划：环境、缓存、临时文件都放到 `MSH/envs/`、`MSH/envs/cache/`、`MSH/tmp/`；正式开发前先改 `msh/config.py` 的 `APPWORLD_CACHE` 和 `msh/counterfactual.py` 的 `/tmp` 临时文件路径。
+
+### 2026-12-14（SCU 大数据计算中心：完整还原与环境摸排）
+- 项目最终落在 `/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH`。当前机器 `login01`（Rocky Linux 8.5，Slurm），登录节点无 GPU，所有实验必须 `sbatch` / `srun` 提交；§1c 记录队列、GPU、存储与网络。
+- 修复 `MSH.zip` 解压中断：`unzip` 报 “overlapped components (possible zip bomb)”，改用 `7z x` 补齐。现在 25,093 个文件 / 14G，`project/msh`、`document`、`paper`、`code`、`dataset`、`model` 均完整。
+- 校验：AppWorld `data/datasets` sha256 与 manifest 一致；三个 Qwen 模型分片齐全；90 条 P0 轨迹 70 成功 / 20 失败，与旧记录一致。
+- 网络：计算节点可直连外网（火山方舟 401、pypi/github/hf-mirror 200）；百度代理不可用，`MSH_PROXY=""` 必须设置。conda 与 PyTorch 源可达。
+- 关键待办：① 建 Python 3.11 环境并安装 appworld + CUDA torch + vLLM；② 在 GPU 节点跑项目测试与冒烟；③ 把 `worker.py` / `rollout.py` / `repair_demo.py` 的学生切到本地 Qwen3-4B（vLLM 服务），把 `kappa.py` 的打分切到 vLLM prompt logprobs；④ 再按 §M.7 做 SFT warm-start 与 T10。本轮只做了还原与摸排，未改代码。
+
+### 2026-11-16（新机器 gajl-hbd-feed001 还原）
+- 迁移包解压为 `/home/work/cjy/rsi`。新机器情况和网络结论见 §1b。**本机没有 GPU**，已报告用户。
+- 外网：代理固定为 172.31.46.19:8891，CA 改用新证书包；脚本 `~/cjy/envs/proxy_env.sh`、`~/cjy/envs/rsi_env.sh`。
+- 环境：venv `/home/work/cjy/envs/msh`（cpython 3.11.14，解释器改用 gcc-12 的 glibc 2.33）；appworld 0.1.3.post1、torch 2.6.0+cpu、transformers 5.22.1、peft 0.21.2、openai 3.46.0。
+- 参考仓库：三个仓库按 M.5 的 SHA 下好源码包，放在 `code/`。
+- AppWorld 数据：`pdl.sh` 改为 48 路、走 HTTP，拼好 34280074 字节后解包；`data/datasets` 的 sha256 为 `036deb39…024a04`，与 manifest 一致；`version.txt` 为 0.1.0。`appworld verify tests` 报 1553 passed（旧机器记录为 138，口径不同，原因未查），`verify tasks` 147/147 通过。
+- 项目测试：15 项通过，2 项跳过（`test_scorer.py` 需要 Qwen3-0.6B）。冒烟 `scripts.rollout --split train --n 1` 成功（82e2fac_1，8 步完成，46 秒），火山方舟 key 与代理可用；输出在 `project/msh/runs/smoke_newhost/`。
+- 模型：`model/logs/pdl_models.py` 后台下载中，下完按 HF 登记的 sha256 校验。
+- manifest：更新 host、python、platform、数据与模型路径。
+
+### 2026-11-16（整理迁移包）
+- 用户决定把项目迁到有 GPU 的服务器。迁移包为 `/home/work/rsi-backup`，结构与 `rsi` 相同；参考代码、AppWorld 数据、模型权重、venv 不打包，来源与还原方法写在 §M.5–§M.6。
+- 新增 §M 迁移注意事项：迁移原因、项目背景、核心思想、进度、资源清单、还原步骤、下一步、内网开发注意事项、用户偏好、文件地图。
+- 可移植性改动：`msh/counterfactual.py` 续写子进程改用 `sys.executable`（`MSH_PYTHON` 可覆盖）；`msh/config.py` 代理可用 `MSH_PROXY` 覆盖；manifest 补参考仓库 URL/SHA 和模型 HF 仓库名；新增 `manifests/requirements_p0_cpu.txt`；`tests/test_replay.py` 在没有 AppWorld 数据时跳过。原目录 17 项测试通过；迁移包内（无数据、无模型）5 项通过、12 项跳过。
+- 迁移包已与原目录逐文件比对（`diff -rq`，排除 `__pycache__`、`.pytest_cache`）：document、paper、project 完全一致，无软链接，共约 93M。
+
+### 2026-11-06（v0.3.1 新增 §12 疑问解释，并入正文）
+- 按用户的六个问题新增 §12：画像的对象与字段、失败簇划分、教学 harness 的更新与目标函数、整体流程与 Self-HPO 对比、修复距离详解。
+- 新发现：精确意义下 $\kappa_\ell=\log(1/p_\theta)+\mathrm{KL}(\pi^{\rm acc}_\ell\Vert\pi^{\rm acc}_0)\ge\kappa_0$（正文式 (1b)），帮助的作用是让修复在采样预算内找得到。原 §4.4 的 Venmo 示意数字不自洽，已更正。
+- 用户决定采用方案 A：参考解对 train 与 dev_val 开放。§12.7 的修改全部并入正文（§2.3、§4.3–4.6、§5.1、§6.2、§6.5、§6.6、§6.8、§7.1–7.3、§10）。代码同步：`msh/infopolicy.py`（`REFERENCE_SPLITS`）、`msh/repair.py`（$L_0$ 修好即停）、`tests/test_infopolicy.py`；17 项测试通过。改动前的方案备份在 `/tmp/proposal_v031_before_merge.md`（临时）。
+- 未实现、留到 GPU：`msh/profile.py` 的画像字段（Rep、外化收益、关联组件、保留率、历史）与跨轮簇目录。
+
+### 2026-11-06（P0 收尾，准备迁移 GPU）
+- 修复链路调试：续写改为带硬超时的子进程（原进程池中出现挂死两小时的续写）；续写步数预算改为修复步后再给 15 步；$\kappa$ 打分只计算动作位置的 logits。单条轨迹在定位、反事实验证、$L_0$ 修复上成功，在长上下文打分处 OOM。
+- 用户决定 P0 剩余部分（端到端演练、$\kappa$ 实测）放到 GPU 机器上做；本机停止实验。状态与迁移清单见 §2。
+
+### 2026-11-06（P0 环境与采样）
+- 环境：venv `/home/work/cloud/envs/msh`（Python 3.11）；appworld 0.1.3.post1（PyPI 最新），数据 0.1.0 放 `rsi/dataset/appworld`。`appworld verify tests` 138 项通过，`verify tasks` 147/147 通过。torch 2.6.0+cpu、transformers 5.22.1、peft 0.21.2。
+  - 坑：glibc 2.17 + gcc 4.8 无法编译新版 libcst / greenlet，安装时加 `--only-binary=libcst,greenlet`；AppWorld 数据从 S3 单连接很慢（约 4KB/s），改为 24 路分段并行下载（`dataset/appworld/.tmp/pdl.sh`），约 7 分钟完成。
+  - 坑：本 shell 中 `VAR=... && $VAR` 不展开，命令里一律写全路径；`pkill -f` 会匹配到自己的命令行，杀进程用 PID。
+  - 坑：AppWorld 用 freezegun 冻结 `time.time()`，计时用模块加载时保存的真实时钟。
+  - 坑：父进程加载 torch 模型后再 fork 子进程会 OOM；续写最终改为带硬超时的独立子进程（`msh/worker.py`）。
+- 数据口径（T1）：0.1.3.post1 的 train 90 题 / 30 场景、dev 57 / 19、test_normal 168 / 56、test_challenge 417 / 139，与 PSP、Harness-Zero（147）一致；AppWorld 论文 v1 的 105/60 是旧口径。dev 按场景拆为 dev_val（9 场景，教学 harness 用）和 dev_sel（10 场景，接受检验与选 checkpoint）。见 `project/msh/manifests/`。
+- 模型：Qwen3-0.6B、Qwen3-1.7B、Qwen3-4B-Instruct-2507 下载到 `rsi/model/`（外部存储）。参考代码：AppWorld（42b5bcf）、Harness-Zero（8697d54）、AppWorld leaderboard（e903f4a）在 `rsi/code/`。
+- H_0：按官方 simplified ReAct code agent 与官方 prompt 重新实现（上游 agent 包依赖 appworld 0.2.0.dev0）。前缀重放测试通过。
+- P0 学生：API 模型 deepseek-v4-flash（thinking 关闭）。train 90 题：TGC 77.8%（70/90），SGC 60%，中位 16 步、50 秒/题，共用 11.9M 输入 token。得到 20 条失败轨迹供修复。
+- 教师观察：deepseek-v4.1-flash 在 reasoning effort = low 时，定位任务仍用约 1.2 万推理 token、约 150 秒；设成 minimal 也差不多，说明该参数对推理长度影响很小。教师 max_tokens 已调到 24000。
+
+### 2026-11-06（方案 v0.3.1）
+- 精读 v0.3 新增 6 篇 + 补充检索新发现 5 篇（CausalFlow、AHEAD、Before They Can Solve、HAD、Scaffold Separations），笔记 `reading_notes/g8`、`g9`。结论：三个贡献都无实质冲突，CausalFlow（反事实定位）、COVE / HAD（内化与外化）、COVE 记忆释放与 Self-HPO 难题集（剪枝、预算转移）是相关思想来源。
+- 新建 `document/MSH_CoEvolution_Research_Proposal.md`（v0.3 保留）。按用户要求，定位为"把已有好思想融入协同进化回路并加入新理解"，不做过度防御；新增思想来源表（§3.1），更正三张对比表，补强组件感知数据生成、外化防护、结构性组件来源、迭代修复、$\beta$ 敏感性。
+- 教师 API 配置：DeepSeek-V4.1-Flash（火山方舟接入点 `ep-20261029211152-2mbnj`），thinking 开启，reasoning effort = low，凭据在 `project/msh/.env`（600，gitignore）。实测可用。
+- 规则：用户要求写方案时不必过度防御，重点是把好思想串成逻辑清晰的整体。
+
+### 2026-11-05（科研方案 v0.3）
+- 新建 `document/MSH_CoEvolution_Research_Proposal_v0.3.md`，作为项目初版方案；v0.1、v0.2 保留。
+  - 主问题：一个能力缺口该由模型学会，还是由 harness 补上。
+  - 三个贡献：MSH（最小充分帮助）；按可学性（修复距离 $\kappa$）与可部署性做内化/外化分流；模型、部署 harness、教学 harness 共享帮助画像的三方共同促进系统。
+  - 主指标：联合性能 $J(\theta,H)$，强制附带 $J(\theta,H_0)$ 与 2×2 交互项。
+  - 可部署性判定保留 D1–D4 四个候选，实验中比较。
+- 方法总图：`document/figures/msh_coevolution.svg`。
+- 新增竞争文献 6 篇（COVE、Model or Harness?、Ecdysis、Self-HPO、CoHARL、CoEvo-RSI），已加入 `paper/` 和索引。COVE 与贡献 2 最接近，已写入 v0.3 §3.4 的边界说明，并作为基线。
+- 下一步：按 v0.3 §7.6 制定 P0（本机 CPU 链路）的实施计划。
+
+### 2026-11-05（研究文档 v0.2）
+- 用户说明：算力和 token 由公司提供。先在本机把链路搭通，再迁移到 GPU 开发机。
+- 新建 `document/Minimal_Sufficient_Help_Research_Spec_v0.2.md`（MSH：最小充分帮助），v0.1 保留不动。核心改动：
+  - 主信号由梯度对齐 VALU 改为修复距离 $\kappa$，即修复后目标动作分布到学生策略的 KL，分解为依赖度与稀有度两项；
+  - 帮助只作用于经反事实验证的决定性步，用拼接构造数据，取代 F2S 事后转换；
+  - 教学 harness 以"覆盖率不降、修复距离更低"为目标进化。
+- 规则：markdown 中的公式按 v0.1 的写法：行内用 `$...$`，独立公式用单行 `$$...$$` 且前后空行，表格里的竖线用 `\mid`、`\lVert`、`\lvert`，不用 Unicode 上下标代替公式。
+
+### 2026-11-05（LAHE 文献调研与评估）
+- 输入：用户提供的 idea 文档 `document/Learning_Aligned_Harness_Evolution_Research_Spec_v0.1.md`（LAHE：VALU + LOHI + F2S）。
+- 文献：检索并下载 35 篇强相关论文到 `paper/`，分 7 类（A 协同进化 / B 训练期脚手架 / C 提示与特权信息 / D 学生状态纠错 / E 学习效用 / F 教学理论 / G 环境与搜索器）。索引在 `paper/README.md`，全文文本在 `paper/_txt/`。核心 arXiv ID 都已通过 arXiv API 核实。
+- 精读：7 组并行精读，加上补读 LEAP，逐篇笔记在 `document/reading_notes/g1–g7*.md`。
+- 产出：
+  - `document/reference_paper.md`：组件覆盖表、分主题证据、公式与诊断速查、新增必做对照 N1–N15、统计协议、spec 勘误、逐篇速查卡。
+  - `document/idea_assessment.md`：多维度评估、逐条创新性核对、缺陷 T1–T6 / M1–M10 / R1–R3，以及可选方向 A–D。
+- 主要结论：
+  - idea 部分成立，但各组件都有先例。最近的竞争工作是 PSP（AppWorld + Qwen3-4B）、Harness-Zero（AppWorld）、SkillScaffold、HiLL、HarnessAdapt-RL、NICE。
+  - 仍然空白的是两块：同一失败状态、同预算下的"可教性"受控对照；学习效用代理在 agent 场景的验证。
+  - F2S 有三处反证（PSP D.4、Scaf-GRPO F.5、SAGE）。
+  - 本机没有 GPU，是首要阻塞。
+
+### 2026-11-05（环境）
+- 用户以 root 执行 `chown work:work /home/work/cloud`，work 获得外部存储写权限。此后只用 work 用户。
+- `~/research`（13G，265340 个文件，含 129 个软链接）迁入 `/home/work/cloud/research`，原位置改为软链接。迁移方式是 `cp -a`，然后用 `diff -rq` 逐文件比对，确认无误后才删除原目录。比对中只有 `.git/index`（213 个）和 `.git/config`（34 个）不同，原因是 VSCode 的 git 插件扫描了副本，刷新了 index 缓存，并写入了 `vscode-merge-base`。工作区文件全部一致，抽查的仓库 `git status` 是干净的。
+- `rsi/dataset`、`rsi/model` 改为指向 `/home/work/cloud/rsi/` 下对应目录的软链接。
+- 系统盘可用空间由 448M 增加到 13G。
+- 建立工作目录 `/home/work/rsi`（code/dataset/document/paper/model/project），确定目录存放规则。
+- 摸排开发机存储、GPU、网络情况（见 §1），建立本文件。

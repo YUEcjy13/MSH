@@ -1,0 +1,466 @@
+# MSH 实验记录与结果
+
+> 只记录正式实验；smoke、G0/G2 单条验证、被取消的 v2 不列入。每个实验固定记录：目的、数据、配置、结果、结论/问题、证据强度、产物路径。
+> 方法理论见 `MSH_CoEvolution_Research_Proposal.md`；工程实现见 `full_framework_design.md`。
+
+## 0. 公共设置
+
+- benchmark：AppWorld 0.1.3.post1（data 0.1.0），按 scenario 划分。
+- 学生：Qwen3-4B-Instruct-2507，LoRA r=16、alpha=32、dropout=0.05。
+- 部署 harness：\(H_0\) simplified ReAct code agent，`max_steps=40`。
+- 推理：vLLM，上下文 40,960；prompt budget 32,768，生成预算 3,000。
+- 数据：
+  - train 90 题 / 30 场景，参考解开放；
+  - dev_val 27 / 9，参考解开放；
+  - dev_sel 30 / 10，参考解关闭；
+  - test_normal 168 / 56、test_challenge 417 / 139，最终才使用。
+- 正式 SFT 只允许 train；dev_val 修复只用于教学/P1 统计，不进入 SFT。
+- 训练 token 必须保留决定性动作 \(a^\star\)；不能用普通 head+tail 把中间动作切掉。
+
+---
+
+## E1 Warm-start：4B + 221 条 train 成功轨迹
+
+**目的**：把 Qwen3-4B 从“不会 AppWorld”拉到“会一部分、失败为近失”，作为后续 MSH 的起点。
+
+**数据**
+
+- 采样模型：API 学生 `deepseek-v4-flash`（thinking disabled）；
+- 环境：AppWorld train；\(H_0\)；
+- 3 次采样，只保留成功轨迹；
+- 221 条成功轨迹，覆盖 82 个唯一 train 任务；
+- 文件：`data/sft/warmstart_train_combined3_plan.jsonl`；
+- 保留规划文本，去掉 `<soapnote>`、`<think>` 标签；
+- 训练上下文 12,288，head+tail：头部最多 4,096 token，尾部保留成功收尾。
+
+**训练**
+
+- 3 epochs；84 步；约 70 分钟；
+- `train_loss≈0.533`（注意：当时 Trainer 存在 8× gradient accumulation 缩放 bug，详见 E6）；
+- adapter：`runs/sft/warmstart_4b_clean_3ep_12k`。
+
+**评测**
+
+| split | TGC | SGC | 说明 |
+|---|---:|---:|---|
+| dev_sel 30 | 0.533（16/30） | 0.30 | 旧记录；当前同代码复测见 E8，单次波动很大 |
+
+**结论**
+
+- warm-start 可用，失败以 completed 近失为主；
+- 旧 0.533 不能当作固定真值：同代码重跑 θ0 得到 0.433/0.567/0.567（seed100/101/102）。
+
+**关键问题**
+
+- 早期 8B base + 1 epoch + 8192 只测 3 题 0/3；根因是头部截断切掉 `complete_task`。改成 head+tail 后 4B 才有效。此 8B 试跑不再列入正式结果。
+
+---
+
+## E2 F0：正式失败集
+
+**目的**：用 canonical warm-start 学生 + \(H_0\) 在完整 train/dev_val 上收集正式失败轨迹。
+
+**配置**
+
+- 学生：`runs/sft/warmstart_4b_clean_3ep_12k`；
+- train 90 + dev_val 27；
+- `max_steps=40`，seed=100，4 workers；
+- prompt budget 32,768；生成 3,000；
+- context manager 保留初始任务 + 最近 observation，中间截断加 `[Context note]`。
+
+**结果**
+
+| split | 成功/总数 | TGC | SGC | 停止原因 |
+|---|---:|---:|---:|---|
+| train | 45/90 | 0.500 | 0.200 | 82 completed，8 max_steps |
+| dev_val | 15/27 | 0.5556 | 0.111 | 26 completed，1 max_steps |
+
+- 0 个 context 错误；7 条轨迹触发 32K 截断；
+- train 失败 45：37 completed 近失 + 8 max_steps；
+- dev_val 失败 12：11 completed 近失 + 1 max_steps；
+- 失败清单：`runs/full/failures/train.json`、`devval.json`；
+- 轨迹：`runs/full/rollouts/{train,devval}_h0/`。
+
+**结论**
+
+- 学生稳定在 50–56% TGC，失败适合 MSH；
+- context 策略有效，未再出现 400 context 错误。
+
+---
+
+## E3 P1：24 状态单步修复，\(m=n=1\)
+
+**目的**：描述性统计单步可修复率、档位、\(\hat\kappa\)。
+
+**数据**
+
+- 从 F0 的 57 个失败中按场景分层选 24：16 train + 8 dev_val，每场景最多 1 个，优先 max_steps；
+- 清单：`runs/full/p1/selected.json`；源轨迹：`runs/full/p1/src/`。
+
+**配置**
+
+- canonical warm-start adapter；\(H_0\)；
+- 全阶梯 \(L_0\)–\(L_4\)；\(\beta=0.5\)；
+- \(m=n=1\)；
+- locator high reasoning effort，help low；
+- locator max_tokens=48,000；
+- `kappa_max=10`，只记录不拦截；
+- 输出：`runs/full/p1/repairs/`。
+
+**结果**
+
+- 原始 **18/24 repaired（75%）**，6 multi_step；
+- 排除 replay mismatch 后 **17/24（70.8%）**；
+- 原始档位：\(L_0=9,L_1=1,L_2=1,L_4=7\)；
+- 教师成本：locator 24 次，prompt 172k / completion 377k / reasoning 364k，约 4,354 秒；help 17 次，82k prompt / 5.6k completion，约 175 秒；
+- 1 条 replay mismatch：`b119b1f_2`（`[46]`）。
+
+**结论**
+
+- 单步可修复率显著高于 30% 门槛；
+- \(m=n=1\) 噪声明显，需 \(m=n=2\)。
+
+---
+
+## E4 P1：同 24 状态复核，\(m=n=2\)
+
+**目的**：验证 75% 是否由单次采样偶然造成。
+
+**配置**
+
+- 同 E3 的 24 状态；
+- \(m=n=2\)；其他同 E3；
+- 输出：`runs/full/p1_m2/repairs/`；
+- 运行约 5 小时 35 分。
+
+**结果**
+
+- 原始 **20/24 repaired（83.3%）**，4 multi_step；
+- 干净 repaired（排除 replay mismatch）**18/24 = 75%**；
+- 档位（干净）：\(L_0=10,L_2=5,L_4=3\)；
+- replay mismatch：`68ee2c9_1`（\(L_0\)）、`6ea6792_1`（\(L_4\)）；
+- 0 个 job error。
+
+**结论**
+
+- 75% 干净可修复率与 \(m=n=1\) 的 17/24 接近，不是一次偶然；
+- \(m=n=2\) 把档位更多推向弱帮助，符合 MSH 预期；
+- replay mismatch 是数据质量瓶颈。
+
+---
+
+## E5 迭代修复：6 个 multi_step
+
+**目的**：检查单步失败状态能否通过多步修复。
+
+**配置**
+
+- 6 个 multi_step：`e3d6c94_2, cf6abd2_1, 6ea6792_1, 383cbac_1, afc0fce_1, 29caf6f_2`；
+- `--iterative --max-fix 3`；
+- 其余同 P1；输出：`runs/full/p1_iter/repairs/`；
+- 运行约 2 小时 25 分。
+
+**结果**
+
+- 4 repaired、2 仍 multi_step；
+- 干净仅 2 条：`cf6abd2_1`（\(L_1\)）、`383cbac_1`（\(L_4\)）；
+- 另 2 条 success 但 replay mismatch：`6ea6792_1`、`29caf6f_2`；
+- 去重后**没有新增干净状态**。
+
+**结论**
+
+- 迭代修复能修一部分，但当前数据质量瓶颈是 replay mismatch；
+- 6 个 multi_step 不足以支撑正式迭代结论。
+
+---
+
+## E6 Round1 v1：full-splice，dev_val 污染，invalid
+
+**目的**：初次把 MSH 修复数据与 warm-start 混合做 SFT。
+
+**数据与配置**
+
+- 275 条：warm-start 221 + 18 条干净修复 × repeat 3；
+- **问题**：18 条干净修复中 7 条来自 dev_val；54 条 extra 记录中 21 条来自 dev_val；
+- 从 canonical adapter 继续训练；
+- 1 epoch、12,288、batch 1、grad accum 8、LR 1e-4、35 步；
+- 输出：`runs/full/round1_sft/adapter`（已归档到 `runs/invalid_round1_devval_leak/`）。
+
+**结果**
+
+- `train_loss=4.001`；
+- dev_sel 30：TGC **0.500（15/30）**，SGC 0.20；
+- 旧 θ0 为 0.533。
+
+**问题与结论**
+
+1. **dev_val 污染**：违反 split 协议；round1 标记 `invalid_for_official_protocol`。
+2. **8× loss/梯度缩放**：Qwen3 forward 含 `**kwargs`，Trainer 认为模型接受 `num_items_in_batch`，不再按 grad accumulation 除 loss；`WeightedTrainer` 未归一化，导致 loss/梯度约 8×。4.001 ≈ 8×0.5。
+3. **head+tail 切掉 a\***：至少 4 条修复动作在训练 token 外；SFT 实际没学到修复动作。
+
+**修复**
+
+- `select_clean_repairs` / `build_round1_sft` 增加 train-only 硬过滤；
+- `WeightedTrainer` 设 `model_accepts_loss_kwargs=False`；
+- 新增 Repair-Only / Repair+Suffix 构造，保证 a* 进入训练 token。
+
+---
+
+## E7 Round1 v3：train-only + Repair-Only
+
+**目的**：在修正数据污染、动作截断、8× 缩放后，第一次受控内化实验。
+
+**数据**
+
+- `data/full/round1_repair_only_mix.jsonl`；
+- 260 条：warm-start 221 + 13 条唯一 train-only 干净修复 × repeat 3；
+- 13 条档位：\(L_0=7,L_1=1,L_2=4,L_4=1\)；
+- Repair-Only：保留合法前缀作为上下文，只监督 a*，动作放在序列末尾；
+- 权重：a* 为 \(\exp(-\hat\kappa/T_w)\)，\(T_w=1\)；其他 token 权重 1。
+
+**训练**
+
+- 从 canonical adapter 继续；
+- 1 epoch、12,288、batch 1、grad accum 8、LR 1e-4；
+- 修正后的 `train_loss=0.458`；
+- adapter：`runs/full/round1_v3_sft/adapter`。
+
+**评测：dev_sel 30，3 个 rollout seed**
+
+| seed | θ0 | v3 | delta |
+|---|---:|---:|---:|
+| 100 | 13/30 (0.433) | 18/30 (0.600) | +5 |
+| 101 | 17/30 (0.567) | 17/30 (0.567) | 0 |
+| 102 | 17/30 (0.567) | 14/30 (0.467) | -3 |
+| 合并 | 47/90 (0.522) | 49/90 (0.544) | **+2** |
+
+- 合并 90 个配对任务：均值 +0.022，95% CI **[-0.089, 0.144]**；
+- seed100 配对：n11=10、n10=3、n01=8、n00=9；FRR=0.471、SRR=0.769；
+- seed101 无变化；seed102 退化。
+
+**结论**
+
+- 修复工程问题后，v3 在 seed100 有明显正信号，但跨 seed 不稳定；
+- **当前证据不足以宣称 MSH 已有效**；
+- 最可能瓶颈：train-only 干净修复只有 13 条，且 7 条是 L0、L4 只有 1 条。
+
+**重要口径修正（2026-12-16 后审计）**
+
+- v3/v4 训练时 `weighted_causal_lm_loss` 仍按权重和归一化；Repair-Only 样本内 a* 权重相同，κ 权重会被约掉。因此 E7/E8 实际主要比较的是“Repair-Only vs Repair+Suffix”，不是有效 κ 加权。
+- 已改为按监督 token 数归一化（`sum(w*CE)/count(valid labels)`），使 κ 权重真正缩放样本贡献；v5 将首次使用修正后的加权目标。
+- E7/E8 的正负结果仍可用于监督范围比较，但不能用于证明或否定 κ 加权本身。
+
+---
+
+## E8 Round1 v4：train-only + Repair+Suffix
+
+**目的**：验证保留成功后缀是否比 Repair-Only 更好。
+
+**数据与配置**
+
+- `data/full/round1_repair_suffix_mix.jsonl`；
+- 221 warm-start + 13 条 train-only 干净修复 × repeat 3 = 260；
+- 保留短前缀、a*、成功后缀；a* 和 suffix 都监督；
+- 从 canonical adapter 继续；1 epoch/12k/grad accum 8；
+- `train_loss=0.486`；
+- adapter：`runs/full/round1_v4_sft/adapter`。
+
+**结果**
+
+- dev_sel 30：TGC **0.433（13/30）**，SGC 0.10；
+- 与同代码 θ0 (0.433) 持平，低于 v3 的 0.600；
+- v4 vs v3 配对：n11=9、n10=9、n01=4、n00=8，净 **-5**。
+
+**结论**
+
+- Repair+Suffix 没有帮助，反而稀释决定性动作监督；
+- 当前主线保留 Repair-Only；后缀不是瓶颈。
+
+---
+
+## E9 固定状态局部 NLL 探测（2026-12-16）
+
+**目的**：不依赖 TGC，直接检查不同 adapter 是否学会决定性动作 a*。
+
+**配置**
+
+- 数据：`data/full/round1_repair_only_mix.jsonl` 中的 13 条唯一修复记录；
+- 输入/标签：Repair-Only；只计算 a* 监督 token 的 NLL；
+- 模型：Qwen3-4B-Instruct-2507 + 各 adapter；bf16；H100；无 dropout；
+- 输出：`runs/full/probe_repair_nll.json`。
+
+**结果（平均 a* NLL / token）**
+
+| adapter | NLL |
+|---|---:|
+| canonical | 0.872 |
+| v3 Repair-Only | **0.392** |
+| v4 Repair+Suffix | 0.483 |
+
+**结论**
+
+- v3 明显降低了 a* 的 NLL，说明它确实学会了修复动作；
+- v4 也下降，但弱于 v3，与 v4 的 TGC 更低一致；
+- v3 的整任务 TGC 不稳定，不能解释为“完全没学到”，更可能是动作学习未稳定迁移到完整任务，或评测样本太小；
+- 下一步 v5 应在扩大 train-only 修复数据后继续用该 probe 检查 a* NLL，并结合 TGC 判断迁移。
+
+---
+
+## E10 P1b 扩数据 + v5（2026-12-16 完成；v5 未显示稳定增益）
+
+**目的**：把 train-only 干净修复从 13 条扩到约 25–30 条，验证 MSH 是否能稳定增益。
+
+**数据/配置**
+
+- 从 F0 剩余 train 失败中分层选 17 个新状态（每场景 1 个）；
+- 清单：`runs/full/p1b/selected.json`；源：`runs/full/p1b/src/`；
+- P1b：\(m=n=2\)，locator high/help low，`kappa_max=10`，6 小时；
+- 输出：`runs/full/p1b/repairs/`；
+- v5 数据：合并 p1/p1_m2/p1_iter/p1b 的 train-only 干净修复，Repair-Only，repeat 3 + 221 warm-start；
+- v5 SFT：从 canonical adapter 继续，修正 Trainer scaling；dev_sel 30 评测。
+
+**P1b 结果（1971456，已完成）**
+
+- 17 个状态：`repaired=12`、`multi_step=4`、`error=1`；
+- 12 条 repaired 的档位：`L0=8`、`L1=1`、`L2=2`、`L4=1`；
+- `replay_success=true` 但 `replay_mismatch` 非空的 3 条：
+  `76f2c72_1`、`b0a8eae_2`、`ccb4494_2`；
+- `select_clean_repairs` 会把这 3 条排除，**不得进入 SFT**；
+- P1b 进入 v5 的干净修复为 9 条；与 p1/p1_m2/p1_iter 合并后共 22 条唯一干净修复。
+
+**v5 数据**
+
+- `data/full/round1_v5_mix.jsonl`；
+- 选择：`kept=22`，`skipped_status=17`，`skipped_replay=8`，`skipped_split=14`，`duplicates=10`；
+- warm-start 221 条，repair 22 条 × repeat 3 = 66 条，总计 287 条；
+- 只允许 train split；Repair-Only；\(T_w=1.0\)。
+
+**v5 任务状态**
+
+- 第一次 v5 SFT `1971457` 在 `h004` 启动 1 秒即失败：
+  `ModuleNotFoundError: No module named 'msh'`。根因是 Slurm 脚本用
+  `python scripts/build_round1_sft.py` 直接执行，`sys.path[0]` 是 `scripts/`，
+  没有把 `project/msh` 加入模块路径；v3/v4 不跑 build 脚本所以没有暴露。
+- 已在 CPU 侧用 `PYTHONPATH=project/msh` 重建 v5 数据并验证成功；
+- 已修复 `scripts/round1_v5_sft.slurm`：加入 `export PYTHONPATH="$MSH/project/msh"`；
+- 重新提交 v5 SFT **1972336**（gpuB，1 GPU）：8 分 32 秒完成，`train_loss=0.4440`，adapter 已保存；
+- 第一次评测 **1972337** 只跑了 3/30 题：`g1_eval.slurm` 默认 `EVAL_N=3`，`select_ids(..., per_scenario=0)` 取前 3 题；该结果 `tgc_loaded=1/3`，**不能作为 dev_sel 正式结果**；
+- 已把 `g1_eval.slurm` 默认改为 `EVAL_N=30`，并提交完整评测 **1972426**（gpu-A6000，2 workers，seed=100，同一输出目录补跑剩余 27 题）。
+
+**v5 完整 dev_sel 结果（1972426，30/30）**
+
+| 实验 | TGC | SGC | 成功/30 | 说明 |
+|---|---:|---:|---:|---|
+| θ0 baseline | 0.433 | 0.100 | 13 | 同代码、同 seed |
+| v4 Repair+Suffix | 0.433 | 0.100 | 13 | |
+| **v5 κ 加权 + 扩数据** | **0.467** | **0.300** | **14** | |
+| v3 Repair-Only | 0.600 | 0.300 | 18 | 同一 30 题、同 seed 的 pilot 对照 |
+
+注：v3 的 0.600 来自 `round1_v3_eval_dev_sel` 同一 30 题、同 seed 配置；v5 与其逐题配对比较为 **−4/30（−13.3 pp）**，场景 bootstrap 95% CI **[-36.7, +10.0] pp**，跨零。v5 相对 θ0 为 **+1/30（+3.3 pp）**，CI **[-20.0, +26.7] pp**，同样跨零。
+
+评测 seed 波动很大，不能只看 seed100：
+
+| 实验 | seed100 | seed101 | seed102 | 合并成功/90 |
+|---|---:|---:|---:|---:|
+| θ0 | 13/30 | 17/30 | 17/30 | 47/90 = 0.522 |
+| v3 | 18/30 | 17/30 | 14/30 | 49/90 = 0.544 |
+| v5 | 14/30 | 14/30 | 14/30 | 42/90 = 0.467 |
+| **lr5e5** | **17/30** | **16/30** | **21/30** | **54/90 = 0.600** |
+
+三 seed 场景 bootstrap（每个任务先在三个 seed 上取平均，再按 scenario 重采样）：
+
+```text
+v5 − v3    = −7.8 pp，95% CI [-16.7, +1.1] pp
+v5 − θ0    = −5.6 pp，95% CI [-17.8, +7.8] pp
+v3 − θ0    = +2.2 pp，95% CI [-8.9, +13.3] pp
+```
+
+v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3 的区间上界只有 +1.1 pp，证据方向明确偏负。v3 相对 θ0 仍是弱正向，但区间跨零。
+
+三 seed 的 SGC 均值：θ0 0.200、v3 0.300、v5 0.233；v5 也没有表现出 SGC 优势。
+
+**固定状态 a* NLL probe（1972428）**
+
+13 条 train-only 修复状态，Repair-Only 输入，只计算 a* 的 token NLL：
+
+| adapter | 平均 NLL/token | 中位 NLL/token |
+|---|---:|---:|
+| base | 0.8717 | 0.9447 |
+| v3 | 0.3917 | 0.4065 |
+| **v5** | **0.3876** | **0.3744** |
+
+逐任务看，v5 相对 v3：8 条更低、5 条更高；最大改善 `34d9492_1`（−0.269），最大退化 `2a163ab_1`（+0.233）。平均只差 −0.004，局部动作学习与 v3 基本同一水平。
+
+**结论**
+
+- v5 三个 seed 全部 14/30，稳定低于 v3（49/90）和 θ0（47/90），没有一次追平；相对 v3 的三 seed bootstrap 上界只有 +1.1 pp；
+- 修正后的 Trainer scaling 正常（`train_loss=0.444`），且 a* NLL 与 v3 基本持平，说明 v5 并不是“没学会决定性动作”；
+- 局部动作学习没有转化为完整任务收益，和 v5 端到端退化、v3 仍是最好 pilot 的结果一致；当前更像“局部拟合/能力遗忘”，而不是动作信号完全无效；
+- v3 相对 θ0 是 +2.2 pp、CI 跨零，只能算弱正向，不能作为显著有效结论；
+- 不支持“MSH 已初步有效”的结论；下一轮必须做受控消融，区分 κ 加权、数据规模和遗忘。
+
+**状态**
+
+- P1b 已完成；v5 SFT 已完成；v5 完整 dev_sel 已完成；a* probe 已完成；
+- 证据文件：`runs/full/probe_repair_nll_v5.json`、`runs/full/compare_v5_v3.json`、`runs/full/compare_v5_theta0.json`。
+
+**后续实验（进行中）**
+
+- `1972776`：同一 v5 数据、同一 canonical 初始化，`lr=5e-5` 的保守 SFT，已完成；`train_loss=0.4477`（v5 原为 0.4440），adapter 在 `runs/full/round1_v5_lr5e5_sft/adapter`；
+- `1972777` seed100 已完成：**17/30、TGC 0.567、SGC 0.300**；相对 v5 的 14/30 是 +3，相对 θ0 seed100 的 13/30 是 +4，接近 v3 seed100 的 18/30。
+- `1972778` seed101 已完成：**16/30、TGC 0.533、SGC 0.200**；相对 v3 seed101 的 17/30 是 −1，相对 θ0 seed101 的 17/30 是 −1。
+- `1972779` seed102 已完成：**21/30、TGC 0.700、SGC 0.400**；相对 v3 seed102 的 14/30 是 +7，相对 θ0 的 17/30 是 +4。
+- 三 seed 汇总：lr5e5 **54/90 = 0.600**，v3 49/90 = 0.544，θ0 47/90 = 0.522，v5 42/90 = 0.467；SGC 均值 lr5e5 0.300、v3 0.300、θ0 0.200。
+- 三 seed 场景 bootstrap：lr5e5−v3 = **+5.6 pp，95% CI [-10.0, +20.0]**；lr5e5−θ0 = **+7.8 pp，CI [-7.8, +24.4]**；lr5e5−v5 = **+13.3 pp，CI [-0.0, +28.9]**。方向均偏正但全部跨零。
+- 结论：保守学习率明显挽回了 v5 的端到端退化，且均值高于 v3/θ0；但样本只有 30 题×3 seed，CI 宽，不能称为已验证有效。这个结果支持“更新强度/遗忘是 v5 的主要问题”这一解释，值得继续做完整 round 和更大规模验证。
+- P1b H 侧预检（CPU）：4 个簇全部路由 internalize，externalize candidates=0；因此完整 round 的部署 H 更新应记录为 no-op，不能为了“三方都有更新”而降低 n_min 或硬造组件。
+- `1972802`：一轮完整闭环 pilot，canonical θ0、6 个 train 状态（m=n=2）、9 个 dev_val 场景、10 个 dev_sel 场景；执行 diagnose → externalization proposal/audit（n_min=3）→ SFT → teaching G 更新 → 2×2。该轮是 **pipeline pilot**，不是有效性结论。
+- gpuB 无教师网络，但 v5 的 SFT/评测不需要教师 API。
+
+---
+
+## 附：已排除的工程环境问题
+
+- F0 首次 context overflow：`apply_chat_template(tokenize=True)` 返回 `BatchEncoding`，原 `len(ids)` 只数到 2 个 key；已修，32K 截断真正生效。
+- gpuB 教师网络：DNS 解析失败、Ark IP 443 不可达；教师修复必须走 A6000/L20。
+- v4 首次评测 OOM：主机内存 OOM，不是 GPU OOM；2 workers 续跑完成。
+
+---
+
+## E11 完整闭环 pipeline pilot（2026-12-17）
+
+**目的**：不是证明 MSH 有效，而是验证“诊断 → 分流 → 模型更新 → 部署 H → 教学 G → 2×2 → 接受/拒绝/回滚”在真实 GPU/教师/AppWorld 上能完整执行，并暴露接口问题。
+
+**配置**
+
+- θ0：canonical `runs/sft/warmstart_4b_clean_3ep_12k`；
+- train：6 个 train 状态（`229360a_2, 29caf6f_1, 60d0b5b_1, 6104387_3, 76f2c72_1, aa8502b_1`）；
+- P1：m=n=2；dev_val：9 个场景；dev_sel：10 个场景；
+- H externalization：`n_min=3`；
+- G：旧版评测 m=n=1（为规避共享教师账号 429），max proposals=3；
+- 2×2：theta0/theta1 × H0（H 无外化组件）。
+
+**结果**
+
+| 步骤 | 结果 |
+|---|---|
+| diagnosis | 6 rollouts，3 failures；2 个簇：`unlocated` n=2 route=defer，`wrong_action` n=1 route=internalize |
+| H update | externalize candidates=0；H 保持 H0（no-op） |
+| model update | 1 条内化修复；`train_loss=0.4567`；theta1 adapter 生成 |
+| dev_val | 9 题，TGC 0.444，5 failures |
+| teaching G | old/new coverage 0.6/0.6，kappa 0/0；3 proposals 全部拒绝（CI 下界不正），G 保持 version 0 |
+| 2×2 | theta0/H0 = 5/10 TGC 0.500；theta1/H0 = 6/10 TGC 0.600；+1 题 |
+
+**工程问题**
+
+1. `sbatch --export=ALL,TASK_IDS=a,b,c` 把逗号当导出分隔符，pilot 首次只运行 1 个任务；改为 shell `export` 后 `--export=ALL`。
+2. `round_teach.py` 的 `repair_factory` 返回 `Repairer` 对象，而 `TeachingEvaluationBackend` 按 callable 调用；改为返回 `lambda traj: repairer.repair(traj)`。
+3. 教师 API 出现 account-level 429；降低 `m=n=1`、workers=1，并把 `ChatModel` 重试改为 10 次、5→60s 指数 backoff；教学继续完成。
+4. teaching 后的 2×2 在同一个 job 内未启动，拆成独立 `eval_matrix` 作业完成。
+
+**结论**
+
+- 闭环链路可以真实执行，接受/拒绝/回滚和 no-op H 都能落盘；
+- 但这只是 6/9/10 的 pipeline pilot，模型只增加了 1 条修复，H 没有外化组件，G 没有接受 proposal；
+- 2×2 的 +1/10 不能作为 MSH 有效性证据；
+- 下一步应扩大 train 状态、使用 lr5e5 作为候选 θ，并在更多 dev_sel 场景上执行正式 round。

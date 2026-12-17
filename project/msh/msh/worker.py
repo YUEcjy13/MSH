@@ -1,0 +1,34 @@
+"""Subprocess worker: run one AppWorld episode (replayed prefix + unaided student).
+
+Invoked by msh.counterfactual with a hard wall-clock timeout so that a hung
+episode (e.g. an infinite loop in agent code, a stalled API call) can always be
+killed. Reads a JSON job from stdin, writes the trajectory JSON to the given path.
+"""
+
+import json
+import os
+import sys
+import warnings
+
+warnings.filterwarnings("ignore")
+
+
+def main() -> None:
+    job = json.loads(sys.stdin.read())
+    from msh.agent import ReactCodeAgent
+    from msh.students import student
+    from msh.trace import Step
+
+    backend = os.environ.get("MSH_STUDENT", "api")
+    pol, cm = student(temperature=job.get("temperature"))
+    prefix = [Step(**s) for s in job["prefix"]]
+    tr = ReactCodeAgent(max_steps=job["max_steps"]).run_episode(
+        job["task_id"], pol, student_name=f"{backend}", prefix=prefix, seed=job["seed"],
+        wall_limit=job.get("wall_limit"),
+    )
+    tr.meta["student_usage"] = cm.meter.as_dict()
+    tr.save(job["out"])
+
+
+if __name__ == "__main__":
+    main()

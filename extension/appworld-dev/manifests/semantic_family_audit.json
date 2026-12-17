@@ -1,0 +1,220 @@
+{
+  "bands": {
+    "easy": [
+      0,
+      7
+    ],
+    "hard": [
+      12,
+      16
+    ],
+    "medium": [
+      8,
+      11
+    ]
+  },
+  "difficulty_dimensions": [
+    "information_acquisition",
+    "conditional_complexity",
+    "planning_depth",
+    "computational_reasoning",
+    "tool_dependency",
+    "state_management",
+    "distractor_density",
+    "recovery_burden"
+  ],
+  "errors": [],
+  "families": {
+    "4c8e2a7": {
+      "difficulty_label": "easy",
+      "evaluation_role": "pilot_transfer_eval",
+      "issues": [],
+      "score_total": 7,
+      "semantic_family": "simple_note_tag_edit",
+      "split": "eval",
+      "task_count": 6
+    },
+    "5e3a9d2": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "simple_note_archive_index",
+      "split": "train",
+      "task_count": 6
+    },
+    "7b2d9f1": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_val",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "simple_note_cross_app_backup",
+      "split": "dev",
+      "task_count": 6
+    },
+    "9a1c4e2": {
+      "difficulty_label": "easy",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 6,
+      "semantic_family": "simple_note_tag_edit",
+      "split": "train",
+      "task_count": 6
+    },
+    "e1a7c3d": {
+      "difficulty_label": "easy",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 5,
+      "semantic_family": "todoist_section_edit",
+      "split": "train",
+      "task_count": 3
+    },
+    "e2f4b8a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "file_system_inbox_index",
+      "split": "dev",
+      "task_count": 3
+    },
+    "f3b7d2a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "file_system_dated_archive",
+      "split": "dev",
+      "task_count": 3
+    },
+    "f4a7c2d": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 11,
+      "semantic_family": "file_system_content_dedupe",
+      "split": "dev",
+      "task_count": 3
+    },
+    "f8c2e5b": {
+      "difficulty_label": "hard",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 13,
+      "semantic_family": "file_system_recovery",
+      "split": "train",
+      "task_count": 3
+    },
+    "h1b6e2f": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 12,
+      "semantic_family": "todoist_note_export",
+      "split": "eval",
+      "task_count": 3
+    },
+    "h2d8a4c": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 12,
+      "semantic_family": "splitwise_optimal_settlement",
+      "split": "eval",
+      "task_count": 3
+    },
+    "m1c9d5e": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "todoist_conditional_label",
+      "split": "dev",
+      "task_count": 3
+    },
+    "p3c6e9a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 11,
+      "semantic_family": "phone_alarm_conflict",
+      "split": "dev",
+      "task_count": 3
+    },
+    "p4d8f1c": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 12,
+      "semantic_family": "phone_contact_merge",
+      "split": "eval",
+      "task_count": 3
+    },
+    "q1c4e7f": {
+      "difficulty_label": "medium",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 11,
+      "semantic_family": "spotify_playlist_merge",
+      "split": "eval",
+      "task_count": 3
+    },
+    "s6d9a3f": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 12,
+      "semantic_family": "splitwise_refund",
+      "split": "eval",
+      "task_count": 3
+    },
+    "s7b3d6e": {
+      "difficulty_label": "hard",
+      "evaluation_role": "pilot_eval",
+      "issues": [],
+      "score_total": 13,
+      "semantic_family": "splitwise_payment_dedupe",
+      "split": "eval",
+      "task_count": 3
+    },
+    "t1a4c7e": {
+      "difficulty_label": "easy",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 7,
+      "semantic_family": "todoist_overdue_rollover",
+      "split": "train",
+      "task_count": 3
+    },
+    "t2d5e8a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_train",
+      "issues": [],
+      "score_total": 11,
+      "semantic_family": "todoist_priority_triage",
+      "split": "train",
+      "task_count": 3
+    },
+    "v1e6c3a": {
+      "difficulty_label": "medium",
+      "evaluation_role": "ext_dev_sel",
+      "issues": [],
+      "score_total": 9,
+      "semantic_family": "venmo_request_deny",
+      "split": "dev",
+      "task_count": 3
+    }
+  },
+  "metadata": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/manifests/family_metadata.json",
+  "official_coverage": {
+    "note": "The 13 public YAML files are application-combination files, not 13 generator classes.",
+    "official_app_combinations": 14,
+    "registered_official_classes": 53,
+    "yaml_application_files": 13
+  },
+  "split_manifest": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/manifests/b2_split_manifest.json",
+  "warnings": [
+    "simple_note_tag_edit: related families span splits ['eval', 'train'] (explicit transfer family)"
+  ]
+}

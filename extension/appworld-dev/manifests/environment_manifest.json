@@ -1,0 +1,708 @@
+{
+  "base_db": {
+    "directory": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/root/data/base_dbs",
+    "files": {
+      "admin.db": {
+        "bytes": 286720,
+        "sha256": "2a54320b5c0f3e15ec42a91ff6d48a35c1b9402a439676fd83abe9cba6907ac9"
+      },
+      "amazon.db": {
+        "bytes": 25407488,
+        "sha256": "0f8c234176a2ee5c5ed76c88f433fee28d54c77053318a2cda4d8f3fc213a48d"
+      },
+      "api_docs.db": {
+        "bytes": 630784,
+        "sha256": "f5c8cb85fce35ea0eab41833bea12b261f1dae637a0011a095026f08f98b6045"
+      },
+      "file_system.db": {
+        "bytes": 8593408,
+        "sha256": "6073413135b14fff3ea3a289574d04d9815ea257ebbc3083db25eb97b634846a"
+      },
+      "gmail.db": {
+        "bytes": 62550016,
+        "sha256": "069221ea55688e2e454840ac4915b7920848be1958ec2a8d45e0743f7bc48cef"
+      },
+      "phone.db": {
+        "bytes": 12611584,
+        "sha256": "cc4b9469902a874adae83ba73f88d3b96e650fbabb34119409f13710abe0a143"
+      },
+      "simple_note.db": {
+        "bytes": 9961472,
+        "sha256": "58bfe70a5272be257a07bac3508d17c1d657c431c9628038c21a7e955e9827ed"
+      },
+      "splitwise.db": {
+        "bytes": 6017024,
+        "sha256": "36c88eb0b56b9663a74cc8696b520175afe2dedad5c9c9b7fcbbc3135e7ca8a3"
+      },
+      "spotify.db": {
+        "bytes": 1904640,
+        "sha256": "75d993b87a603145eff54e8a399848ad3e91c5460082fc9225ce13770f8424a3"
+      },
+      "supervisor.db": {
+        "bytes": 45056,
+        "sha256": "410f9388a56d356d50a91e3b42b47777cf8bf0fed86a8c2461f598d91c562072"
+      },
+      "todoist.db": {
+        "bytes": 2916352,
+        "sha256": "5470d42bbc9ba39467b279ac2eab62b1978efa3b48d116274438d7031f54fdbb"
+      },
+      "venmo.db": {
+        "bytes": 5910528,
+        "sha256": "a1198cedc5e87f44025f4af4a19ce8ec76ebdb6d0270daa776cc1b67811069f9"
+      }
+    }
+  },
+  "bundles": [
+    {
+      "bytes": 1508806,
+      "path": "generate/.source/data.bundle",
+      "sha256": "42c2a3c929c60cc891c94e8924d8ce39c2ffd779bd51ca819b26944483de6106"
+    },
+    {
+      "bytes": 163959,
+      "path": "generate/.source/tasks.bundle",
+      "sha256": "471f225cf4d85db1ba61d24e2fef881afb68f4f9ca0b8bf76cde712745d60433"
+    },
+    {
+      "bytes": 193950,
+      "path": "src/appworld/.source/apps.bundle",
+      "sha256": "88d21fc526c1655bb3eee4adfca78ccac793921e4506f28f734ecdb19af77a62"
+    },
+    {
+      "bytes": 204701,
+      "path": "src/appworld/.source/tests.bundle",
+      "sha256": "7b93343db5efd81b542e68e68150dd5ea5d59d8dcd64137d41bde4027b235dc9"
+    }
+  ],
+  "generators": [
+    {
+      "class": "L0285d5d",
+      "deprecated": false,
+      "difficulty": 0,
+      "id": "0285d5d",
+      "required_apps": [
+        "wallet"
+      ]
+    },
+    {
+      "class": "L07b42fd",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "07b42fd",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L0d8a4ee",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "0d8a4ee",
+      "required_apps": [
+        "phone",
+        "venmo",
+        "splitwise"
+      ]
+    },
+    {
+      "class": "L229360a",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "229360a",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L22cc237",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "22cc237",
+      "required_apps": [
+        "phone",
+        "simple_note",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L23cf851TaskGenerator",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "23cf851",
+      "required_apps": [
+        "venmo"
+      ]
+    },
+    {
+      "class": "L27e1026",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "27e1026",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L287e338",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "287e338",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L29caf6f",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "29caf6f",
+      "required_apps": [
+        "phone",
+        "simple_note"
+      ]
+    },
+    {
+      "class": "L2a163abTaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "2a163ab",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L302c169",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "302c169",
+      "required_apps": [
+        "phone"
+      ]
+    },
+    {
+      "class": "L34d9492",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "34d9492",
+      "required_apps": [
+        "file_system"
+      ]
+    },
+    {
+      "class": "L37a8675TaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "37a8675",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L383cbac",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "383cbac",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L396c5a2",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "396c5a2",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L3ab5b8b",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "3ab5b8b",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L3c13f5a",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "3c13f5a",
+      "required_apps": [
+        "file_system",
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L4c8e2a7",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "4c8e2a7",
+      "required_apps": [
+        "simple_note"
+      ]
+    },
+    {
+      "class": "L4ec8de5",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "4ec8de5",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L4fab96fTaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "4fab96f",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L50e1ac9",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "50e1ac9",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L530b157",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "530b157",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L5778835",
+      "deprecated": false,
+      "difficulty": 0,
+      "id": "5778835",
+      "required_apps": [
+        "wallet"
+      ]
+    },
+    {
+      "class": "L57c3486TaskGenerator",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "57c3486",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L5e3a9d2",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "5e3a9d2",
+      "required_apps": [
+        "simple_note"
+      ]
+    },
+    {
+      "class": "L60d0b5b",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "60d0b5b",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L6104387",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "6104387",
+      "required_apps": [
+        "file_system",
+        "spotify"
+      ]
+    },
+    {
+      "class": "L6171bbc",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "6171bbc",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L68ee2c9",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "68ee2c9",
+      "required_apps": [
+        "file_system"
+      ]
+    },
+    {
+      "class": "L692c77d",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "692c77d",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L6bdbc26",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "6bdbc26",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L6c2c621",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "6c2c621",
+      "required_apps": [
+        "file_system",
+        "simple_note"
+      ]
+    },
+    {
+      "class": "L6ea6792",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "6ea6792",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "L76f2c72",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "76f2c72",
+      "required_apps": [
+        "file_system"
+      ]
+    },
+    {
+      "class": "L771d8fc",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "771d8fc",
+      "required_apps": [
+        "phone"
+      ]
+    },
+    {
+      "class": "L7b2d9f1",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "7b2d9f1",
+      "required_apps": [
+        "file_system",
+        "simple_note"
+      ]
+    },
+    {
+      "class": "L7d7fbf6",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "7d7fbf6",
+      "required_apps": [
+        "file_system"
+      ]
+    },
+    {
+      "class": "L82e2facTaskGenerator",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "82e2fac",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "L9a1c4e2",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "9a1c4e2",
+      "required_apps": [
+        "simple_note"
+      ]
+    },
+    {
+      "class": "Laa8502b",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "aa8502b",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lafc0fce",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "afc0fce",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "Lb0a8eae",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "b0a8eae",
+      "required_apps": [
+        "simple_note",
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lb119b1fTaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "b119b1f",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lb7a9ee9",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "b7a9ee9",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lc901732",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "c901732",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lccb4494",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "ccb4494",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lce359b5",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "ce359b5",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lcf6abd2",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "cf6abd2",
+      "required_apps": [
+        "simple_note"
+      ]
+    },
+    {
+      "class": "Ld0b1f43TaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "d0b1f43",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "Ld4e9306",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "d4e9306",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Ld4f4c24",
+      "deprecated": false,
+      "difficulty": 0,
+      "id": "d4f4c24",
+      "required_apps": [
+        "wallet"
+      ]
+    },
+    {
+      "class": "Ldf61dc5TaskGenerator",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "df61dc5",
+      "required_apps": [
+        "phone",
+        "venmo"
+      ]
+    },
+    {
+      "class": "Le1a7c3d",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "e1a7c3d",
+      "required_apps": [
+        "todoist"
+      ]
+    },
+    {
+      "class": "Le2f4b8a",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "e2f4b8a",
+      "required_apps": [
+        "file_system"
+      ]
+    },
+    {
+      "class": "Le3d6c94",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "e3d6c94",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Le7a10f8",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "e7a10f8",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Le85d92a",
+      "deprecated": false,
+      "difficulty": 1,
+      "id": "e85d92a",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lfac291dTaskGenerator",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "fac291d",
+      "required_apps": [
+        "spotify"
+      ]
+    },
+    {
+      "class": "Lh1b6e2f",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "h1b6e2f",
+      "required_apps": [
+        "simple_note",
+        "todoist"
+      ]
+    },
+    {
+      "class": "Lh2d8a4c",
+      "deprecated": false,
+      "difficulty": 3,
+      "id": "h2d8a4c",
+      "required_apps": [
+        "splitwise"
+      ]
+    },
+    {
+      "class": "Lm1c9d5e",
+      "deprecated": false,
+      "difficulty": 2,
+      "id": "m1c9d5e",
+      "required_apps": [
+        "todoist"
+      ]
+    }
+  ],
+  "incomplete_db_files": [],
+  "isolation": {
+    "appworld_root": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/root",
+    "base": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev",
+    "note": "This environment writes only under extension/appworld-dev.",
+    "old_project_data": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/dataset/appworld",
+    "repo": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo"
+  },
+  "known_partial_apps": [],
+  "license": {
+    "code": "Apache-2.0",
+    "protected_bundle_terms": "Protected bundles are Apache-2.0 with the additional requirement that public redistribution of the bundle or derivatives must remain encrypted.",
+    "source_files": [
+      "LICENSE",
+      "generate/data/LICENSE"
+    ]
+  },
+  "line": "B0-isolated-appworld-0.2.0-dev",
+  "official_data_source": {
+    "bundle_bytes": 34908601,
+    "bundle_url": "https://s3.us-west-2.amazonaws.com/appworld.dev/data-0.2.0.bundle",
+    "downloaded_root": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/root_official",
+    "note": "Official 0.2.0 data is kept read-only as a reference; dev tasks use root/data.",
+    "version": "0.2.0"
+  },
+  "packages": {
+    "appworld": "0.2.0.dev0",
+    "cryptography": "51.0.1",
+    "fastapi": "0.121.3",
+    "httpx": "0.29.0",
+    "httpx2": "2.18.1",
+    "libcst": "1.9.0",
+    "pydantic": "2.12.5",
+    "pydantic-core": "2.41.5",
+    "sqlalchemy": "2.1.10",
+    "sqlmodel": "0.0.50",
+    "starlette": "0.50.0",
+    "typer": "0.29.3"
+  },
+  "versions": {
+    "appworld_module": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/src/appworld/__init__.py",
+    "appworld_package": "0.2.0.dev0",
+    "base_db_version_file": "0.2.0",
+    "compatible_db_versions": [
+      "0.2.0"
+    ],
+    "data_version_constant": "0.2.0",
+    "db_version_constant": "0.2.0",
+    "git_describe": "42b5bcf-dirty",
+    "git_head": "42b5bcf3cd334fee33f0c37c02070a9f5807add5",
+    "python": "Python 3.11.18"
+  },
+  "warnings": [
+    "Generated tasks are development-only and are not official AppWorld benchmark tasks.",
+    "Official test_normal and test_challenge must remain frozen and must not be used here.",
+    "Small-scale base DB is for infrastructure validation only; not a benchmark-equivalent DB.",
+    "Zero-byte app DBs are incomplete generation attempts and must not be treated as valid."
+  ]
+}

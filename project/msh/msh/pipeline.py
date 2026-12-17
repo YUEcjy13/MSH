@@ -1,0 +1,212 @@
+"""Concrete MSH round pipeline, composed from injectable backends.
+
+This module is the bridge between the full-framework control flow
+(:mod:`msh.round`) and the existing GPU/teacher modules.  It deliberately
+takes callables instead of importing vLLM/AppWorld directly, so the whole
+seven-step loop can be unit-tested on CPU and the GPU adapters can be wired
+without changing the method logic.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from msh.cluster import RepairEvidence, build_catalog
+from msh.externalize import (ComponentArchive, ComponentCandidate, EvalComparison,
+                             Externalizer, TeacherComponentSynthesizer)
+from msh.harness import DeploymentHarness
+from msh.round import (Diagnosis, HarnessUpdate, ModelUpdate, RoundConfig, RoundEval,
+                       RoundPipeline, RoundState, TeachingUpdate)
+from msh.teaching_evolution import (TeachingEval, TeachingEvolution, TeacherProposer,
+                                    diagnostics_from_repairs)
+from msh.teaching import TeachingVersion
+from msh.trace import Trajectory
+
+
+@dataclass
+class PipelineBackends:
+    """All environment/model/teacher touch points used by the pipeline.
+
+    The GPU implementation can supply these with AppWorld rollouts, vLLM
+    repair/training/evaluation.  Tests supply fakes; no experiment is started
+    by importing this module.
+    """
+
+    train_tasks: list[str] = field(default_factory=list)
+    devval_tasks: list[str] = field(default_factory=list)
+    rollout: Callable[[list[str], DeploymentHarness], list[Trajectory]] | None = None
+    repair: Callable[[Trajectory], object] | None = None  # returns RepairResult
+    train: Callable[[list[dict], dict[str, str], str], ModelUpdate] | None = None
+    evaluate: Callable[[str, DeploymentHarness, str], dict] | None = None
+    evaluate_candidate: Callable[[ComponentCandidate, str], EvalComparison] | None = None
+    evaluate_prune: Callable[[str, str], EvalComparison] | None = None
+    retention: Callable[[str, str], float | None] | None = None
+    evaluate_teaching: Callable[[TeachingVersion, str], TeachingEval] | None = None
+    teacher: object | None = None
+
+
+class MSHPipeline(RoundPipeline):
+    def __init__(self, backends: PipelineBackends, cfg: RoundConfig | None = None,
+                 externalizer: Externalizer | None = None,
+                 archive: ComponentArchive | None = None,
+                 teaching_archive=None):
+        self.b = backends
+        self.cfg = cfg or RoundConfig()
+        synth = TeacherComponentSynthesizer(backends.teacher) if backends.teacher is not None else None
+        self.externalizer = externalizer or Externalizer(n_min=self.cfg.n_min, synthesizer=synth)
+        self.archive = archive or ComponentArchive()
+        self.teaching_archive = teaching_archive
+
+    # ------------------------------------------------------------------
+    def diagnose(self, state: RoundState, cfg: RoundConfig) -> Diagnosis:
+        if self.b.rollout is None or self.b.repair is None:
+            raise RuntimeError("diagnose requires rollout and repair backends")
+        trajs = self.b.rollout(list(self.b.train_tasks), state.harness)
+        failures = [t for t in trajs if not t.success]
+        records: list[RepairEvidence] = []
+        repairs: list[dict] = []
+        for t in failures:
+            r = self.b.repair(t)
+            d = r.to_json() if hasattr(r, "to_json") else dict(r)
+            d.setdefault("task_id", t.task_id)
+            repairs.append(d)
+            records.append(RepairEvidence.from_repair_json(d, t.task_id))
+        catalog = build_catalog(records, n_min=cfg.n_min, similarity_threshold=cfg.similarity_threshold)
+        profile = catalog.to_profile(cfg.kappa_max)
+        meter = getattr(self.b.teacher, "meter", None) if self.b.teacher is not None else None
+        cost = {"env_steps": sum(len(t.steps) for t in trajs),
+                "rollouts": len(trajs),
+                "teacher": meter.as_dict() if meter is not None else {}}
+        return Diagnosis(catalog=catalog, profile=profile, failures=failures, repairs=repairs, cost=cost)
+
+    # ------------------------------------------------------------------
+    def update_model(self, state: RoundState, diagnosis: Diagnosis,
+                     routing: dict[str, str], cfg: RoundConfig) -> ModelUpdate:
+        internal = {k for k, v in routing.items() if v == "internalize"}
+        if not internal:
+            return ModelUpdate(theta_path=state.theta_path, accepted=True, reason="no_internalize_clusters")
+        if self.b.train is None:
+            return ModelUpdate(theta_path=state.theta_path, accepted=False, reason="no_train_backend")
+        reps = [r for r in diagnosis.repairs
+                if routing.get(str(r.get("category") or "unlocated"), "defer") == "internalize"]
+        if not reps:
+            return ModelUpdate(theta_path=state.theta_path, accepted=True, reason="no_internalize_repairs")
+        # The backend may own a training-data builder; give it the current
+        # deployment harness and the repair-to-cluster mapping for §5.5 cleanup.
+        if hasattr(self.b, "harness"):
+            self.b.harness = state.harness
+        if hasattr(self.b, "cluster_by_task"):
+            self.b.cluster_by_task = {
+                str(r.get("task_id")): str(r.get("category") or "unlocated") for r in reps
+            }
+        return self.b.train(reps, routing, state.theta_path)
+
+    # ------------------------------------------------------------------
+    def update_harness(self, state: RoundState, diagnosis: Diagnosis,
+                       routing: dict[str, str], model: ModelUpdate,
+                       cfg: RoundConfig) -> HarnessUpdate:
+        harness = DeploymentHarness.from_dict(state.harness.to_dict())
+        events: list[dict] = []
+        if state.catalog is None:
+            return HarnessUpdate(harness, True, events)
+        for cluster, route in routing.items():
+            if route != "externalize":
+                continue
+            rec = state.catalog.clusters.get(cluster)
+            if rec is None:
+                continue
+            for cand in self.externalizer.propose(rec, state.round_index)[: cfg.max_components]:
+                self.archive.add_candidate(cand, state.round_index)
+                if not cand.audit_ok:
+                    self.archive.reject(cand, f"audit:{cand.audit_reason}", state.round_index)
+                    events.append({"cluster": cluster, "candidate": cand.id, "accepted": False,
+                                   "reason": cand.audit_reason})
+                    continue
+                if self.b.evaluate_candidate is None:
+                    events.append({"cluster": cluster, "candidate": cand.id, "accepted": False,
+                                   "reason": "no_eval_backend"})
+                    continue
+                comp = self.b.evaluate_candidate(cand, model.theta_path)
+                ok, why = Externalizer.decide(cand, comp, min_gain=cfg.min_accept_gain)
+                if ok:
+                    hc = self.archive.accept(cand, comp, state.round_index)
+                    harness.add(hc)
+                else:
+                    self.archive.reject(cand, why, state.round_index,
+                                        {"gain": comp.gain, "ci": comp.ci})
+                events.append({"cluster": cluster, "candidate": cand.id, "accepted": ok, "reason": why,
+                               "gain": comp.gain, "ci": comp.ci})
+
+        # prune accepted components whose cluster has been internalized / retained
+        for comp in list(harness.active()):
+            if comp.source != "msh_externalized" or not comp.cluster:
+                continue
+            cluster_stats = state.profile.clusters.get(comp.cluster) if state.profile else None
+            if cluster_stats is not None and cluster_stats.kappa_bar is not None and cluster_stats.kappa_bar <= cfg.kappa_max:
+                retention = self.b.retention(comp.id, model.theta_path) if self.b.retention else None
+                delta = self.b.evaluate_prune(comp.id, model.theta_path) if self.b.evaluate_prune else None
+                dci = delta.ci if delta is not None else None
+                ok, why = Externalizer.should_prune(dci, retention)
+                if ok:
+                    harness.prune(comp.id)
+                    self.archive.prune(comp.id, why, state.round_index)
+                    events.append({"component": comp.id, "pruned": True, "reason": why})
+                else:
+                    events.append({"component": comp.id, "pruned": False, "reason": why})
+        return HarnessUpdate(harness, True, events)
+
+    # ------------------------------------------------------------------
+    def update_teaching(self, state: RoundState, diagnosis: Diagnosis,
+                        model: ModelUpdate, cfg: RoundConfig) -> TeachingUpdate:
+        if self.b.evaluate_teaching is None or self.b.teacher is None:
+            return TeachingUpdate(state.teaching, accepted=False, reason="no_teaching_backend")
+        old_eval = self.b.evaluate_teaching(state.teaching, "dev_val")
+        if old_eval is None:
+            return TeachingUpdate(state.teaching, accepted=False, reason="no_devval_eval")
+        diag = diagnostics_from_repairs(diagnosis.repairs, cfg.kappa_max)
+        proposer = TeacherProposer(self.b.teacher)
+
+        def diagnose_fn(_version):
+            return diag
+
+        def propose_fn(version, d):
+            return proposer.propose(version, d)
+
+        def evaluate_fn(version):
+            return self.b.evaluate_teaching(version, "dev_val")
+
+        ev = TeachingEvolution(lam=cfg.lam, kappa_max=cfg.kappa_max,
+                               min_gain=cfg.min_accept_gain)
+        new_version, new_eval, history, archive = ev.step(
+            state.teaching, old_eval, diagnose_fn, propose_fn, evaluate_fn,
+            round_index=state.round_index, max_proposals=cfg.max_teaching_proposals,
+            archive=self.teaching_archive,
+        )
+        self.teaching_archive = archive
+        accepted = new_version.version != state.teaching.version
+        return TeachingUpdate(new_version, accepted=accepted,
+                              evaluation={"coverage": new_eval.coverage,
+                                          "kappa_bar": new_eval.kappa_bar,
+                                          "leak": new_eval.leak},
+                              events=history,
+                              reason="accepted" if accepted else "no_accepted_proposal")
+
+    # ------------------------------------------------------------------
+    def evaluate(self, state: RoundState, cfg: RoundConfig) -> RoundEval:
+        if self.b.evaluate is None:
+            return RoundEval(metrics={})
+        h0 = DeploymentHarness(harness_id="H0")
+        j_h0 = self.b.evaluate(state.theta_path, h0, "dev_sel")
+        j_h = self.b.evaluate(state.theta_path, state.harness, "dev_sel")
+        metrics = {"J_theta_H0": j_h0, "J_theta_H": j_h,
+                   "delta": (j_h.get("tgc", 0.0) - j_h0.get("tgc", 0.0))}
+        return RoundEval(metrics=metrics)
+
+    # ------------------------------------------------------------------
+    def should_stop(self, history: list[dict], cfg: RoundConfig) -> bool:
+        if len(history) < cfg.stop_patience:
+            return False
+        recent = history[-cfg.stop_patience:]
+        deltas = [float(h.get("eval", {}).get("delta", 0.0)) for h in recent]
+        return all(d <= 0.0 for d in deltas)

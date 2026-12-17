@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fbf"/></marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#15803d"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="660" fill="#ffffff"/>
+  <text x="480" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#111">共同目标：最大化联合性能 J(θ, H)</text>
+
+  <!-- nodes -->
+  <rect x="340" y="62" width="280" height="84" rx="14" fill="#e8f0fe" stroke="#1f5fbf" stroke-width="2.5"/>
+  <text x="480" y="96" text-anchor="middle" font-size="19" font-weight="bold" fill="#1f5fbf">部署 Harness  H</text>
+  <text x="480" y="124" text-anchor="middle" font-size="14" fill="#333">prompt / 规则 / hook / 工具，上 benchmark</text>
+
+  <rect x="40" y="500" width="280" height="84" rx="14" fill="#fff1e6" stroke="#c2410c" stroke-width="2.5"/>
+  <text x="180" y="534" text-anchor="middle" font-size="19" font-weight="bold" fill="#c2410c">学生模型  θ</text>
+  <text x="180" y="562" text-anchor="middle" font-size="14" fill="#333">开放权重 + LoRA，上 benchmark</text>
+
+  <rect x="640" y="500" width="280" height="84" rx="14" fill="#e9f7ef" stroke="#15803d" stroke-width="2.5"/>
+  <text x="780" y="534" text-anchor="middle" font-size="19" font-weight="bold" fill="#15803d">教学 Harness  G</text>
+  <text x="780" y="562" text-anchor="middle" font-size="14" fill="#333">定位决定性步 + 帮助阶梯，只在训练期</text>
+
+  <!-- center -->
+  <circle cx="480" cy="350" r="112" fill="#fafafa" stroke="#555" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="480" y="318" text-anchor="middle" font-size="17" font-weight="bold" fill="#111">共同尺度：帮助画像 Φ</text>
+  <text x="480" y="346" text-anchor="middle" font-size="14" fill="#333">每个失败簇的最小充分帮助</text>
+  <text x="480" y="368" text-anchor="middle" font-size="14" fill="#333">修复距离 κ · 是否可部署</text>
+  <text x="480" y="398" text-anchor="middle" font-size="14" font-weight="bold" fill="#111">分流：内化 / 外化 / 暂缓</text>
+
+  <!-- G -> theta (internalize) -->
+  <path d="M640,528 C560,600 400,600 320,528" fill="none" stroke="#15803d" stroke-width="3" marker-end="url(#a3)"/>
+  <text x="480" y="616" text-anchor="middle" font-size="14" fill="#15803d">① 内化：可学会的最小帮助 → 拼接训练数据</text>
+  <!-- theta -> G -->
+  <path d="M320,556 C400,640 560,640 640,556" fill="none" stroke="#c2410c" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#a2)"/>
+  <text x="480" y="652" text-anchor="middle" font-size="13" fill="#c2410c">② 学生变强 → 所需帮助下降、决定性步转移；自教时教师随之变强</text>
+
+  <!-- G -> H (externalize) -->
+  <path d="M760,500 C760,330 700,190 620,128" fill="none" stroke="#15803d" stroke-width="3" marker-end="url(#a3)"/>
+  <text x="868" y="300" text-anchor="middle" font-size="14" fill="#15803d">③ 外化：学不会但</text>
+  <text x="868" y="320" text-anchor="middle" font-size="14" fill="#15803d">可部署的帮助</text>
+  <text x="868" y="340" text-anchor="middle" font-size="14" fill="#15803d">→ 候选组件</text>
+  <!-- H -> G -->
+  <path d="M600,146 C660,220 700,360 712,500" fill="none" stroke="#1f5fbf" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#a1)"/>
+  <text x="652" y="236" text-anchor="start" font-size="13" fill="#1f5fbf">④ H 托底后</text>
+  <text x="652" y="254" text-anchor="start" font-size="13" fill="#1f5fbf">低档帮助即可修复</text>
+
+  <!-- theta -> H (prune / retry) -->
+  <path d="M200,500 C200,330 260,190 340,128" fill="none" stroke="#c2410c" stroke-width="3" marker-end="url(#a2)"/>
+  <text x="92" y="292" text-anchor="middle" font-size="14" fill="#c2410c">⑤ 学会即剪枝</text>
+  <text x="92" y="312" text-anchor="middle" font-size="14" fill="#c2410c">重试被拒组件</text>
+  <text x="92" y="332" text-anchor="middle" font-size="14" fill="#c2410c">转移搜索预算</text>
+  <!-- H -> theta -->
+  <path d="M360,146 C300,220 260,360 248,500" fill="none" stroke="#1f5fbf" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#a1)"/>
+  <text x="308" y="236" text-anchor="end" font-size="13" fill="#1f5fbf">⑥ 托底：失败更集中</text>
+  <text x="308" y="254" text-anchor="end" font-size="13" fill="#1f5fbf">决定性步更易定位</text>
+</svg>

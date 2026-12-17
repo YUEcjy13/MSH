@@ -1,0 +1,63 @@
+# Secrets and local credentials
+.env
+.env.*
+.ssh/
+*.pem
+*.key
+aws_credentials*
+gcloud/
+.kube/
+
+# Models, datasets and generated data (never upload)
+model/
+dataset/
+extension/appworld-dev/env/
+extension/appworld-dev/root/
+extension/appworld-dev/root_official/
+project/msh/data/
+project/msh/runs/
+extension/appworld-dev/runs/
+extension/appworld-dev/root/data/
+extension/appworld-dev/root/data/tasks/
+paper/
+code/
+
+# Large documents and binaries
+document/*.pdf
+document/figures/*.png
+document/figures/*.jpg
+*.bundle
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.whl
+*.tar
+*.tar.gz
+*.tar.zst
+*.zip
+
+# Caches and temporary files
+tmp/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Experiment and server logs (upload only curated summaries)
+*.log
+*.err
+*.out
+slurm-*.out
+slurm-*.err
+
+# AppWorld/vLLM local runtime output
+experiments/outputs/
+.cache/
+
+project/artifacts/
+
+extension/appworld-dev/repo/

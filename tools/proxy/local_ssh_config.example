@@ -1,0 +1,10 @@
+# Put this on YOUR LOCAL machine (not on login01), in ~/.ssh/config.
+# Replace HostName/User with what you normally use to log in.
+Host school-bigdata
+    HostName <大数据中心登录地址>
+    User <你的用户名>
+    Port 22
+    RemoteForward 7897 127.0.0.1:7897
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

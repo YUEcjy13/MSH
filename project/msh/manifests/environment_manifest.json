@@ -1,0 +1,66 @@
+{
+ "date": "2026-12-14",
+ "host": "SCU big data center login01 (Rocky Linux 8.5, Slurm); CPU tests on normal_test/fat01; login node has no GPU",
+ "python": "3.11.18 (project-local conda env MSH/envs/msh)",
+ "platform": "Linux-4.18.0-348.el8.0.2.x86_64-with-glibc2.28",
+ "env_root": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/envs/msh",
+ "packages": {
+  "appworld": "0.1.3.post1",
+  "torch": "2.6.0+cpu",
+  "transformers": "5.22.1",
+  "peft": "0.21.2",
+  "accelerate": "1.15.0",
+  "openai": "3.46.0",
+  "pydantic": "1.10.27",
+  "pytest": "8.4.2"
+ },
+ "appworld_data": {
+  "root": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/dataset/appworld",
+  "version": "0.1.0",
+  "source": "rebuilt from dataset/appworld/.tmp/data-0.1.0.bundle (34,280,074 bytes); the data copied in MSH.zip was incomplete (no ground_truth files)",
+  "tasks_sha256": "036deb3982006a59864815d1181eac38f8d47aa67146fbd8e5b14939d8024a04",
+  "ground_truth_files": 5127,
+  "previous_partial_data": "dataset/appworld/data.partial (136M, kept as backup)"
+ },
+ "appworld_verify": {
+  "tests": "1553 passed (app tests) + 138 passed (package tests) on 2026-12-14",
+  "tasks": "147/147 completed, exit 0 on 2026-12-14"
+ },
+ "reference_repos": {
+  "StonyBrookNLP_appworld": {
+   "url": "https://github.com/StonyBrookNLP/appworld.git",
+   "sha": "42b5bcf3cd334fee33f0c37c02070a9f5807add5"
+  },
+  "metaevo-ai_harness-zero": {
+   "url": "https://github.com/metaevo-ai/harness-zero.git",
+   "sha": "8697d54462e45caaa239b0a999acacd36399435b"
+  },
+  "StonyBrookNLP_appworld-leaderboard": {
+   "url": "https://github.com/StonyBrookNLP/appworld-leaderboard.git",
+   "sha": "e903f4aa1c0d34856219a042cb7990b556410373"
+  }
+ },
+ "models": {
+  "Qwen3-0.6B": {
+   "path": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/model/Qwen3-0.6B",
+   "hf_repo": "Qwen/Qwen3-0.6B"
+  },
+  "Qwen3-1.7B": {
+   "path": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/model/Qwen3-1.7B",
+   "hf_repo": "Qwen/Qwen3-1.7B"
+  },
+  "Qwen3-4B-Instruct-2507": {
+   "path": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/model/Qwen3-4B-Instruct-2507",
+   "hf_repo": "Qwen/Qwen3-4B-Instruct-2507"
+  }
+ },
+ "teacher": {
+  "provider": "volcano-ark",
+  "model_endpoint": "ep-20261029211152-2mbnj",
+  "name": "deepseek-v4.1-flash",
+  "thinking": "enabled",
+  "reasoning_effort": "low"
+ },
+ "h0_prompt": "prompts/react_code_agent_instructions.txt (copied from StonyBrookNLP/appworld experiments/prompts/react_code_agent/instructions.txt, Apache-2.0)",
+ "pip_freeze": "manifests/requirements_p0_cpu.txt (old CPU machine). Current env uses the same key versions; PyTorch CPU wheel from download.pytorch.org, other packages from Aliyun PyPI mirror."
+}

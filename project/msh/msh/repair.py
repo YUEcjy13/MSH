@@ -1,0 +1,325 @@
+"""MSH repair of one failed trajectory (v0.3.1 §4.2–4.7; plan_P0 T5–T8).
+
+Pipeline for a failed trajectory tau:
+  1. locator proposes candidate steps with teacher replacements;
+  2. counterfactual verification picks the earliest k* where the teacher step
+     lets the student finish unaided with Q_hat >= beta;
+  3. at s_k*, climb the help ladder L0..L4: sample m student actions under each
+     help, estimate Q_hat for each with n unaided continuations;
+  4. compute kappa_hat per repairable level (log-probs from a local scorer);
+  5. pick the level with minimal kappa, the action the student finds most likely,
+     and splice: student prefix + a* (help removed) + a successful unaided continuation.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+from dataclasses import asdict, dataclass, field
+
+from msh.agent import ReactCodeAgent, extract_code
+from msh.counterfactual import QEstimate, estimate_q, first_success, make_step
+from msh.kappa import ActionScorer, KappaEstimate, kappa_hat
+from msh.ladder import Candidate, TeachingHarness, teacher_step, with_help
+from msh.teaching import TeachingVersion
+from msh.trace import Step, Trajectory
+
+
+@dataclass
+class LevelResult:
+    level: int
+    help_text: str | None
+    audit_ok: bool
+    n_sampled: int
+    n_accepted: int
+    q_values: list[float] = field(default_factory=list)
+    kappa: dict | None = None
+    best_action: str | None = None
+
+
+@dataclass
+class RepairResult:
+    task_id: str
+    status: str  # repaired | multi_step | no_candidates | unrealizable | error
+    k_star: int | None = None
+    category: str = ""
+    error: str = ""
+    candidates_tried: list[dict] = field(default_factory=list)
+    levels: list[LevelResult] = field(default_factory=list)
+    chosen_level: int | None = None
+    spliced: dict | None = None  # Trajectory json
+    failure_signature: str = ""  # observation at k* (for cluster trigger inference)
+    iterations: list[dict] = field(default_factory=list)
+    cost: dict = field(default_factory=dict)
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+
+class Repairer:
+    def __init__(self, teacher, scorer: ActionScorer | None, sample_policy_factory, beta: float = 0.5,
+                 m: int = 4, n: int = 4, max_levels_after_first: int = 1, kappa_max: float | None = None,
+                 workers: int = 4, max_steps: int = 40, fixed_level: int | None = None,
+                 random_level: bool = False, random_seed: int = 20261214,
+                 selection: str = "kappa", harness_suffix: str = "",
+                 teaching_version: TeachingVersion | None = None,
+                 help_teacher=None):
+        self.teaching_version = teaching_version or TeachingVersion()
+        self.teacher = teacher
+        self.help_teacher = help_teacher or teacher
+        self.G = self.teaching_version.harness(teacher, help_teacher=self.help_teacher)
+        self.scorer = scorer
+        self.sample_policy_factory = sample_policy_factory  # () -> (policy(messages, temperature)), for helped sampling
+        self.beta, self.m, self.n = beta, m, n
+        self.extra_levels = max_levels_after_first
+        self.kappa_max = kappa_max
+        self.workers = workers
+        self.max_steps = max_steps
+        self.fixed_level = fixed_level
+        self.random_level = random_level
+        self.selection = selection
+        self.rng = random.Random(random_seed)
+        self.agent = ReactCodeAgent(max_steps=max_steps, harness_suffix=harness_suffix)
+
+    def _teacher_usage(self) -> dict:
+        out = self.teacher.meter.as_dict()
+        if self.help_teacher is not self.teacher:
+            out = dict(out)
+            out["help_teacher"] = self.help_teacher.meter.as_dict()
+        return out
+
+    # -----------------------------------------------------------------
+    def _context(self, traj: Trajectory, k: int) -> tuple[list[dict], str]:
+        from appworld import AppWorld
+        import uuid, shutil
+        from msh.config import DATA_ROOT
+
+        exp = f"msh_scratch/{uuid.uuid4().hex[:12]}"
+        with AppWorld(task_id=traj.task_id, experiment_name=exp, random_seed=traj.seed) as w:
+            init = self.agent.initial_messages(w)
+            instruction = w.task.instruction
+        shutil.rmtree(DATA_ROOT / "experiments" / "outputs" / exp, ignore_errors=True)
+        msgs = self.agent.fit_history(init, traj.steps[:k])
+        return msgs, instruction
+
+    def _kappa(self, level: int, msgs: list[dict], help_text: str | None, accepted: list[Step], m: int) -> KappaEstimate | None:
+        if self.scorer is None or not accepted:
+            return None
+        lw, lo, nt = [], [], []
+        for a in accepted:
+            lp0, ntok = self.scorer.logprob(msgs, a.assistant)
+            if level == 0:
+                lp1 = lp0
+            elif level == 4:
+                lp1 = 0.0
+            else:
+                lp1, _ = self.scorer.logprob(with_help(msgs, help_text), a.assistant)
+            lw.append(lp1); lo.append(lp0); nt.append(ntok)
+        return kappa_hat(level, lw, lo, n_sampled=m, n_tokens=nt)
+
+    # -----------------------------------------------------------------
+    def _budget(self, k: int, extra: int = 15) -> int:
+        """Continuations always get `extra` steps after the repaired step, even if the original run hit max_steps."""
+        return max(self.max_steps, k + 1 + extra)
+
+    def _log(self, t0, msg):
+        import sys
+        print(f"[repair {time.perf_counter() - t0:7.1f}s] {msg}", file=sys.stderr, flush=True)
+
+    def repair(self, traj: Trajectory, force: bool = False) -> RepairResult:
+        """Repair one decisive step.
+
+        ``force=True`` is used by iterative repair when no candidate reaches
+        beta: it takes the earliest candidate with a replacement and keeps the
+        best available action/level even if Q_hat < beta, producing a
+        ``partial`` continuation for the next iteration.
+        """
+        t0 = time.perf_counter()
+        self._log(t0, f"start {traj.task_id} steps={len(traj.steps)} force={force}")
+        res = RepairResult(task_id=traj.task_id, status="error")
+        msgs0, instruction = self._context(traj, 0)
+        try:
+            cands = self.G.locate_candidates(traj, instruction)
+        except Exception as e:
+            res.error = f"locator: {e!r}"[:300]
+            return res
+        self._log(t0, f"locator -> {[c.step for c in cands]}")
+        if not cands:
+            res.status = "no_candidates"
+            return res
+        pool = None
+        try:
+            chosen: Candidate | None = None
+            est4: QEstimate | None = None
+            for c in cands:
+                st = teacher_step(c.step, c)
+                if not st.code:
+                    continue
+                est = estimate_q(traj, c.step, st, n=self.n, max_steps=self._budget(c.step), pool=pool)
+                self._log(t0, f"candidate k={c.step} q={est.q:.2f} n={est.n}")
+                res.candidates_tried.append({"step": c.step, "category": c.category, "error": c.error, "q": est.q, "n": est.n})
+                if force:
+                    # Iterative repair: take the earliest candidate with a replacement.
+                    chosen, est4 = c, est
+                    break
+                if est.n and est.q >= self.beta:
+                    chosen, est4 = c, est
+                    break
+            if chosen is None:
+                res.status = "multi_step"
+                return res
+            k = chosen.step
+            res.k_star, res.category, res.error = k, chosen.category, chosen.error
+            res.failure_signature = (traj.steps[k].output or "")[:2000]
+            msgs, _ = self._context(traj, k)
+            first_ok = None
+            best = None  # (kappa, level, step, est)
+            if self.fixed_level is not None:
+                levels = [self.fixed_level]
+            elif self.random_level:
+                levels = [self.rng.randrange(5)]
+            else:
+                levels = list(range(5))
+            for level in levels:
+                # L0 repairs -> stop: kappa_l >= kappa_0 for every level (v0.3.1 eq. 1b, §4.6).
+                if first_ok == 0 and level > 0:
+                    break
+                if first_ok is not None and level > first_ok + self.extra_levels:
+                    break
+                if level == 4:
+                    acts, ests = [teacher_step(k, chosen)], [est4]
+                    hi = None
+                    lr = LevelResult(4, None, True, 1, 0)
+                else:
+                    hi = self.G.make_help(level, traj, k, instruction, chosen)
+                    lr = LevelResult(level, hi.text, hi.audit_ok, 0, 0)
+                    if not hi.audit_ok:
+                        res.levels.append(lr)
+                        continue
+                    policy = self.sample_policy_factory()
+                    acts, ests = [], []
+                    for _ in range(self.m):
+                        po = policy(with_help(msgs, hi.text))
+                        st = make_step(k, po.content, source="student", help_level=level, help_text=hi.text)
+                        if not st.code:
+                            continue
+                        acts.append(st)
+                        ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool))
+                    lr.n_sampled = self.m
+                lr.q_values = [e.q for e in ests]
+                self._log(t0, f"level L{level} q={lr.q_values} audit_ok={lr.audit_ok}")
+                ok = [(a, e) for a, e in zip(acts, ests) if e.n and (e.q >= self.beta or force)]
+                lr.n_accepted = len(ok)
+                if ok:
+                    # In force mode keep searching every level: the first
+                    # "accepted" action may merely be a partial repair.
+                    if not force:
+                        first_ok = level if first_ok is None else first_ok
+                    ke = self._kappa(level, msgs, hi.text if hi else None, [a for a, _ in ok], max(lr.n_sampled, 1))
+                    lr.kappa = asdict(ke) if ke else None
+                    # most-likely accepted action under the unaided student (fallback: first)
+                    a_best, e_best = ok[0]
+                    if self.scorer is not None and len(ok) > 1:
+                        a_best, e_best = max(ok, key=lambda ae: self.scorer.logprob(msgs, ae[0].assistant)[0])
+                    lr.best_action = a_best.assistant
+                    if ke is None:
+                        kv = float(level)  # without scorer fall back to level order
+                    elif self.selection == "dependence":
+                        kv = ke.dependence / max(ke.mean_tokens, 1.0)
+                    elif self.selection == "rarity":
+                        kv = ke.rarity
+                    elif self.selection == "level":
+                        kv = float(level)
+                    else:
+                        kv = ke.kappa_per_token
+                    if best is None or kv < best[0]:
+                        best = (kv, level, a_best, e_best)
+                res.levels.append(lr)
+            if best is None:
+                res.status = "unrealizable"
+                return res
+            kv, level, a_star, e_star = best
+            spliced = first_success(e_star)
+            if spliced is None and force and e_star.continuations:
+                # No unaided continuation succeeded, but iterative repair needs
+                # the furthest continuation to locate the next decisive step.
+                spliced = e_star.continuations[0]
+            if spliced is None:
+                res.status = "unrealizable"
+                return res
+            if self.kappa_max is not None and kv > self.kappa_max and spliced.success:
+                res.status = "unrealizable"
+                return res
+            # the stored step k carries the help metadata, but its assistant text has no help in it
+            spliced.steps[k].help_level = level
+            spliced.steps[k].help_text = a_star.help_text
+            spliced.steps[k].source = a_star.source
+            spliced.meta.update({"msh_k_star": k, "msh_level": level, "msh_kappa_per_token": kv, "msh_category": chosen.category})
+            res.status = "repaired" if spliced.success else ("partial" if force else "repaired")
+            res.chosen_level, res.spliced = level, spliced.to_json()
+            return res
+        finally:
+            res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage()}
+
+    def repair_iterative(self, traj: Trajectory, max_fix: int = 3) -> RepairResult:
+        """Iterative repair for multi-step failures (v0.3.1 §4.7).
+
+        The first attempt uses the normal acceptance rule (Q_hat >= beta). If
+        that fails, subsequent attempts force a repair at the earliest candidate
+        and follow the student's unaided continuation to the next failure. The
+        returned trajectory is the final chain; ``iterations`` records each
+        forced step and its kappa.
+        """
+        t0 = time.perf_counter()
+        current = traj
+        iterations: list[dict] = []
+        last: RepairResult | None = None
+        for i in range(max_fix):
+            res = self.repair(current, force=(i > 0))
+            last = res
+            if res.status == "repaired":
+                res.iterations = iterations
+                res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                            "teacher": self._teacher_usage()}
+                return res
+            if res.status not in ("multi_step", "partial"):
+                res.iterations = iterations
+                res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                            "teacher": self._teacher_usage()}
+                return res
+            if res.status == "multi_step":
+                # No candidate reached beta; force the earliest candidate.
+                res = self.repair(current, force=True)
+                last = res
+            if res.status not in ("repaired", "partial") or res.spliced is None:
+                res.iterations = iterations
+                res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                            "teacher": self._teacher_usage()}
+                return res
+            meta = res.spliced.get("meta", {})
+            iterations.append({
+                "iteration": i,
+                "k_star": res.k_star,
+                "level": res.chosen_level,
+                "category": res.category,
+                "kappa_per_token": meta.get("msh_kappa_per_token"),
+                "status": res.status,
+            })
+            if res.status == "repaired":
+                res.iterations = iterations
+                res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                            "teacher": self._teacher_usage()}
+                return res
+            current = Trajectory.from_json(res.spliced)
+            if current.success:
+                res.status = "repaired"
+                res.iterations = iterations
+                res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                            "teacher": self._teacher_usage()}
+                return res
+        if last is not None:
+            last.status = "multi_step"
+            last.iterations = iterations
+            last.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
+                         "teacher": self._teacher_usage()}
+        return last if last is not None else RepairResult(task_id=traj.task_id, status="error")

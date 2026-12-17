@@ -1,0 +1,227 @@
+version: 1
+note: >
+  Development-only generator metadata. AppWorld's protected YAML schema loader
+  assumes one generator per app-combination file, so these custom generators
+  are audited by scripts/audit_custom_generators.py instead of being inserted
+  into the protected official YAML files.
+generators:
+  "9a1c4e2":
+    source: repo/generate/tasks/task_generators/msh_dev_simple_note.py
+    required_apps: [simple_note]
+    allowed_apps: [simple_note, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 6
+    instruction_template: >-
+      For every Simple Note tagged "{source_tag}", add the tag "{new_tag}" and unpin it. Do not modify any other note.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_check.py
+    negative_case_count: 6
+  "7b2d9f1":
+    source: repo/generate/tasks/task_generators/msh_dev_note_backup.py
+    required_apps: [file_system, simple_note]
+    allowed_apps: [file_system, simple_note, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 6
+    instruction_template: >-
+      For every Simple Note tagged "{source_tag}", save a backup at "{backup_directory}<note_id>.txt" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_cross_app.py
+    negative_case_count: 6
+  "4c8e2a7":
+    source: repo/generate/tasks/task_generators/msh_dev_quote_archive.py
+    required_apps: [simple_note]
+    allowed_apps: [simple_note, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 6
+    instruction_template: >-
+      For every pinned Simple Note tagged "{source_tag}", replace that tag with "{new_tag}" and unpin it. Do not modify unpinned quote notes or any other note.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_quote_archive.py
+    negative_case_count: 6
+  "5e3a9d2":
+    source: repo/generate/tasks/task_generators/msh_dev_note_archive.py
+    required_apps: [simple_note]
+    allowed_apps: [simple_note, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 6
+    instruction_template: >-
+      For every unpinned Simple Note tagged "{source_tag}", append "Archived: {archive_date}" and create a new note titled "{archive_title}" listing their titles. Do not modify pinned quote notes or any other note.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_note_archive.py
+    negative_case_count: 6
+  "e1a7c3d":
+    source: repo/generate/tasks/task_generators/msh_dev_todoist_rename.py
+    required_apps: [todoist]
+    allowed_apps: [todoist, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 3
+    instruction_template: >-
+      In my Todoist project "{project_name}", append "{suffix}" to the title of every incomplete task in the "{section_name}" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_todoist_rename.py
+    negative_case_count: 5
+  "e2f4b8a":
+    source: repo/generate/tasks/task_generators/msh_dev_file_inbox.py
+    required_apps: [file_system]
+    allowed_apps: [file_system, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      Organize the loose files directly inside "{inbox_directory}" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., "report.txt" -> "txt/report.txt"), and create "{index_path}" listing the moved files as "<extension>/<filename>", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_file_inbox.py
+    negative_case_count: 5
+  "m1c9d5e":
+    source: repo/generate/tasks/task_generators/msh_dev_todoist_focus.py
+    required_apps: [todoist]
+    allowed_apps: [todoist, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      In my Todoist project "{project_name}", for every incomplete task that has the label "{source_label}", add the label "{new_label}" and set its priority to high. Do not modify other tasks.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_todoist_focus.py
+    negative_case_count: 5
+  "h1b6e2f":
+    source: repo/generate/tasks/task_generators/msh_dev_todoist_export.py
+    required_apps: [simple_note, todoist]
+    allowed_apps: [simple_note, todoist, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      In my Todoist project "{project_name}", create a Simple Note titled "{note_title}" whose content is a markdown checklist with one line per incomplete task in the format "- [ ] <task_title>", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_todoist_export.py
+    negative_case_count: 5
+  "h2d8a4c":
+    source: repo/generate/tasks/task_generators/msh_dev_splitwise_settle.py
+    required_apps: [splitwise]
+    allowed_apps: [splitwise, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      Settle all outstanding balances in my Splitwise group "{group_name}" using the minimum possible number of payments so that every member's net balance becomes zero. Use "{payment_description}" as the payment description. Do not add, edit, or delete expenses.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_splitwise_settle.py
+    negative_case_count: 6
+  "t1a4c7e":
+    source: repo/generate/tasks/task_generators/msh_dev_todoist_overdue.py
+    required_apps: [todoist]
+    allowed_apps: [todoist, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 3
+    instruction_template: >-
+      In my Todoist project "{project_name}", set the due date of every overdue incomplete task to {today} and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_todoist_overdue.py
+    negative_case_count: 6
+  "f3b7d2a":
+    source: repo/generate/tasks/task_generators/msh_dev_file_dated_archive.py
+    required_apps: [file_system]
+    allowed_apps: [file_system, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      In my file system, move each file directly inside "{log_directory}" whose name matches "<name>-YYYY-MM-DD.txt" into the year subdirectory "{log_directory}<YYYY>/". Create "{index_path}" listing the moved files as "<YYYY>/<filename>", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_file_dated_archive.py
+    negative_case_count: 6
+  "p3c6e9a":
+    source: repo/generate/tasks/task_generators/msh_dev_phone_alarm_conflict.py
+    required_apps: [phone]
+    allowed_apps: [phone, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      In my phone app, for the label "{alarm_label}", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_phone_alarm_conflict.py
+    negative_case_count: 6
+  "p4d8f1c":
+    source: repo/generate/tasks/task_generators/msh_dev_phone_contact_merge.py
+    required_apps: [phone]
+    allowed_apps: [phone, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      For every group of phone contacts with the same first and last name whose relationships include "{merge_tag}", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_phone_contact_merge.py
+    negative_case_count: 6
+  "f8c2e5b":
+    source: repo/generate/tasks/task_generators/msh_dev_file_recovery.py
+    required_apps: [file_system]
+    allowed_apps: [file_system, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 3
+    instruction_template: >-
+      Finish archiving "{project_directory}" into "{archive_directory}": move each loose file to "{archive_directory}<lowercase-extension>/<filename>", create "{manifest_path}" listing every archived file as "<extension>/<filename>" (sorted, one per line), and delete the "{staging_directory}" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_file_recovery.py
+    negative_case_count: 6
+  "s6d9a3f":
+    source: repo/generate/tasks/task_generators/msh_dev_splitwise_refund.py
+    required_apps: [splitwise]
+    allowed_apps: [splitwise, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      In my Splitwise group "{group_name}", find the expense "{expense_description}" and record a 50% refund by paying each debtor back half of their share. Use "Refund: {expense_description}" as the payment description. Do not add, edit, or delete expenses.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_splitwise_refund.py
+    negative_case_count: 6
+  "t2d5e8a":
+    source: repo/generate/tasks/task_generators/msh_dev_todoist_triage.py
+    required_apps: [todoist]
+    allowed_apps: [todoist, supervisor, api_docs]
+    family_split: train
+    task_count_expected: 3
+    instruction_template: >-
+      In my Todoist project "{project_name}", set the priority of every incomplete task due on or before {cutoff_date} to high. Do not change any due dates, completed tasks, or tasks due after that date.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_todoist_triage.py
+    negative_case_count: 5
+  "f4a7c2d":
+    source: repo/generate/tasks/task_generators/msh_dev_file_dedupe.py
+    required_apps: [file_system]
+    allowed_apps: [file_system, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      In my file system, inspect the files directly inside "{directory}". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create "{report_path}" with one line per group in the form "<kept>: <removed1>, <removed2>", sorted by kept filename. Leave files with unique content unchanged.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_file_dedupe.py
+    negative_case_count: 6
+  "s7b3d6e":
+    source: repo/generate/tasks/task_generators/msh_dev_splitwise_payment_dedupe.py
+    required_apps: [splitwise]
+    allowed_apps: [splitwise, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      In my Splitwise group "{group_name}", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_splitwise_payment_dedupe.py
+    negative_case_count: 6
+  "q1c4e7f":
+    source: repo/generate/tasks/task_generators/msh_dev_spotify_merge.py
+    required_apps: [spotify]
+    allowed_apps: [spotify, supervisor, api_docs]
+    family_split: eval
+    task_count_expected: 3
+    instruction_template: >-
+      In my Spotify playlist library, merge the playlist "{source_title}" into "{target_title}" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_spotify_merge.py
+    negative_case_count: 6
+  "v1e6c3a":
+    source: repo/generate/tasks/task_generators/msh_dev_venmo_request_deny.py
+    required_apps: [venmo]
+    allowed_apps: [venmo, supervisor, api_docs]
+    family_split: dev
+    task_count_expected: 3
+    instruction_template: >-
+      In my Venmo account, deny every pending payment request from "{sender_email}" whose description contains "{marker}", and leave all other payment requests unchanged.
+    official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
+    negative_case_script: scripts/negative_verifier_venmo_request_deny.py
+    negative_case_count: 5
