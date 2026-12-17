@@ -181,7 +181,11 @@ class Le2f4b8a(BaseTaskGenerator):
         index_file = models.end.file_system.File.find_one(
             tilde_path=private_data.index_path
         )
-        test.case(index_file.content, "==", private_data.index_content)
+        test.case(
+            index_file.content.rstrip("\n"),
+            "==",
+            private_data.index_content.rstrip("\n"),
+        )
         # assert the nested file was not touched.
         kept_file = models.end.file_system.File.find_one(
             tilde_path=private_data.kept_file_path

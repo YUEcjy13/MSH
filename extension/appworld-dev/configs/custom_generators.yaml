@@ -196,7 +196,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_splitwise_payment_dedupe.py
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 3
     instruction_template: >-
       In my Splitwise group "{group_name}", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.
@@ -229,7 +229,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_file_csv_split.py
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
-    family_split: train
+    family_split: eval
     task_count_expected: 3
     instruction_template: >-
       In my file system, split "{source_path}" into one CSV per region at "{output_directory}<region>.csv", preserving the header and original row order. Create "{totals_path}" with one line per region in the form "<region>: <total>", sorted alphabetically by region. Leave the source file unchanged.
@@ -240,7 +240,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_file_manifest_rename.py
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
-    family_split: dev
+    family_split: eval
     task_count_expected: 3
     instruction_template: >-
       In my file system, read "{manifest_path}" and rename each listed file inside "{directory}" from its old name to its new name. The manifest has columns "old,new". Leave unlisted files and the manifest unchanged, and preserve file contents.
@@ -284,7 +284,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_splitwise_expense_dedupe.py
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 3
     instruction_template: >-
       In my Splitwise group "{group_name}", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.
@@ -295,7 +295,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_todoist_multiproject_overdue.py
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
-    family_split: eval
+    family_split: train
     task_count_expected: 3
     instruction_template: >-
       In my Todoist account, set the priority of every incomplete task overdue as of {today} in every project to high. Do not change due dates, completed tasks, future tasks, or project membership.
@@ -306,7 +306,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_todoist_comment.py
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
-    family_split: dev
+    family_split: eval
     task_count_expected: 3
     instruction_template: >-
       In my Todoist project "{project_name}", add the comment "{comment_text}" to every task carrying the label "{label_name}". Do not modify any task fields or other tasks.

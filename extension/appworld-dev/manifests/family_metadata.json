@@ -162,7 +162,7 @@
     },
     "f5c8a3d": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_train",
+      "evaluation_role": "pilot_eval",
       "final_eligible": false,
       "scores": [
         2,
@@ -179,7 +179,7 @@
     },
     "f6d9b4e": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "pilot_eval",
       "final_eligible": false,
       "scores": [
         2,
@@ -366,7 +366,7 @@
     },
     "s7b3d6e": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -400,7 +400,7 @@
     },
     "s9c2f7d": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -451,7 +451,7 @@
     },
     "t3e8b5a": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -468,7 +468,7 @@
     },
     "t4f9c6b": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "pilot_eval",
       "final_eligible": false,
       "scores": [
         2,

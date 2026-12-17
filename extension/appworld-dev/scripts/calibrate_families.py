@@ -151,7 +151,7 @@ def chat_teacher(messages: list[dict[str, str]], args: argparse.Namespace) -> di
         "reasoning_effort": env.get("TEACHER_REASONING_EFFORT", "low"),
     }
     last_error = None
-    for attempt in range(5):
+    for attempt in range(8):
         response = requests.post(
             f"{base_url}/chat/completions",
             headers={
@@ -164,7 +164,7 @@ def chat_teacher(messages: list[dict[str, str]], args: argparse.Namespace) -> di
         )
         if response.status_code == 429:
             last_error = response
-            time.sleep(10 * (attempt + 1))
+            time.sleep(min(120, 15 * (attempt + 1)))
             continue
         response.raise_for_status()
         break

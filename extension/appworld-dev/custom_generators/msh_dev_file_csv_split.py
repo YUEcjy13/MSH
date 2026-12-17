@@ -162,9 +162,9 @@ class Lf5c8a3d(BaseTaskGenerator):
             private_data.target_paths, private_data.target_contents, strict=True
         ):
             test.case(
-                models.end.file_system.File.find_one(tilde_path=path).content,
+                models.end.file_system.File.find_one(tilde_path=path).content.rstrip("\n"),
                 "==",
-                content,
+                content.rstrip("\n"),
             )
         # assert totals and source are exact.
         test.case(

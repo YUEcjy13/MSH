@@ -53,7 +53,7 @@ def main() -> None:
         finish(
             models, main_user,
             list(reversed(private.target_paths)),
-            list(reversed(private.target_contents)),
+            [content + "\n" for content in reversed(private.target_contents)],
             private.totals_content + "\n",
         )
         active = models.supervisor.Task.all()[0]

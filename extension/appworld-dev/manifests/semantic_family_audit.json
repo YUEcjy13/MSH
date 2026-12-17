@@ -99,20 +99,20 @@
     },
     "f5c8a3d": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_train",
+      "evaluation_role": "pilot_eval",
       "issues": [],
       "score_total": 11,
       "semantic_family": "file_system_csv_transform",
-      "split": "train",
+      "split": "eval",
       "task_count": 3
     },
     "f6d9b4e": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "pilot_eval",
       "issues": [],
       "score_total": 9,
       "semantic_family": "file_system_manifest_rename",
-      "split": "dev",
+      "split": "eval",
       "task_count": 3
     },
     "f8c2e5b": {
@@ -207,11 +207,11 @@
     },
     "s7b3d6e": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "issues": [],
       "score_total": 13,
       "semantic_family": "splitwise_payment_dedupe",
-      "split": "eval",
+      "split": "dev",
       "task_count": 3
     },
     "s8e1f6a": {
@@ -225,11 +225,11 @@
     },
     "s9c2f7d": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "issues": [],
       "score_total": 13,
       "semantic_family": "splitwise_expense_dedupe",
-      "split": "eval",
+      "split": "dev",
       "task_count": 3
     },
     "t1a4c7e": {
@@ -252,20 +252,20 @@
     },
     "t3e8b5a": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "issues": [],
       "score_total": 12,
       "semantic_family": "todoist_multiproject_triage",
-      "split": "eval",
+      "split": "train",
       "task_count": 3
     },
     "t4f9c6b": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "pilot_eval",
       "issues": [],
       "score_total": 8,
       "semantic_family": "todoist_task_comments",
-      "split": "dev",
+      "split": "eval",
       "task_count": 3
     },
     "t5a2c7e": {

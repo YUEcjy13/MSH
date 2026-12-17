@@ -133,7 +133,7 @@ def main() -> None:
             main_user,
             list(reversed(target_paths)),
             list(reversed(target_contents)),
-            index_content,
+            index_content + "\n",
         )
         active_task = models.supervisor.Task.all()[0]
         active_task.status = "success"
