@@ -61,7 +61,8 @@ curl -sf http://127.0.0.1:8000/health >/dev/null
 TASK_ARGS=""
 if [ -n "${CALIB_TASK_IDS:-}" ]; then TASK_ARGS="--task-ids $CALIB_TASK_IDS"; fi
 MAX_STEPS=${CALIB_MAX_STEPS:-25}
+SEED=${CALIB_SEED:-100}
 CALIB_VLLM_BASE_URL=http://127.0.0.1:8000/v1 \
 CALIB_VLLM_MODEL=qwen3-4b-msh \
   "$BASE/env/bin/python" "$BASE/scripts/calibrate_families.py" \
-  --policy vllm --out "$OUT" --max-steps "$MAX_STEPS" --max-tokens 1500 --temperature 0.2 $TASK_ARGS
+  --policy vllm --out "$OUT" --max-steps "$MAX_STEPS" --max-tokens 1500 --temperature 0.2 --seed "$SEED" $TASK_ARGS

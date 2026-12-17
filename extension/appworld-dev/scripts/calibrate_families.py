@@ -192,9 +192,10 @@ def run_one(task_id: str, args: argparse.Namespace) -> dict[str, Any]:
         "success": False,
         "steps": 0,
         "stop_reason": "error",
+        "seed": args.seed,
     }
     try:
-        with AppWorld(task_id=task_id, experiment_name=experiment) as world:
+        with AppWorld(task_id=task_id, experiment_name=experiment, random_seed=args.seed) as world:
             messages = initial_messages(world)
             trace = []
             for step in range(args.max_steps):
@@ -243,6 +244,7 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--timeout", type=float, default=600)
     parser.add_argument("--model-name", default="")
+    parser.add_argument("--seed", type=int, default=100)
     args = parser.parse_args()
     args.model_name = args.model_name or (
         os.environ.get("CALIB_VLLM_MODEL", "qwen3-4b-msh")
