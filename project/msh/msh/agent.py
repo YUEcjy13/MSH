@@ -166,6 +166,11 @@ class ReactCodeAgent:
             traj.meta["n_initial_messages"] = len(init)
             for s in prefix:
                 out = world.execute(s.code)
+                # Replay must apply the same deployment middleware as the
+                # original rollout; otherwise hooked observations are flagged
+                # as replay mismatches and valid repairs are discarded.
+                if self.obs_hook is not None:
+                    out = self.obs_hook(out)
                 if s.source != "teacher" and s.output and out != s.output:
                     mismatches.append(s.index)
                 traj.steps.append(Step(**{**s.__dict__, "index": len(traj.steps), "output": out}))

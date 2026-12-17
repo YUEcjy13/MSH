@@ -39,7 +39,7 @@ class Lp3c6e9a(BaseTaskGenerator):
         if phone_user is None:
             yield Fail(1)
             return
-        alarm_label = self.rolling_get(["msh-focus", "msh-routine"])
+        alarm_label = self.rolling_get(["msh-focus", "msh-routine", "msh-deep-work"])
         existing_labels = {alarm.label for alarm in phone_user.alarms}
         if alarm_label in existing_labels:
             yield Fail(2)

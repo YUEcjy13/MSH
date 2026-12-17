@@ -39,6 +39,9 @@ class PipelineBackends:
     repair: Callable[[Trajectory], object] | None = None  # returns RepairResult
     train: Callable[[list[dict], dict[str, str], str], ModelUpdate] | None = None
     evaluate: Callable[[str, DeploymentHarness, str], dict] | None = None
+    # Paired dev_sel comparison of (candidate_theta, base_theta); returns an
+    # EvalComparison with gain and a paired bootstrap CI.
+    accept_model: Callable[[str, str], EvalComparison] | None = None
     evaluate_candidate: Callable[[ComponentCandidate, str], EvalComparison] | None = None
     evaluate_prune: Callable[[str, str], EvalComparison] | None = None
     retention: Callable[[str, str], float | None] | None = None
@@ -88,19 +91,54 @@ class MSHPipeline(RoundPipeline):
             return ModelUpdate(theta_path=state.theta_path, accepted=True, reason="no_internalize_clusters")
         if self.b.train is None:
             return ModelUpdate(theta_path=state.theta_path, accepted=False, reason="no_train_backend")
+
+        # Cluster ids are not categories: a category can be split into
+        # ``cat#2`` or merged into another cluster.  Use the catalog evidence
+        # to map each repair back to the cluster that was actually routed.
+        cluster_by_repair: dict[tuple[str, str], str] = {}
+        catalog = getattr(diagnosis, "catalog", None)
+        if catalog is not None:
+            for cluster_id, cluster in catalog.clusters.items():
+                for evidence in cluster.evidence:
+                    cluster_by_repair[(str(evidence.task_id), evidence.category)] = cluster_id
+
+        def cluster_id_for(repair: dict) -> str:
+            key = (str(repair.get("task_id")), str(repair.get("category") or "unlocated"))
+            return cluster_by_repair.get(key, key[1])
+
         reps = [r for r in diagnosis.repairs
-                if routing.get(str(r.get("category") or "unlocated"), "defer") == "internalize"]
+                if routing.get(cluster_id_for(r), "defer") == "internalize"]
         if not reps:
             return ModelUpdate(theta_path=state.theta_path, accepted=True, reason="no_internalize_repairs")
-        # The backend may own a training-data builder; give it the current
+        # The training backend owns the SFT data builder; bind the current
         # deployment harness and the repair-to-cluster mapping for §5.5 cleanup.
-        if hasattr(self.b, "harness"):
-            self.b.harness = state.harness
-        if hasattr(self.b, "cluster_by_task"):
-            self.b.cluster_by_task = {
-                str(r.get("task_id")): str(r.get("category") or "unlocated") for r in reps
+        # (The old code checked ``self.b.harness``, i.e. the pipeline's backend
+        # container, where that attribute never exists.)
+        train = self.b.train
+        if hasattr(train, "harness"):
+            train.harness = state.harness
+        if hasattr(train, "cluster_by_task"):
+            train.cluster_by_task = {
+                str(r.get("task_id")): cluster_id_for(r) for r in reps
             }
-        return self.b.train(reps, routing, state.theta_path)
+        update = train(reps, routing, state.theta_path)
+
+        # Optional paired dev_sel acceptance gate.  Without this hook a
+        # successful training subprocess is not evidence that theta improved;
+        # the candidate is rolled back (and its adapter path not advanced).
+        if update.accepted and self.b.accept_model is not None:
+            comparison = self.b.accept_model(update.theta_path, state.theta_path)
+            gain = float(getattr(comparison, "gain", 0.0))
+            ci = getattr(comparison, "ci", None)
+            lower = float(ci[0]) if ci else gain
+            if not (gain > cfg.min_accept_gain and lower > 0.0):
+                return ModelUpdate(theta_path=state.theta_path, accepted=False,
+                                   reason=("model acceptance failed: "
+                                           f"gain={gain:.4f}, ci={ci}"),
+                                   metrics={**update.metrics, "acceptance": {
+                                       "gain": gain, "ci": ci}},
+                                   cost=update.cost)
+        return update
 
     # ------------------------------------------------------------------
     def update_harness(self, state: RoundState, diagnosis: Diagnosis,

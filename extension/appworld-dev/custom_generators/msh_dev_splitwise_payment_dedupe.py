@@ -155,6 +155,7 @@ class Ls7b3d6e(BaseTaskGenerator):
             test.case(len(updated), "==", 0)
             test.case(len(removed), "==", 0)
         # assert all changed payments belong to the target group.
+        added, updated, removed = models.changed_records("splitwise.Payment")
         test.case(
             all(payment.group_id == private_data.group_id for payment in updated),
             "is_truthy",

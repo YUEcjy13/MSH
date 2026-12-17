@@ -37,7 +37,7 @@ class L4c8e2a7(BaseTaskGenerator):
     ) -> Iterator[SetupResult]:
         """Select pinned quote notes and record the exact target tags."""
         source_tag = self.rolling_get(["quotes"])
-        new_tag = self.rolling_get(["quotes-archived", "quotes-archive"])
+        new_tag = self.rolling_get(["quotes-archived", "quotes-archive", "quotes-archived-2025"])
         simple_note_user = models.simple_note.User.find_from(main_user)
         notes = list(simple_note_user.notes)
         tagged_notes = [

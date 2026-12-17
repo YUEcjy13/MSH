@@ -135,10 +135,10 @@ def main() -> None:
         "reference_families": sorted(REFERENCE_FAMILIES),
         "tasks": rows,
         "errors": errors,
-        "warnings": [
-            "eval family has only 3 tasks; do not treat this as a powered final evaluation.",
-            "Official test lists/tasks are not read by this audit.",
-        ],
+        "warnings": (
+            ["eval split has fewer than 30 tasks; do not treat it as a powered final evaluation."]
+            if sum(1 for row in rows if row["split"] == "eval") < 30 else []
+        ) + ["Official test lists/tasks are not read by this audit."],
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")

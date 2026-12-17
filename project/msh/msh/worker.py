@@ -20,7 +20,7 @@ def main() -> None:
     from msh.trace import Step
 
     backend = os.environ.get("MSH_STUDENT", "api")
-    pol, cm = student(temperature=job.get("temperature"))
+    pol, cm = student(temperature=job.get("temperature"), model_name=job.get("model_name"))
     prefix = [Step(**s) for s in job["prefix"]]
     tr = ReactCodeAgent(max_steps=job["max_steps"]).run_episode(
         job["task_id"], pol, student_name=f"{backend}", prefix=prefix, seed=job["seed"],

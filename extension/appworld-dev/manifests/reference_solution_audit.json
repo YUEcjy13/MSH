@@ -328,6 +328,42 @@
     },
     {
       "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_sections",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "e1a7c3d_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_sections",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "e1a7c3d_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_sections",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "e1a7c3d_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
         "file_system.access_token_from",
         "file_system.create_file",
         "file_system.move_file",
@@ -371,6 +407,42 @@
         "supervisor.complete_task"
       ],
       "forbidden_references": [],
+      "task_id": "e2f4b8a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "e2f4b8a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "e2f4b8a_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
       "task_id": "f3b7d2a_1",
       "undeclared_apis": []
     },
@@ -396,6 +468,42 @@
       ],
       "forbidden_references": [],
       "task_id": "f3b7d2a_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f3b7d2a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f3b7d2a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f3b7d2a_6",
       "undeclared_apis": []
     },
     {
@@ -441,6 +549,45 @@
       "called_apis": [
         "file_system.access_token_from",
         "file_system.create_file",
+        "file_system.delete_file",
+        "file_system.show_directory",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f4a7c2d_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.delete_file",
+        "file_system.show_directory",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f4a7c2d_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.delete_file",
+        "file_system.show_directory",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f4a7c2d_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
         "file_system.show_file",
         "supervisor.complete_task"
       ],
@@ -468,6 +615,39 @@
       ],
       "forbidden_references": [],
       "task_id": "f5c8a3d_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f5c8a3d_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f5c8a3d_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f5c8a3d_6",
       "undeclared_apis": []
     },
     {
@@ -501,6 +681,39 @@
       ],
       "forbidden_references": [],
       "task_id": "f6d9b4e_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.move_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f6d9b4e_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.move_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f6d9b4e_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.move_file",
+        "file_system.show_file",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f6d9b4e_6",
       "undeclared_apis": []
     },
     {
@@ -544,6 +757,45 @@
     },
     {
       "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.delete_directory",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f8c2e5b_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.delete_directory",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f8c2e5b_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "file_system.access_token_from",
+        "file_system.create_file",
+        "file_system.delete_directory",
+        "file_system.move_file",
+        "file_system.show_directory",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "f8c2e5b_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
         "simple_note.access_token_from",
         "simple_note.create_note",
         "supervisor.complete_task",
@@ -583,6 +835,45 @@
     },
     {
       "called_apis": [
+        "simple_note.access_token_from",
+        "simple_note.create_note",
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h1b6e2f_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "simple_note.access_token_from",
+        "simple_note.create_note",
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h1b6e2f_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "simple_note.access_token_from",
+        "simple_note.create_note",
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h1b6e2f_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
         "splitwise.access_token_from",
         "splitwise.record_payment",
         "splitwise.show_group",
@@ -612,6 +903,39 @@
       ],
       "forbidden_references": [],
       "task_id": "h2d8a4c_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "splitwise.show_group",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h2d8a4c_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "splitwise.show_group",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h2d8a4c_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "splitwise.show_group",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "h2d8a4c_6",
       "undeclared_apis": []
     },
     {
@@ -655,6 +979,45 @@
     },
     {
       "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.add_label_to_task",
+        "todoist.create_label",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "m1c9d5e_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.add_label_to_task",
+        "todoist.create_label",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "m1c9d5e_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.add_label_to_task",
+        "todoist.create_label",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "m1c9d5e_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
         "phone.access_token_from",
         "phone.update_alarm",
         "supervisor.complete_task"
@@ -681,6 +1044,36 @@
       ],
       "forbidden_references": [],
       "task_id": "p3c6e9a_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.update_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p3c6e9a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.update_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p3c6e9a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.update_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p3c6e9a_6",
       "undeclared_apis": []
     },
     {
@@ -719,6 +1112,39 @@
     {
       "called_apis": [
         "phone.access_token_from",
+        "phone.delete_contact",
+        "phone.update_contact",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p4d8f1c_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.delete_contact",
+        "phone.update_contact",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p4d8f1c_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.delete_contact",
+        "phone.update_contact",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p4d8f1c_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
         "phone.delete_alarm",
         "supervisor.complete_task"
       ],
@@ -744,6 +1170,36 @@
       ],
       "forbidden_references": [],
       "task_id": "p6b3d8f_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.delete_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p6b3d8f_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.delete_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p6b3d8f_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "phone.access_token_from",
+        "phone.delete_alarm",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "p6b3d8f_6",
       "undeclared_apis": []
     },
     {
@@ -785,6 +1241,42 @@
     {
       "called_apis": [
         "spotify.access_token_from",
+        "spotify.add_song_to_playlist",
+        "spotify.delete_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q1c4e7f_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
+        "spotify.add_song_to_playlist",
+        "spotify.delete_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q1c4e7f_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
+        "spotify.add_song_to_playlist",
+        "spotify.delete_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q1c4e7f_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
         "spotify.remove_song_from_playlist",
         "spotify.show_playlist",
         "supervisor.complete_task"
@@ -813,6 +1305,39 @@
       ],
       "forbidden_references": [],
       "task_id": "q2b7e4c_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
+        "spotify.remove_song_from_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q2b7e4c_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
+        "spotify.remove_song_from_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q2b7e4c_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "spotify.access_token_from",
+        "spotify.remove_song_from_playlist",
+        "spotify.show_playlist",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "q2b7e4c_6",
       "undeclared_apis": []
     },
     {
@@ -848,6 +1373,36 @@
     {
       "called_apis": [
         "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s6d9a3f_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s6d9a3f_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.record_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s6d9a3f_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
         "splitwise.delete_payment",
         "supervisor.complete_task"
       ],
@@ -873,6 +1428,36 @@
       ],
       "forbidden_references": [],
       "task_id": "s7b3d6e_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s7b3d6e_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s7b3d6e_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_payment",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s7b3d6e_6",
       "undeclared_apis": []
     },
     {
@@ -908,6 +1493,36 @@
     {
       "called_apis": [
         "splitwise.access_token_from",
+        "splitwise.update_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s8e1f6a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.update_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s8e1f6a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.update_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s8e1f6a_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
         "splitwise.delete_expense",
         "supervisor.complete_task"
       ],
@@ -933,6 +1548,36 @@
       ],
       "forbidden_references": [],
       "task_id": "s9c2f7d_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s9c2f7d_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s9c2f7d_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "splitwise.access_token_from",
+        "splitwise.delete_expense",
+        "supervisor.complete_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "s9c2f7d_6",
       "undeclared_apis": []
     },
     {
@@ -976,6 +1621,39 @@
         "todoist.update_task"
       ],
       "forbidden_references": [],
+      "task_id": "t1a4c7e_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t1a4c7e_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t1a4c7e_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
       "task_id": "t2d5e8a_1",
       "undeclared_apis": []
     },
@@ -999,6 +1677,39 @@
       ],
       "forbidden_references": [],
       "task_id": "t2d5e8a_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t2d5e8a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t2d5e8a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t2d5e8a_6",
       "undeclared_apis": []
     },
     {
@@ -1038,6 +1749,39 @@
       "called_apis": [
         "supervisor.complete_task",
         "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t3e8b5a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t3e8b5a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t3e8b5a_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
         "todoist.post_task_comment",
         "todoist.show_tasks"
       ],
@@ -1065,6 +1809,39 @@
       ],
       "forbidden_references": [],
       "task_id": "t4f9c6b_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.post_task_comment",
+        "todoist.show_tasks"
+      ],
+      "forbidden_references": [],
+      "task_id": "t4f9c6b_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.post_task_comment",
+        "todoist.show_tasks"
+      ],
+      "forbidden_references": [],
+      "task_id": "t4f9c6b_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.post_task_comment",
+        "todoist.show_tasks"
+      ],
+      "forbidden_references": [],
+      "task_id": "t4f9c6b_6",
       "undeclared_apis": []
     },
     {
@@ -1103,6 +1880,39 @@
     {
       "called_apis": [
         "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t5a2c7e_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t5a2c7e_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "todoist.access_token_from",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ],
+      "forbidden_references": [],
+      "task_id": "t5a2c7e_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
         "venmo.access_token_from",
         "venmo.deny_payment_request"
       ],
@@ -1134,6 +1944,36 @@
       "called_apis": [
         "supervisor.complete_task",
         "venmo.access_token_from",
+        "venmo.deny_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v1e6c3a_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
+        "venmo.deny_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v1e6c3a_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
+        "venmo.deny_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v1e6c3a_6",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
         "venmo.approve_payment_request"
       ],
       "forbidden_references": [],
@@ -1158,6 +1998,36 @@
       ],
       "forbidden_references": [],
       "task_id": "v2f7a2d_3",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
+        "venmo.approve_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v2f7a2d_4",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
+        "venmo.approve_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v2f7a2d_5",
+      "undeclared_apis": []
+    },
+    {
+      "called_apis": [
+        "supervisor.complete_task",
+        "venmo.access_token_from",
+        "venmo.approve_payment_request"
+      ],
+      "forbidden_references": [],
+      "task_id": "v2f7a2d_6",
       "undeclared_apis": []
     }
   ]

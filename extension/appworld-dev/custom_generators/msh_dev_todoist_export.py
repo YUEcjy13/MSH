@@ -62,7 +62,7 @@ class Lh1b6e2f(BaseTaskGenerator):
             completed_tasks = [task for task in tasks if task.is_completed]
             if len(open_tasks) < 3 or len(completed_tasks) < 1:
                 continue
-            note_title = f"{project.name} Open Tasks"
+            note_title = f"{project.name} Open Tasks {random.randint(1000, 9999)}"
             if models.simple_note.Note.find_one(
                 user_id=simple_note_user.id, title=note_title
             ):

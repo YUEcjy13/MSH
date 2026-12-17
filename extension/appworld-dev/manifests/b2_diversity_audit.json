@@ -1,0 +1,74 @@
+{
+  "n_tasks": 180,
+  "n_families": 30,
+  "instruction_unique": 167,
+  "instruction_unique_ratio": 0.9278,
+  "initial_state_unique": 180,
+  "initial_state_unique_ratio": 1.0,
+  "duplicate_initial_states": {},
+  "api_overlap_pairs": [
+    {
+      "a": "4c8e2a7",
+      "b": "9a1c4e2",
+      "jaccard": 1.0,
+      "same_split": false,
+      "transfer_pair": true,
+      "shared_apis": [
+        "simple_note.search_notes",
+        "simple_note.show_note",
+        "simple_note.update_note"
+      ]
+    },
+    {
+      "a": "e2f4b8a",
+      "b": "f3b7d2a",
+      "jaccard": 1.0,
+      "same_split": true,
+      "transfer_pair": false,
+      "shared_apis": [
+        "file_system.create_file",
+        "file_system.move_file",
+        "file_system.show_directory"
+      ]
+    },
+    {
+      "a": "t1a4c7e",
+      "b": "t2d5e8a",
+      "jaccard": 1.0,
+      "same_split": true,
+      "transfer_pair": false,
+      "shared_apis": [
+        "todoist.show_projects",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ]
+    },
+    {
+      "a": "t1a4c7e",
+      "b": "t3e8b5a",
+      "jaccard": 1.0,
+      "same_split": true,
+      "transfer_pair": false,
+      "shared_apis": [
+        "todoist.show_projects",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ]
+    },
+    {
+      "a": "t2d5e8a",
+      "b": "t3e8b5a",
+      "jaccard": 1.0,
+      "same_split": true,
+      "transfer_pair": false,
+      "shared_apis": [
+        "todoist.show_projects",
+        "todoist.show_tasks",
+        "todoist.update_task"
+      ]
+    }
+  ],
+  "errors": [],
+  "warnings": [],
+  "note": "Development-only quality audit. API overlap is computed from ground_truth/required_apis.json after removing login and supervisor bootstrap calls."
+}

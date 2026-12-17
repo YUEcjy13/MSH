@@ -25,7 +25,10 @@ class QEstimate:
 
     @property
     def q(self) -> float:
-        return self.successes / self.n if self.n else 0.0
+        # Timeouts/crashes are failed continuations, not missing data: dropping
+        # them would turn "1 success + 3 timeouts" into Q=1.0.
+        total = self.n + self.errors
+        return self.successes / total if total else 0.0
 
 
 def make_step(index: int, action_text: str, source: str, help_level: int | None = None, help_text: str | None = None) -> Step:
@@ -41,7 +44,8 @@ WORKER_PY = _os.environ.get("MSH_PYTHON", _sys.executable)
 
 
 def _continue(task_id: str, prefix: list[Step], max_steps: int, seed: int, temperature: float | None,
-              wall_limit: float = 480.0, hard_timeout: float = 720.0) -> Trajectory | None:
+              wall_limit: float = 480.0, hard_timeout: float = 720.0,
+              model_name: str | None = None) -> Trajectory | None:
     """Run one continuation in a subprocess that is killed after `hard_timeout` seconds."""
     import json, os, subprocess, tempfile
     from dataclasses import asdict
@@ -52,7 +56,8 @@ def _continue(task_id: str, prefix: list[Step], max_steps: int, seed: int, tempe
     fd, out = tempfile.mkstemp(suffix=".json", prefix="cont_", dir=str(TMP_ROOT))
     os.close(fd)
     job = {"task_id": task_id, "prefix": [asdict(p) for p in prefix], "max_steps": max_steps, "seed": seed,
-           "temperature": temperature, "wall_limit": wall_limit, "out": out}
+           "temperature": temperature, "wall_limit": wall_limit, "model_name": model_name,
+           "out": out}
     env = dict(os.environ, PYTHONWARNINGS="ignore")
     try:
         subprocess.run([WORKER_PY, "-m", "msh.worker"], input=json.dumps(job), text=True, cwd=str(PROJECT_ROOT),
@@ -78,13 +83,15 @@ def estimate_q(
     workers: int = 4,
     temperature: float | None = 1.0,
     pool=None,
+    model_name: str | None = None,
 ) -> QEstimate:
     """Replay traj.steps[:k], execute `action` at step k, then n unaided continuations (parallel subprocesses)."""
     from concurrent.futures import ThreadPoolExecutor
 
     prefix = list(traj.steps[:k]) + [Step(**{**action.__dict__, "index": k})]
     with ThreadPoolExecutor(min(workers, n)) as ex:
-        outs = list(ex.map(lambda _: _continue(traj.task_id, prefix, max_steps, traj.seed, temperature), range(n)))
+        outs = list(ex.map(lambda _: _continue(traj.task_id, prefix, max_steps, traj.seed, temperature,
+                                 model_name=model_name), range(n)))
     conts = [o for o in outs if o is not None]
     return QEstimate(k=k, n=len(conts), successes=sum(bool(o.success) for o in conts), continuations=conts, errors=n - len(conts))
 

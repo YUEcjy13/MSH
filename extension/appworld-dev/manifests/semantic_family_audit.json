@@ -68,7 +68,7 @@
       "score_total": 5,
       "semantic_family": "todoist_section_edit",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "e2f4b8a": {
       "difficulty_label": "medium",
@@ -77,7 +77,7 @@
       "score_total": 9,
       "semantic_family": "file_system_inbox_index",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "f3b7d2a": {
       "difficulty_label": "medium",
@@ -86,7 +86,7 @@
       "score_total": 9,
       "semantic_family": "file_system_dated_archive",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "f4a7c2d": {
       "difficulty_label": "medium",
@@ -95,7 +95,7 @@
       "score_total": 11,
       "semantic_family": "file_system_content_dedupe",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "f5c8a3d": {
       "difficulty_label": "medium",
@@ -104,7 +104,7 @@
       "score_total": 11,
       "semantic_family": "file_system_csv_transform",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "f6d9b4e": {
       "difficulty_label": "medium",
@@ -113,7 +113,7 @@
       "score_total": 9,
       "semantic_family": "file_system_manifest_rename",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "f8c2e5b": {
       "difficulty_label": "hard",
@@ -122,7 +122,7 @@
       "score_total": 13,
       "semantic_family": "file_system_recovery",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "h1b6e2f": {
       "difficulty_label": "hard",
@@ -131,7 +131,7 @@
       "score_total": 12,
       "semantic_family": "todoist_note_export",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "h2d8a4c": {
       "difficulty_label": "hard",
@@ -140,7 +140,7 @@
       "score_total": 12,
       "semantic_family": "splitwise_optimal_settlement",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "m1c9d5e": {
       "difficulty_label": "medium",
@@ -149,7 +149,7 @@
       "score_total": 9,
       "semantic_family": "todoist_conditional_label",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "p3c6e9a": {
       "difficulty_label": "medium",
@@ -158,7 +158,7 @@
       "score_total": 11,
       "semantic_family": "phone_alarm_conflict",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "p4d8f1c": {
       "difficulty_label": "hard",
@@ -167,7 +167,7 @@
       "score_total": 12,
       "semantic_family": "phone_contact_merge",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "p6b3d8f": {
       "difficulty_label": "easy",
@@ -176,7 +176,7 @@
       "score_total": 6,
       "semantic_family": "phone_alarm_delete",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "q1c4e7f": {
       "difficulty_label": "medium",
@@ -185,7 +185,7 @@
       "score_total": 11,
       "semantic_family": "spotify_playlist_merge",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "q2b7e4c": {
       "difficulty_label": "medium",
@@ -194,7 +194,7 @@
       "score_total": 10,
       "semantic_family": "spotify_artist_cleanup",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "s6d9a3f": {
       "difficulty_label": "hard",
@@ -203,7 +203,7 @@
       "score_total": 12,
       "semantic_family": "splitwise_refund",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "s7b3d6e": {
       "difficulty_label": "hard",
@@ -212,7 +212,7 @@
       "score_total": 13,
       "semantic_family": "splitwise_payment_dedupe",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "s8e1f6a": {
       "difficulty_label": "medium",
@@ -221,7 +221,7 @@
       "score_total": 11,
       "semantic_family": "splitwise_expense_correction",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "s9c2f7d": {
       "difficulty_label": "hard",
@@ -230,7 +230,7 @@
       "score_total": 13,
       "semantic_family": "splitwise_expense_dedupe",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "t1a4c7e": {
       "difficulty_label": "easy",
@@ -239,7 +239,7 @@
       "score_total": 7,
       "semantic_family": "todoist_overdue_rollover",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "t2d5e8a": {
       "difficulty_label": "medium",
@@ -248,7 +248,7 @@
       "score_total": 11,
       "semantic_family": "todoist_priority_triage",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "t3e8b5a": {
       "difficulty_label": "hard",
@@ -257,7 +257,7 @@
       "score_total": 12,
       "semantic_family": "todoist_multiproject_triage",
       "split": "train",
-      "task_count": 3
+      "task_count": 6
     },
     "t4f9c6b": {
       "difficulty_label": "medium",
@@ -266,7 +266,7 @@
       "score_total": 8,
       "semantic_family": "todoist_task_comments",
       "split": "eval",
-      "task_count": 3
+      "task_count": 6
     },
     "t5a2c7e": {
       "difficulty_label": "easy",
@@ -275,7 +275,7 @@
       "score_total": 6,
       "semantic_family": "todoist_complete_label",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "v1e6c3a": {
       "difficulty_label": "medium",
@@ -284,7 +284,7 @@
       "score_total": 9,
       "semantic_family": "venmo_request_deny",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     },
     "v2f7a2d": {
       "difficulty_label": "medium",
@@ -293,7 +293,7 @@
       "score_total": 10,
       "semantic_family": "venmo_request_approval",
       "split": "dev",
-      "task_count": 3
+      "task_count": 6
     }
   },
   "metadata": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/manifests/family_metadata.json",

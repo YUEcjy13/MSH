@@ -70,32 +70,32 @@
     "5e3a9d2": 6,
     "7b2d9f1": 6,
     "9a1c4e2": 6,
-    "e1a7c3d": 3,
-    "e2f4b8a": 3,
-    "f3b7d2a": 3,
-    "f4a7c2d": 3,
-    "f5c8a3d": 3,
-    "f6d9b4e": 3,
-    "f8c2e5b": 3,
-    "h1b6e2f": 3,
-    "h2d8a4c": 3,
-    "m1c9d5e": 3,
-    "p3c6e9a": 3,
-    "p4d8f1c": 3,
-    "p6b3d8f": 3,
-    "q1c4e7f": 3,
-    "q2b7e4c": 3,
-    "s6d9a3f": 3,
-    "s7b3d6e": 3,
-    "s8e1f6a": 3,
-    "s9c2f7d": 3,
-    "t1a4c7e": 3,
-    "t2d5e8a": 3,
-    "t3e8b5a": 3,
-    "t4f9c6b": 3,
-    "t5a2c7e": 3,
-    "v1e6c3a": 3,
-    "v2f7a2d": 3
+    "e1a7c3d": 6,
+    "e2f4b8a": 6,
+    "f3b7d2a": 6,
+    "f4a7c2d": 6,
+    "f5c8a3d": 6,
+    "f6d9b4e": 6,
+    "f8c2e5b": 6,
+    "h1b6e2f": 6,
+    "h2d8a4c": 6,
+    "m1c9d5e": 6,
+    "p3c6e9a": 6,
+    "p4d8f1c": 6,
+    "p6b3d8f": 6,
+    "q1c4e7f": 6,
+    "q2b7e4c": 6,
+    "s6d9a3f": 6,
+    "s7b3d6e": 6,
+    "s8e1f6a": 6,
+    "s9c2f7d": 6,
+    "t1a4c7e": 6,
+    "t2d5e8a": 6,
+    "t3e8b5a": 6,
+    "t4f9c6b": 6,
+    "t5a2c7e": 6,
+    "v1e6c3a": 6,
+    "v2f7a2d": 6
   },
   "final_eligible": {
     "4c8e2a7": false,
@@ -185,128 +185,128 @@
       "template_family": "4c8e2a7"
     },
     {
-      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archived\" and unpin it. Do not modify unpinned quote notes or any other note.",
-      "instruction_sha256": "3bc5839b243a0c8ff371f3c4daa52d29cf1337084d25010b6c5cc1b671de59c8",
+      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archived-2025\" and unpin it. Do not modify unpinned quote notes or any other note.",
+      "instruction_sha256": "071cee00a21dcaf42e70a77c3d17ac5e9b8b0b721f8df086f2b07c890d98f84e",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "4c8e2a7_3",
       "template_family": "4c8e2a7"
     },
     {
-      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archive\" and unpin it. Do not modify unpinned quote notes or any other note.",
-      "instruction_sha256": "11c40255ffc6c8c53cef118371e2173056573781fdbf1bbd3505834c73e72c35",
+      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archived\" and unpin it. Do not modify unpinned quote notes or any other note.",
+      "instruction_sha256": "3bc5839b243a0c8ff371f3c4daa52d29cf1337084d25010b6c5cc1b671de59c8",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "4c8e2a7_4",
       "template_family": "4c8e2a7"
     },
     {
-      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archived\" and unpin it. Do not modify unpinned quote notes or any other note.",
-      "instruction_sha256": "3bc5839b243a0c8ff371f3c4daa52d29cf1337084d25010b6c5cc1b671de59c8",
+      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archive\" and unpin it. Do not modify unpinned quote notes or any other note.",
+      "instruction_sha256": "11c40255ffc6c8c53cef118371e2173056573781fdbf1bbd3505834c73e72c35",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "4c8e2a7_5",
       "template_family": "4c8e2a7"
     },
     {
-      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archive\" and unpin it. Do not modify unpinned quote notes or any other note.",
-      "instruction_sha256": "11c40255ffc6c8c53cef118371e2173056573781fdbf1bbd3505834c73e72c35",
+      "instruction": "For every pinned Simple Note tagged \"quotes\", replace that tag with \"quotes-archived-2025\" and unpin it. Do not modify unpinned quote notes or any other note.",
+      "instruction_sha256": "071cee00a21dcaf42e70a77c3d17ac5e9b8b0b721f8df086f2b07c890d98f84e",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "4c8e2a7_6",
       "template_family": "4c8e2a7"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 5364\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "c21e69eb6c1311d883a83a936e1d7145331414b44f3fc71721af7bc5aed07d44",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_1",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 5746\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "0078da30fb47be5ff4217dd6dafce96f7a0f859bde263f3258536a82a68fd467",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_2",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 3359\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "ea0941a4ca6ff7313d34b17f9bc96c9567a53b8e01f24a44a4d7be20df078130",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_3",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 5532\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "656fb5c7db29cf19969a30419868546302d16e58df6273980e451d75ce3a4a94",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_4",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 4692\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "0704dacb975b82d32c6589bbb85bab1cec95cb1f83a58809fa87459c224f0cd5",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_5",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18\" listing their titles. Do not modify pinned quote notes or any other note.",
-      "instruction_sha256": "2ff11681ea86748a144560ccd6b080f58597917f9f8a292528909fe33f3e2797",
+      "instruction": "For every unpinned Simple Note tagged \"quotes\", append \"Archived: 2023-05-18\" and create a new note titled \"Quote Archive 2023-05-18 4677\" listing their titles sorted alphabetically, one per line. Do not modify pinned quote notes or any other note.",
+      "instruction_sha256": "752d0989775ba8179f3b54f5cec78706c7f5508175a17a3fdbacea8a5a46e6a4",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "5e3a9d2_6",
       "template_family": "5e3a9d2"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_2307/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "f261a95817e89939e50c957fe1fb7c53545aeedfc5a5e236f0bb6a2132ac8247",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_1",
       "template_family": "7b2d9f1"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_8707/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "200df7ffbfe3cdbaa6721cccd7e719cd5229fcc8fce17df4cb87e0eec88fb3b8",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_2",
       "template_family": "7b2d9f1"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_9586/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "387b0fd429d3a6d5c424a6cf1a804c947627ec1992720cdf00aefaf17d5aeb78",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_3",
       "template_family": "7b2d9f1"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_1063/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "61bbab36d2dc9d6b3542b5f334e977cacfda4c8daa869dbd6da2fb41f79fec44",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_4",
       "template_family": "7b2d9f1"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_3610/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "915ca3d876db4fad93e4fd3e04ca4a4d781135cde8cc4d12d9c2be62ca646d04",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_5",
       "template_family": "7b2d9f1"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
-      "instruction_sha256": "4dcb6eb38cbd3f66281185a9e69ccfb20c770eaa0b347cddbc93082e6ec6cbd1",
+      "instruction": "For every Simple Note tagged \"quotes\", save a backup at \"~/note_backups_9066/<note_id>.txt\" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.",
+      "instruction_sha256": "14c44d858a31c4c3587ce6796a2392438a5750b694b44b7f4303df074582f114",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "7b2d9f1_6",
@@ -329,251 +329,467 @@
       "template_family": "9a1c4e2"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2025\" and unpin it. Do not modify any other note.",
-      "instruction_sha256": "8e964a6718d132b7d718cbbec38ee44e861f0f6343265699a7f5eb370b218b24",
+      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2027\" and unpin it. Do not modify any other note.",
+      "instruction_sha256": "2577c48c967f5d00fce3c86cc6aefe716cc2c1d7f5a9b4ec3b0f772c32d4867a",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "9a1c4e2_3",
       "template_family": "9a1c4e2"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2026\" and unpin it. Do not modify any other note.",
-      "instruction_sha256": "f5e04fd39885e5b24e05342ff7080257e80422339aed82a308e4eec03f614b8d",
+      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2025\" and unpin it. Do not modify any other note.",
+      "instruction_sha256": "8e964a6718d132b7d718cbbec38ee44e861f0f6343265699a7f5eb370b218b24",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "9a1c4e2_4",
       "template_family": "9a1c4e2"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2025\" and unpin it. Do not modify any other note.",
-      "instruction_sha256": "8e964a6718d132b7d718cbbec38ee44e861f0f6343265699a7f5eb370b218b24",
+      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2026\" and unpin it. Do not modify any other note.",
+      "instruction_sha256": "f5e04fd39885e5b24e05342ff7080257e80422339aed82a308e4eec03f614b8d",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "9a1c4e2_5",
       "template_family": "9a1c4e2"
     },
     {
-      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2026\" and unpin it. Do not modify any other note.",
-      "instruction_sha256": "f5e04fd39885e5b24e05342ff7080257e80422339aed82a308e4eec03f614b8d",
+      "instruction": "For every Simple Note tagged \"quotes\", add the tag \"archive-2027\" and unpin it. Do not modify any other note.",
+      "instruction_sha256": "2577c48c967f5d00fce3c86cc6aefe716cc2c1d7f5a9b4ec3b0f772c32d4867a",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "9a1c4e2_6",
       "template_family": "9a1c4e2"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", append \" [Q3]\" to the title of every incomplete task in the \"Creative Writing\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
-      "instruction_sha256": "fd71f6c6bb040e969deeebd29a973794a11be37fc45bfe3d808e30ec131ce801",
+      "instruction": "In my Todoist project \"Personal\", append \" [Q3]\" to the title of every incomplete task in the \"Time Management\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "85800f0a054a51e27bb8290a03c6141e39c7e7291fb6972d143e4f94a28be41b",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "e1a7c3d_1",
       "template_family": "e1a7c3d"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", append \" [planned]\" to the title of every incomplete task in the \"Cooking Skills\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
-      "instruction_sha256": "f63c576c72860ffbf433291520379aef6abb263077f4ffb2f0795494b9454b02",
+      "instruction": "In my Todoist project \"Personal\", append \" [planned]\" to the title of every incomplete task in the \"Mental Health\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "5de4b82989d4a9f3667515bfbb2644a66ebbaa13bc86eb6a376146a0dd2d65f9",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "e1a7c3d_2",
       "template_family": "e1a7c3d"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", append \" [Q3]\" to the title of every incomplete task in the \"Learning Spanish\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
-      "instruction_sha256": "da618e9b64c9529a9ecaf408d950935dc0b3798ef42a9ad993d2c0210720d8b4",
+      "instruction": "In my Todoist project \"Personal\", append \" [Q3]\" to the title of every incomplete task in the \"Financial Literacy\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "8296a9bf082f51d0f840c50807b1f381f6e27ee87840da76d1a30c3778ba48e9",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "e1a7c3d_3",
       "template_family": "e1a7c3d"
     },
     {
-      "instruction": "Organize the loose files directly inside \"~/inbox/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
-      "instruction_sha256": "6707d11c946cc4af4ce091501577bf60933755218f3979c5649aca4d6e195ecc",
+      "instruction": "In my Todoist project \"Personal\", append \" [planned]\" to the title of every incomplete task in the \"Yoga Practice\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "7391bdd3c2a66b85296492e76cc37f54b554a8cc43f47c0e07c4d57d73d0eb8b",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "e1a7c3d_4",
+      "template_family": "e1a7c3d"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", append \" [Q3]\" to the title of every incomplete task in the \"Mental Health\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "bcf3016317a5d08b15a359eb42cad83c594be61840b5ff843bef4910f79efaa9",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "e1a7c3d_5",
+      "template_family": "e1a7c3d"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", append \" [planned]\" to the title of every incomplete task in the \"Doctor Appointments\" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.",
+      "instruction_sha256": "cdbcdd9b975d239d38d0e30e62164792d1daddb24079737b7b0c06c866c2eaf3",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "e1a7c3d_6",
+      "template_family": "e1a7c3d"
+    },
+    {
+      "instruction": "Organize the loose files directly inside \"~/inbox_2547/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_2547/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "34a09cb8106d0fc8ce62c60c79b98822ea9d9e2d51a0fa280f6037bdcb472167",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "e2f4b8a_1",
       "template_family": "e2f4b8a"
     },
     {
-      "instruction": "Organize the loose files directly inside \"~/inbox/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
-      "instruction_sha256": "6707d11c946cc4af4ce091501577bf60933755218f3979c5649aca4d6e195ecc",
+      "instruction": "Organize the loose files directly inside \"~/inbox_7004/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_7004/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "3619ce2bd5512b85321c943d6c56130969e22ca4199a600798e64a0d719448b0",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "e2f4b8a_2",
       "template_family": "e2f4b8a"
     },
     {
-      "instruction": "Organize the loose files directly inside \"~/inbox/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
-      "instruction_sha256": "6707d11c946cc4af4ce091501577bf60933755218f3979c5649aca4d6e195ecc",
+      "instruction": "Organize the loose files directly inside \"~/inbox_4463/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_4463/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "ccb4709d5d5cb96aed41efd773a8c4388196e015927f5a043f0d9887580f218f",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "e2f4b8a_3",
       "template_family": "e2f4b8a"
     },
     {
-      "instruction": "In my file system, move each file directly inside \"~/dated_logs/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs/<YYYY>/\". Create \"~/dated_logs/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
-      "instruction_sha256": "1da7c9028cf020caf9a11124995ce11fb226265c93ac6ff3ca8df615d622c780",
+      "instruction": "Organize the loose files directly inside \"~/inbox_6874/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_6874/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "646325f7eee28c1581a0cc3fbc29aeb0ee5641fc8d08373a7c33c533780e4073",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "e2f4b8a_4",
+      "template_family": "e2f4b8a"
+    },
+    {
+      "instruction": "Organize the loose files directly inside \"~/inbox_4175/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_4175/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "af5dc9cdd53e881bd2cf0ac7f1d84a64533be56705949b991d2078fc1a86a2d2",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "e2f4b8a_5",
+      "template_family": "e2f4b8a"
+    },
+    {
+      "instruction": "Organize the loose files directly inside \"~/inbox_4585/\" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., \"report.txt\" -> \"txt/report.txt\"), and create \"~/inbox_4585/index.txt\" listing the moved files as \"<extension>/<filename>\", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.",
+      "instruction_sha256": "1447ccbebb868a888d866135dffe3cf9456c2d1aad6899a8e11b1e60eca191dd",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "e2f4b8a_6",
+      "template_family": "e2f4b8a"
+    },
+    {
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_7802/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_7802/<YYYY>/\". Create \"~/dated_logs_7802/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "92dcf816da408c3defc4f6a18f0087f14872ee670dd9cb56301f3de064b5ad07",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f3b7d2a_1",
       "template_family": "f3b7d2a"
     },
     {
-      "instruction": "In my file system, move each file directly inside \"~/dated_logs/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs/<YYYY>/\". Create \"~/dated_logs/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
-      "instruction_sha256": "1da7c9028cf020caf9a11124995ce11fb226265c93ac6ff3ca8df615d622c780",
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_8624/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_8624/<YYYY>/\". Create \"~/dated_logs_8624/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "b8e64b552d3724cce8ac56bcc2545898fb666847c4c7cfd7cb8fd63ce6f91fba",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f3b7d2a_2",
       "template_family": "f3b7d2a"
     },
     {
-      "instruction": "In my file system, move each file directly inside \"~/dated_logs/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs/<YYYY>/\". Create \"~/dated_logs/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
-      "instruction_sha256": "1da7c9028cf020caf9a11124995ce11fb226265c93ac6ff3ca8df615d622c780",
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_9398/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_9398/<YYYY>/\". Create \"~/dated_logs_9398/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "f0bd8682fb4a421c47bbf1fcd643928897aaf9e5a1a9876f03ebdb05804eb91c",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f3b7d2a_3",
       "template_family": "f3b7d2a"
     },
     {
-      "instruction": "In my file system, inspect the files directly inside \"~/dedupe/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
-      "instruction_sha256": "8018efd3e9ebd2c985123d9d76099cb93be612004068fcce86fa13abe522e603",
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_8319/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_8319/<YYYY>/\". Create \"~/dated_logs_8319/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "db3c678d13a47e27a474096d8c13144ca8c1cf68a9d9db71e124751fae2e34d3",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f3b7d2a_4",
+      "template_family": "f3b7d2a"
+    },
+    {
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_6280/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_6280/<YYYY>/\". Create \"~/dated_logs_6280/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "eef1e93bab9628d55cda78f8d50a47b3afbaf9209baf7a18cf943fec14686c96",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f3b7d2a_5",
+      "template_family": "f3b7d2a"
+    },
+    {
+      "instruction": "In my file system, move each file directly inside \"~/dated_logs_6498/\" whose name matches \"<name>-YYYY-MM-DD.txt\" into the year subdirectory \"~/dated_logs_6498/<YYYY>/\". Create \"~/dated_logs_6498/index.txt\" listing the moved files as \"<YYYY>/<filename>\", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.",
+      "instruction_sha256": "53a32488139f4b1c6f84910a36fbc107504dcf68910026cc46eefb5ecacb4b28",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f3b7d2a_6",
+      "template_family": "f3b7d2a"
+    },
+    {
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_8949/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_8949/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "1610106ee27e4c085d8daaad08026e21a8efe57f0a9a0543a06e3ee9def79e19",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f4a7c2d_1",
       "template_family": "f4a7c2d"
     },
     {
-      "instruction": "In my file system, inspect the files directly inside \"~/dedupe/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
-      "instruction_sha256": "8018efd3e9ebd2c985123d9d76099cb93be612004068fcce86fa13abe522e603",
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_2353/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_2353/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "2877556c38b088da6075a7e2be70e1d064aae07cf94f1c289cc5ef9b0b6648cc",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f4a7c2d_2",
       "template_family": "f4a7c2d"
     },
     {
-      "instruction": "In my file system, inspect the files directly inside \"~/dedupe/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
-      "instruction_sha256": "8018efd3e9ebd2c985123d9d76099cb93be612004068fcce86fa13abe522e603",
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_2799/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_2799/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "d763c3b0a7ce1bd88ebad778862894e39d7f1b63e04280b98d49a96278e7cfcd",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "f4a7c2d_3",
       "template_family": "f4a7c2d"
     },
     {
-      "instruction": "In my file system, split \"~/sales/combined.csv\" into one CSV per region at \"~/sales/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
-      "instruction_sha256": "4dadcccab51d1c0b9df0db525613b239f0ed5f7cd313beffc9efbecdff4d4a96",
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_2424/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_2424/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "b5b5d6e81b258fd02fc55826cbdb7d6b8deec074c0122610561c4a6ddd58f511",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f4a7c2d_4",
+      "template_family": "f4a7c2d"
+    },
+    {
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_8092/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_8092/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "0691ec6c2eed13cd34cd64cb99392d5441784e9e33bbe2683e717949c0cc669a",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f4a7c2d_5",
+      "template_family": "f4a7c2d"
+    },
+    {
+      "instruction": "In my file system, inspect the files directly inside \"~/dedupe_4351/\". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create \"~/dedupe_4351/report.txt\" with one line per group in the form \"<kept>: <removed1>, <removed2>\", sorted by kept filename. Leave files with unique content unchanged.",
+      "instruction_sha256": "e19db17e1ba3f6a659b135ce7a712e1d2459843d50406b20975c7fcc71fccc78",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "f4a7c2d_6",
+      "template_family": "f4a7c2d"
+    },
+    {
+      "instruction": "In my file system, split \"~/sales_5749/combined.csv\" into one CSV per region at \"~/sales_5749/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_5749/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "6322419161df5cae4b0143f9c8290e80ab43c7b47e4cef9a454989c056aa0438",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f5c8a3d_1",
       "template_family": "f5c8a3d"
     },
     {
-      "instruction": "In my file system, split \"~/sales/combined.csv\" into one CSV per region at \"~/sales/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
-      "instruction_sha256": "4dadcccab51d1c0b9df0db525613b239f0ed5f7cd313beffc9efbecdff4d4a96",
+      "instruction": "In my file system, split \"~/sales_5865/combined.csv\" into one CSV per region at \"~/sales_5865/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_5865/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "d1224ea4698138af2f1c6246ad499b371d58965a257b596c7ec3bb3dab60e715",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f5c8a3d_2",
       "template_family": "f5c8a3d"
     },
     {
-      "instruction": "In my file system, split \"~/sales/combined.csv\" into one CSV per region at \"~/sales/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
-      "instruction_sha256": "4dadcccab51d1c0b9df0db525613b239f0ed5f7cd313beffc9efbecdff4d4a96",
+      "instruction": "In my file system, split \"~/sales_6837/combined.csv\" into one CSV per region at \"~/sales_6837/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_6837/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "e31f10396c0cce77911347cdb1c33cd7209c15e04af802f95700df44eb39a8cb",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f5c8a3d_3",
       "template_family": "f5c8a3d"
     },
     {
-      "instruction": "In my file system, read \"~/imports/rename_manifest.csv\" and rename each listed file inside \"~/imports/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
-      "instruction_sha256": "8f692f758ded2e7cbc9cd19d8334eeafff74ea98c32c876909fe7070fe90a8d2",
+      "instruction": "In my file system, split \"~/sales_5075/combined.csv\" into one CSV per region at \"~/sales_5075/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_5075/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "bfdb1175cfc14fc46d0e32cb9fb3d90364a42d73b8f1e36aecc527fe688ad9d3",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f5c8a3d_4",
+      "template_family": "f5c8a3d"
+    },
+    {
+      "instruction": "In my file system, split \"~/sales_8679/combined.csv\" into one CSV per region at \"~/sales_8679/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_8679/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "157eef39942ffe5be16c4c20f545daaabfde26fbf49cde1efa05e0d77a4fc4c5",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f5c8a3d_5",
+      "template_family": "f5c8a3d"
+    },
+    {
+      "instruction": "In my file system, split \"~/sales_4266/combined.csv\" into one CSV per region at \"~/sales_4266/by_region/<region>.csv\", preserving the header and original row order. Create \"~/sales_4266/totals.txt\" with one line per region in the form \"<region>: <total>\", sorted alphabetically by region. Leave the source file unchanged.",
+      "instruction_sha256": "a777ffedf081e6acc2251d042075986da87f6ac74df63d7f7100f6915af6a9ce",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f5c8a3d_6",
+      "template_family": "f5c8a3d"
+    },
+    {
+      "instruction": "In my file system, read \"~/imports_7093/rename_manifest.csv\" and rename each listed file inside \"~/imports_7093/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "d5dc514c7a7ade5d2425dd3980e6544ecf0318357872ab152378207c530dc682",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f6d9b4e_1",
       "template_family": "f6d9b4e"
     },
     {
-      "instruction": "In my file system, read \"~/imports/rename_manifest.csv\" and rename each listed file inside \"~/imports/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
-      "instruction_sha256": "8f692f758ded2e7cbc9cd19d8334eeafff74ea98c32c876909fe7070fe90a8d2",
+      "instruction": "In my file system, read \"~/imports_3480/rename_manifest.csv\" and rename each listed file inside \"~/imports_3480/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "3a549b9ca0aee3e31750824f2722b0fc1989ae3e145bf77c70df71cb77e63644",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f6d9b4e_2",
       "template_family": "f6d9b4e"
     },
     {
-      "instruction": "In my file system, read \"~/imports/rename_manifest.csv\" and rename each listed file inside \"~/imports/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
-      "instruction_sha256": "8f692f758ded2e7cbc9cd19d8334eeafff74ea98c32c876909fe7070fe90a8d2",
+      "instruction": "In my file system, read \"~/imports_7045/rename_manifest.csv\" and rename each listed file inside \"~/imports_7045/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "2f9538444c4c1d488b3ada48a040f0db74b3e450401dd30d521a22f0bb2051db",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "f6d9b4e_3",
       "template_family": "f6d9b4e"
     },
     {
-      "instruction": "Finish archiving \"~/recovery_project/\" into \"~/recovery_archive/\": move each loose file to \"~/recovery_archive/<lowercase-extension>/<filename>\", create \"~/recovery_archive/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
-      "instruction_sha256": "ef6f143ecb01990e7521174bf8ab51d0b6635339630f0cef33a0c1db9afbec00",
+      "instruction": "In my file system, read \"~/imports_2394/rename_manifest.csv\" and rename each listed file inside \"~/imports_2394/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "dd3c026b8f24352d05dc4a5ff4bbd6360e3249e7f0c210a3cbbcb9190287681f",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f6d9b4e_4",
+      "template_family": "f6d9b4e"
+    },
+    {
+      "instruction": "In my file system, read \"~/imports_5606/rename_manifest.csv\" and rename each listed file inside \"~/imports_5606/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "3a27b458dd227ff06c3fe715deeea844dd37c892d7b3932c254c7b48a345a393",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f6d9b4e_5",
+      "template_family": "f6d9b4e"
+    },
+    {
+      "instruction": "In my file system, read \"~/imports_8310/rename_manifest.csv\" and rename each listed file inside \"~/imports_8310/\" from its old name to its new name. The manifest has columns \"old,new\". Leave unlisted files and the manifest unchanged, and preserve file contents.",
+      "instruction_sha256": "4d5407dce0bd5a62b027a5a0983df0cde40d516279e7c5a00fedb5ccb56d6b15",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "f6d9b4e_6",
+      "template_family": "f6d9b4e"
+    },
+    {
+      "instruction": "Finish archiving \"~/recovery_project_3229/\" into \"~/recovery_archive_3229/\": move each loose file to \"~/recovery_archive_3229/<lowercase-extension>/<filename>\", create \"~/recovery_archive_3229/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_3229/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "b604dfbee7263f88b2a46fbce6fe076c917369b0e3bd155cee91a98f11a8e4e8",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "f8c2e5b_1",
       "template_family": "f8c2e5b"
     },
     {
-      "instruction": "Finish archiving \"~/recovery_project/\" into \"~/recovery_archive/\": move each loose file to \"~/recovery_archive/<lowercase-extension>/<filename>\", create \"~/recovery_archive/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
-      "instruction_sha256": "ef6f143ecb01990e7521174bf8ab51d0b6635339630f0cef33a0c1db9afbec00",
+      "instruction": "Finish archiving \"~/recovery_project_7478/\" into \"~/recovery_archive_7478/\": move each loose file to \"~/recovery_archive_7478/<lowercase-extension>/<filename>\", create \"~/recovery_archive_7478/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_7478/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "d8260f9e42f7e0dc5c332e44ede1224fc558ea268487fa82b3f20d53267036cc",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "f8c2e5b_2",
       "template_family": "f8c2e5b"
     },
     {
-      "instruction": "Finish archiving \"~/recovery_project/\" into \"~/recovery_archive/\": move each loose file to \"~/recovery_archive/<lowercase-extension>/<filename>\", create \"~/recovery_archive/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
-      "instruction_sha256": "ef6f143ecb01990e7521174bf8ab51d0b6635339630f0cef33a0c1db9afbec00",
+      "instruction": "Finish archiving \"~/recovery_project_3646/\" into \"~/recovery_archive_3646/\": move each loose file to \"~/recovery_archive_3646/<lowercase-extension>/<filename>\", create \"~/recovery_archive_3646/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_3646/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "f252b0d2f42c4e233c2eef44009422a45859a60884ced90ff8072a57c89e85ac",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "f8c2e5b_3",
       "template_family": "f8c2e5b"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
-      "instruction_sha256": "0a03063a10510e79b2c173b82d03d981bf78fca83cf683c375079d5a653d0706",
+      "instruction": "Finish archiving \"~/recovery_project_5771/\" into \"~/recovery_archive_5771/\": move each loose file to \"~/recovery_archive_5771/<lowercase-extension>/<filename>\", create \"~/recovery_archive_5771/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_5771/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "511a6d3b7f2f07e47f41e69788d8d3085591d1d84edbb7a97595dd1327341949",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "f8c2e5b_4",
+      "template_family": "f8c2e5b"
+    },
+    {
+      "instruction": "Finish archiving \"~/recovery_project_4884/\" into \"~/recovery_archive_4884/\": move each loose file to \"~/recovery_archive_4884/<lowercase-extension>/<filename>\", create \"~/recovery_archive_4884/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_4884/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "11b26db320229029197ae308c1d4623f497145358dd8688aaf7a42da1bb1f553",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "f8c2e5b_5",
+      "template_family": "f8c2e5b"
+    },
+    {
+      "instruction": "Finish archiving \"~/recovery_project_3694/\" into \"~/recovery_archive_3694/\": move each loose file to \"~/recovery_archive_3694/<lowercase-extension>/<filename>\", create \"~/recovery_archive_3694/manifest.txt\" listing every archived file as \"<extension>/<filename>\" (sorted, one per line), and delete the \"~/recovery_archive_3694/staging_tmp/\" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.",
+      "instruction_sha256": "6fd007c950ea1c730c3d3fa678d3dd5a95eb6960000dcd6a2e80f2e4f95785aa",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "f8c2e5b_6",
+      "template_family": "f8c2e5b"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 1428\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "64a1e9f75bc303772704009b566b32aac16ab5b3795271a70f605486c9643613",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h1b6e2f_1",
       "template_family": "h1b6e2f"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
-      "instruction_sha256": "0a03063a10510e79b2c173b82d03d981bf78fca83cf683c375079d5a653d0706",
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 1006\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "83b259695f3cc626d5adf6c28bafe4e491a4d50af805a1aaa1f318156ed71381",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h1b6e2f_2",
       "template_family": "h1b6e2f"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
-      "instruction_sha256": "0a03063a10510e79b2c173b82d03d981bf78fca83cf683c375079d5a653d0706",
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 9348\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "496d7300fab07d4151b02e304c43d088afa9556fa85a523c64d33738d8f8addc",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h1b6e2f_3",
       "template_family": "h1b6e2f"
     },
     {
-      "instruction": "Settle all outstanding balances in my Splitwise group \"Cooking Class\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "e8ccfa8855dd1fd3497967d130348be66031ec9673e6377028fcdc87327a112a",
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 9214\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "cd224ff87c264ec327a644bbf047c58db7f4499cb85f740e97918070f0b733a1",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h1b6e2f_4",
+      "template_family": "h1b6e2f"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 1815\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "9a3b28abeb0f6d7050329340e13da463e20d0e55d81ef530e6a1e70326c26965",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h1b6e2f_5",
+      "template_family": "h1b6e2f"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", create a Simple Note titled \"Personal Open Tasks 3319\" whose content is a markdown checklist with one line per incomplete task in the format \"- [ ] <task_title>\", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.",
+      "instruction_sha256": "21142488566b94efc16a72e03d13191f2a78f67c72d6bc379e682cc2d37c3e91",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h1b6e2f_6",
+      "template_family": "h1b6e2f"
+    },
+    {
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Art Class\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "f4a346883da7a2ecc2008fcf411ecae315162110047cb8f813dcd3080d0572f9",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h2d8a4c_1",
       "template_family": "h2d8a4c"
     },
     {
-      "instruction": "Settle all outstanding balances in my Splitwise group \"Puzzle Solvers\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "ddacbbbd5b5b50ac5f739993408411f63339466cc8a0b3c4aa0d7bdda51ebd43",
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Holiday Group\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "6cfea3e754273d1b694e840eeed07a3b67afcc75811f774040fa9c552b80aef4",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h2d8a4c_2",
       "template_family": "h2d8a4c"
     },
     {
-      "instruction": "Settle all outstanding balances in my Splitwise group \"Ski Trip\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "0434b2da1f8720ef22276092b6759c48c9b28d7554b7c3becc8a2d99ee169376",
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Skiing Crew\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "310c6d960e379a5f4b3cce490c35e1bffe1b2bc0b9984112af49e02fe990ae3a",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "h2d8a4c_3",
+      "template_family": "h2d8a4c"
+    },
+    {
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Music Lovers\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "8c5d9614fbb7c05cdad4f017652c3e1b68086f029d924068120530e4925bf891",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h2d8a4c_4",
+      "template_family": "h2d8a4c"
+    },
+    {
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Plant Lovers\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "8048fec7920dfb2229d27421ebc0e55f15f35e9cb9e7ffa9d396f7acdc1da13f",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h2d8a4c_5",
+      "template_family": "h2d8a4c"
+    },
+    {
+      "instruction": "Settle all outstanding balances in my Splitwise group \"Ski Buddies\" using the minimum possible number of payments so that every member's net balance becomes zero. Use \"Balance settlement\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "e6a4d2bd52cd8f0fa8279ab60698076c162d0ed88650beeb9c9ff65ee32b7bd5",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "h2d8a4c_6",
       "template_family": "h2d8a4c"
     },
     {
@@ -601,6 +817,30 @@
       "template_family": "m1c9d5e"
     },
     {
+      "instruction": "In my Todoist project \"Personal\", for every incomplete task that has the label \"night\", add the label \"focus\" and set its priority to high. Do not modify other tasks.",
+      "instruction_sha256": "26d735bf07c368b622cdbb27f24c9739b938d05ac4f2d070e691ec2fdb4c8939",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "m1c9d5e_4",
+      "template_family": "m1c9d5e"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", for every incomplete task that has the label \"morning\", add the label \"deep-work\" and set its priority to high. Do not modify other tasks.",
+      "instruction_sha256": "8512ee28eb13ee783f0b7dd2d4fe9cc0c98f541e3bc325bee6fc67ae0d67299b",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "m1c9d5e_5",
+      "template_family": "m1c9d5e"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", for every incomplete task that has the label \"evening\", add the label \"next-up\" and set its priority to high. Do not modify other tasks.",
+      "instruction_sha256": "ea93074d9330efa004ad1ca330845f8a168a07bb8fa4df481a72c62fb6e3e6c0",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "m1c9d5e_6",
+      "template_family": "m1c9d5e"
+    },
+    {
       "instruction": "In my phone app, for the label \"msh-focus\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
       "instruction_sha256": "ad386261b75a8c04098154a3cc8a3aee2d6951792c8f0785d836edafb53548af",
       "official_train_dev_id": false,
@@ -617,35 +857,83 @@
       "template_family": "p3c6e9a"
     },
     {
-      "instruction": "In my phone app, for the label \"msh-focus\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
-      "instruction_sha256": "ad386261b75a8c04098154a3cc8a3aee2d6951792c8f0785d836edafb53548af",
+      "instruction": "In my phone app, for the label \"msh-deep-work\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
+      "instruction_sha256": "6bde8276fd79750926823f3c82783fcf42428634e46302b57a60e0ca9100fbc1",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "p3c6e9a_3",
       "template_family": "p3c6e9a"
     },
     {
-      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
-      "instruction_sha256": "bd0ba0d36f32ef099794c14262ef3a111e69991dca640462685c27712a87b9fd",
+      "instruction": "In my phone app, for the label \"msh-focus\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
+      "instruction_sha256": "ad386261b75a8c04098154a3cc8a3aee2d6951792c8f0785d836edafb53548af",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "p3c6e9a_4",
+      "template_family": "p3c6e9a"
+    },
+    {
+      "instruction": "In my phone app, for the label \"msh-routine\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
+      "instruction_sha256": "d534490ae74174e676a445e68367c00437e48f477ffed4dfd632cb532463e1c0",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "p3c6e9a_5",
+      "template_family": "p3c6e9a"
+    },
+    {
+      "instruction": "In my phone app, for the label \"msh-deep-work\", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.",
+      "instruction_sha256": "6bde8276fd79750926823f3c82783fcf42428634e46302b57a60e0ca9100fbc1",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "p3c6e9a_6",
+      "template_family": "p3c6e9a"
+    },
+    {
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-3889\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "38912168b8b3dfebc48a9d007aa1f807d476385036a8ead7936427f5cec256ff",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "p4d8f1c_1",
       "template_family": "p4d8f1c"
     },
     {
-      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
-      "instruction_sha256": "bd0ba0d36f32ef099794c14262ef3a111e69991dca640462685c27712a87b9fd",
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-4386\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "71ea4c28aec867a414f16e5dc95ae7bc4bfac16bcf27e0af4d5591896ef277e6",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "p4d8f1c_2",
       "template_family": "p4d8f1c"
     },
     {
-      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
-      "instruction_sha256": "bd0ba0d36f32ef099794c14262ef3a111e69991dca640462685c27712a87b9fd",
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-8466\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "d69b5e1099c0d43f90eda20e9c55aa67c31aa4a06568ca5c45d4f0660da4dff5",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "p4d8f1c_3",
+      "template_family": "p4d8f1c"
+    },
+    {
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-3565\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "687036d5afd72a1fce0808c41e98eb2f89b2869db07e79f58640756b04767753",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "p4d8f1c_4",
+      "template_family": "p4d8f1c"
+    },
+    {
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-2756\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "8b9b3c6209f73d26e1dc0da3ffd8a520aa1558cb72f227ab0a142437aee21e49",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "p4d8f1c_5",
+      "template_family": "p4d8f1c"
+    },
+    {
+      "instruction": "For every group of phone contacts with the same first and last name whose relationships include \"msh-merge-2565\", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.",
+      "instruction_sha256": "0cc04459c82c558e9264329e28d2fa7a5e265cb8fa037afad9eb6768e7158f51",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "p4d8f1c_6",
       "template_family": "p4d8f1c"
     },
     {
@@ -665,139 +953,291 @@
       "template_family": "p6b3d8f"
     },
     {
-      "instruction": "In my phone app, delete every alarm with the label \"msh-delete\". Do not delete or modify alarms with other labels.",
-      "instruction_sha256": "f5f2c7a49aa77fd5730251eaa79e99b2d6648a9b6f1ebf4634f615118d0e6d75",
+      "instruction": "In my phone app, delete every alarm with the label \"msh-old\". Do not delete or modify alarms with other labels.",
+      "instruction_sha256": "5fca2e065167ad70eca0398b194ff135dc6e4ad2792bcd9913ef02c4dd421650",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "p6b3d8f_3",
       "template_family": "p6b3d8f"
     },
     {
-      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-9921-source\" into \"msh-merge-9921-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
-      "instruction_sha256": "08461f924526260c39bcb453b1961ce6207328153922ed2e39dfc4349654d096",
+      "instruction": "In my phone app, delete every alarm with the label \"msh-delete\". Do not delete or modify alarms with other labels.",
+      "instruction_sha256": "f5f2c7a49aa77fd5730251eaa79e99b2d6648a9b6f1ebf4634f615118d0e6d75",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "p6b3d8f_4",
+      "template_family": "p6b3d8f"
+    },
+    {
+      "instruction": "In my phone app, delete every alarm with the label \"msh-cleanup\". Do not delete or modify alarms with other labels.",
+      "instruction_sha256": "3ec68064f4f31beee18b86b4167f8a99568f328313b387990b552629a88b4883",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "p6b3d8f_5",
+      "template_family": "p6b3d8f"
+    },
+    {
+      "instruction": "In my phone app, delete every alarm with the label \"msh-old\". Do not delete or modify alarms with other labels.",
+      "instruction_sha256": "5fca2e065167ad70eca0398b194ff135dc6e4ad2792bcd9913ef02c4dd421650",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "p6b3d8f_6",
+      "template_family": "p6b3d8f"
+    },
+    {
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-2683-source\" into \"msh-merge-2683-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "07a325448923a347563326e7cf2ee1d364fdb5b79e24b28ce9033fc72f1b2649",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q1c4e7f_1",
       "template_family": "q1c4e7f"
     },
     {
-      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-5601-source\" into \"msh-merge-5601-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
-      "instruction_sha256": "e49efb6bc2ddbc3481e64ed9c0b886398b98eb211ebd8e87805895e4bb0a327a",
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-4804-source\" into \"msh-merge-4804-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "b9f45555be66d3652c9d4c226fa0d16b18a952d8fcb2e64306831841a7ae836a",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q1c4e7f_2",
       "template_family": "q1c4e7f"
     },
     {
-      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-6850-source\" into \"msh-merge-6850-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
-      "instruction_sha256": "acc4580073d3d82c41cf4b96ed76f0e327e227235726a57ab62319f78274d559",
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-5532-source\" into \"msh-merge-5532-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "e70e2c61026a16f19fe0fcc845dc1dbfe51d0a62ea7cea61f70f3c5bd3bd8586",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q1c4e7f_3",
       "template_family": "q1c4e7f"
     },
     {
-      "instruction": "In my Spotify playlist \"msh-artist-cleanup-4786\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
-      "instruction_sha256": "d822ab8f992452baaf9bee135d780193c79e2bb660f83cba9bc9eb068f446ca7",
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-5513-source\" into \"msh-merge-5513-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "43f7fd0f957fe049da3588380ae943232258e311d4d6ddeb1f9d9d210cdc9c2b",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q1c4e7f_4",
+      "template_family": "q1c4e7f"
+    },
+    {
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-8182-source\" into \"msh-merge-8182-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "377aca6950668a3e1264c547b776f106e9e3a6a83188d5f6773744551c051cb5",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q1c4e7f_5",
+      "template_family": "q1c4e7f"
+    },
+    {
+      "instruction": "In my Spotify playlist library, merge the playlist \"msh-merge-1444-source\" into \"msh-merge-1444-target\" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.",
+      "instruction_sha256": "2af0a3a8b07c39d688e69ff43e6f7674071aade3cd092cf8612be50131460b7f",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q1c4e7f_6",
+      "template_family": "q1c4e7f"
+    },
+    {
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-4570\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "b4eed8faf315544d773a7686fc60dad30f79d34740792d0f7fce8690d3f4e623",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q2b7e4c_1",
       "template_family": "q2b7e4c"
     },
     {
-      "instruction": "In my Spotify playlist \"msh-artist-cleanup-6504\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
-      "instruction_sha256": "d225f3ebc8f8125101af0a613e5bad36cb9c508cb735538fbfba93660a0bcac9",
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-7343\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "8464205e246022c0b74cefcf7ee4ff85143456d6472fc8d989528305dc3b8c0e",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q2b7e4c_2",
       "template_family": "q2b7e4c"
     },
     {
-      "instruction": "In my Spotify playlist \"msh-artist-cleanup-7078\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
-      "instruction_sha256": "1f0d316f1eaf6c052ad8078e5775d13b024c7de5274017fad418758371b6ca93",
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-7501\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "c979b35e2f5e84f5b74c396d9adca9cea61557437a817aae97027dce62ea572f",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "q2b7e4c_3",
       "template_family": "q2b7e4c"
     },
     {
-      "instruction": "In my Splitwise group \"Cyclists\", find the expense \"Saddle Bag\" and record a 50% refund by paying each debtor back half of their share. Use \"Refund: Saddle Bag\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "39b869ccd222278e6d6691bef6e00d4150c42d7f8352bac565f2bc9a5bb321ea",
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-8586\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "494924ab8358c5e863f0848af817d35ae6e48eee40d71131275f57588696eada",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q2b7e4c_4",
+      "template_family": "q2b7e4c"
+    },
+    {
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-2819\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "881e40355facb254ad0d983125b9b2f15b33d00c5f93e2394445bc5e8da61ef8",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q2b7e4c_5",
+      "template_family": "q2b7e4c"
+    },
+    {
+      "instruction": "In my Spotify playlist \"msh-artist-cleanup-9188\", remove every song by the artist \"Olivia Roberts\" and keep all other songs unchanged. Do not modify any other playlist.",
+      "instruction_sha256": "65198da1e825a95ba900b9be5efa5a679134320654d0fbf1d85fdc51a7055f82",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "q2b7e4c_6",
+      "template_family": "q2b7e4c"
+    },
+    {
+      "instruction": "In my Splitwise group \"Cycling Club\", find the expense \"Bike Bell\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Bike Bell\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "1b3af8797ae6094f2b277eb07b02f48429ef2203aa9bd75f6bc8b218f0a531e6",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s6d9a3f_1",
       "template_family": "s6d9a3f"
     },
     {
-      "instruction": "In my Splitwise group \"Literary Club\", find the expense \"Book Club Posters\" and record a 50% refund by paying each debtor back half of their share. Use \"Refund: Book Club Posters\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "0f4d74587033e50ff7bc51d9926d7eeff0cb2d4c753fcc1081f4a999e20ac8c7",
+      "instruction": "In my Splitwise group \"Art Enthusiasts\", find the expense \"Portfolio Case\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Portfolio Case\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "52baa636782dfa737f5effefd66c7cae243a5f9e39e377c226256139f9b0f17b",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s6d9a3f_2",
       "template_family": "s6d9a3f"
     },
     {
-      "instruction": "In my Splitwise group \"Snow Adventurers\", find the expense \"Apres Ski Drinks\" and record a 50% refund by paying each debtor back half of their share. Use \"Refund: Apres Ski Drinks\" as the payment description. Do not add, edit, or delete expenses.",
-      "instruction_sha256": "e98e16f138d0fc72983d2d593129b9029a61113c054b1558baac1c04d5d0dadd",
+      "instruction": "In my Splitwise group \"Siblings\", find the expense \"Sibling's Cooking Class\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Sibling's Cooking Class\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "3bbdf980f6212c7e7c6379ef00ba3540bc8a3b7384ddf45eb347e95bbdfb0b86",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s6d9a3f_3",
       "template_family": "s6d9a3f"
     },
     {
-      "instruction": "In my Splitwise group \"Volunteer Groups\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
-      "instruction_sha256": "8ed1438d487e1bbcd05122e9ab9bd1cc3a500e80beab5f10da62fd7c1d945de9",
+      "instruction": "In my Splitwise group \"Cycling Club\", find the expense \"Hydration Pack\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Hydration Pack\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "a9094cb713b950c0e0bdbffc3cd5cf0d2918e2f6baa12d455d8777bf41343078",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s6d9a3f_4",
+      "template_family": "s6d9a3f"
+    },
+    {
+      "instruction": "In my Splitwise group \"Art Class\", find the expense \"Sketch Pads\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Sketch Pads\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "3eb53d4c36a7c1463179eeac950bd071e4bd516176866c763fc27587c3ddd322",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s6d9a3f_5",
+      "template_family": "s6d9a3f"
+    },
+    {
+      "instruction": "In my Splitwise group \"Siblings\", find the expense \"Dinner for Grandma\" and record a 50% refund by paying each debtor back half of their share, rounded to the nearest cent. Use \"Refund: Dinner for Grandma\" as the payment description. Do not add, edit, or delete expenses.",
+      "instruction_sha256": "d85b954eb1cca35157b808d49127d5facb162d0794dd8e58fc16f7324d017add",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s6d9a3f_6",
+      "template_family": "s6d9a3f"
+    },
+    {
+      "instruction": "In my Splitwise group \"Art Enthusiasts\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "a4e8e3a4b2e6ef107be4da023ddac88e513c0fd4f6c5736976d4664b74559773",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "s7b3d6e_1",
       "template_family": "s7b3d6e"
     },
     {
-      "instruction": "In my Splitwise group \"Green Thumbs\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
-      "instruction_sha256": "2ad31d3a4f09424391fcdb1f20d2e1ad1298e18364c1c2615890764fb9e584b8",
+      "instruction": "In my Splitwise group \"Party Crew\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "83d18e6b4b9ec606c386696b9b41ef6925c56e2c6659c6362fbd64ba8f3a8549",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "s7b3d6e_2",
       "template_family": "s7b3d6e"
     },
     {
-      "instruction": "In my Splitwise group \"NanoFlex Systems\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
-      "instruction_sha256": "0fad1142022e5ba27c24d8af3adec20815e5f5a69a34bf78cab88d6aa49eba14",
+      "instruction": "In my Splitwise group \"Siblings\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "a7077c47fd5236c365f4b35ab2f04644aa556e9294c444a8dc49c2ee38ab002e",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "s7b3d6e_3",
       "template_family": "s7b3d6e"
     },
     {
-      "instruction": "In my Splitwise group \"Community Helpers\", update the expense \"Corrected team dinner 5977\" so that \"la-mcco@gmail.com\" is the payer and the expense is split equally among ['stmcco@gmail.com', 'sab-brown@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
-      "instruction_sha256": "e0badde9248210a46f4af9537b89f73cd846b5a7e39f244400836f6d5a3449ec",
+      "instruction": "In my Splitwise group \"Escape Artists\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "200fcd161adf3bad12541893eb6bfe52e4fd6f1105a859948a2d8200cc72c3f5",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s7b3d6e_4",
+      "template_family": "s7b3d6e"
+    },
+    {
+      "instruction": "In my Splitwise group \"Bike Enthusiasts\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "ee741e7fb6191c0419550548e3d3a4c8fcb6f6059a838ad96cc971fa64602cf8",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s7b3d6e_5",
+      "template_family": "s7b3d6e"
+    },
+    {
+      "instruction": "In my Splitwise group \"Game Nights\", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.",
+      "instruction_sha256": "283a8f6427f8a76e25281079ba385574c3bfb2837b1f2b6ee70c16adc6375118",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s7b3d6e_6",
+      "template_family": "s7b3d6e"
+    },
+    {
+      "instruction": "In my Splitwise group \"Literary Club\", update the expense \"Corrected team dinner 3241\" so that \"jo-harr@gmail.com\" is the payer and the expense is split equally among ['joseharr@gmail.com', 'jefsmith@gmail.com', 'glenn.burton@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "713074aff1b23aefc5be3bf1489ddf979af077da785da2ebd3ad0c265a9c6e54",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s8e1f6a_1",
       "template_family": "s8e1f6a"
     },
     {
-      "instruction": "In my Splitwise group \"Holiday Group\", update the expense \"Corrected team dinner 3378\" so that \"connorbrow@gmail.com\" is the payer and the expense is split equally among ['carbrown@gmail.com', 'alexwhite@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
-      "instruction_sha256": "e9b85820e5ccb281d2f3f856a79da406294fd93df18ec3b504dc7b9a93e418d9",
+      "instruction": "In my Splitwise group \"Puzzle Solvers\", update the expense \"Corrected team dinner 4108\" so that \"sab-brown@gmail.com\" is the payer and the expense is split equally among ['ch.brow@gmail.com', 'ka_burt@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "4d3766dd59b354c665fa3c8ce2ef52aec2b55df1cbcffe4b6229465a1797d85a",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s8e1f6a_2",
       "template_family": "s8e1f6a"
     },
     {
-      "instruction": "In my Splitwise group \"Game Nights\", update the expense \"Corrected team dinner 9601\" so that \"ismill@gmail.com\" is the payer and the expense is split equally among ['ric.riddle@gmail.com', 'st-maldonado@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
-      "instruction_sha256": "c5ef72e8c51ef0f14fb2973bbcdbd93f91d7fef02c730fa387a1a8f6cb851d1b",
+      "instruction": "In my Splitwise group \"Bike Enthusiasts\", update the expense \"Corrected team dinner 6752\" so that \"angelica.wils@gmail.com\" is the payer and the expense is split equally among ['angriddle@gmail.com', 'kia_bailey@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "474f10e58ea8e344aebd4c93c4d020395b168cae7432d87d8d891815a6b6cc0d",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "s8e1f6a_3",
       "template_family": "s8e1f6a"
     },
     {
-      "instruction": "In my Splitwise group \"Book Lovers\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
-      "instruction_sha256": "d9a990449a1f22fc5d0b980c12e38de3c3d149864b507a883447fd1b6494d4c8",
+      "instruction": "In my Splitwise group \"Fitness Group\", update the expense \"Corrected team dinner 6220\" so that \"spencer.powell@gmail.com\" is the payer and the expense is split equally among ['ismill@gmail.com', 'st-maldonado@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "cbe0d2c2edc1a445cc21556d63378ae99647cdf1c80547ef48b35ac578714df7",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s8e1f6a_4",
+      "template_family": "s8e1f6a"
+    },
+    {
+      "instruction": "In my Splitwise group \"Creative Group\", update the expense \"Corrected team dinner 1439\" so that \"jer.calhoun@gmail.com\" is the payer and the expense is split equally among ['mir-powe@gmail.com', 'carbrown@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "8fd81938775eb834ef49fc53946a64bbaa9679857421a8bd60869ef8c5ea6007",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s8e1f6a_5",
+      "template_family": "s8e1f6a"
+    },
+    {
+      "instruction": "In my Splitwise group \"Creative Group\", update the expense \"Corrected team dinner 4654\" so that \"jer.calhoun@gmail.com\" is the payer and the expense is split equally among ['mir-powe@gmail.com', 'carbrown@gmail.com']. Keep the total amount unchanged and do not modify any other expense.",
+      "instruction_sha256": "2728b64577be6f6441fd92b5d1dbafec80f9494041bfe9ae8eed03926509dcaa",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "s8e1f6a_6",
+      "template_family": "s8e1f6a"
+    },
+    {
+      "instruction": "In my Splitwise group \"Climbers\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
+      "instruction_sha256": "010b7d440b0123238165473e58b8bf2c83363ca9971a8cfee980cea1f481a081",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "s9c2f7d_1",
+      "template_family": "s9c2f7d"
+    },
+    {
+      "instruction": "In my Splitwise group \"Roommates\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
+      "instruction_sha256": "5ed55ea9f99713795df15fec1e76190a6e8ee07f31a3416623263d9cfa3dd55f",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s9c2f7d_2",
       "template_family": "s9c2f7d"
     },
     {
@@ -805,188 +1245,371 @@
       "instruction_sha256": "010b7d440b0123238165473e58b8bf2c83363ca9971a8cfee980cea1f481a081",
       "official_train_dev_id": false,
       "split": "dev",
-      "task_id": "s9c2f7d_2",
-      "template_family": "s9c2f7d"
-    },
-    {
-      "instruction": "In my Splitwise group \"Cinema Nights\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
-      "instruction_sha256": "1a4bef6e195382650d096d298a56eb90cfdda9f4b745744c1876601eca2acf73",
-      "official_train_dev_id": false,
-      "split": "dev",
       "task_id": "s9c2f7d_3",
       "template_family": "s9c2f7d"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
-      "instruction_sha256": "0f2b7eb05ef2fb310e237432191e11b4f6abdd0ecbeb0deaa9aad9a1eef8b8c6",
+      "instruction": "In my Splitwise group \"Chefs in Training\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
+      "instruction_sha256": "a0e981cb9d59cf8cb4cdc4a7abbf3b5788c66ae6e13de8db5e9f8be72dde6556",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s9c2f7d_4",
+      "template_family": "s9c2f7d"
+    },
+    {
+      "instruction": "In my Splitwise group \"Siblings\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
+      "instruction_sha256": "691201db58cc804fb51600f6ec6589e62c4d1e5fe68e53cc5fedca93eb5f29c6",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s9c2f7d_5",
+      "template_family": "s9c2f7d"
+    },
+    {
+      "instruction": "In my Splitwise group \"Gaming Group\", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.",
+      "instruction_sha256": "0acb72dc274d43062b576ed597f71ed7038d38ec3e3444c013a00bd30144c8bc",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "s9c2f7d_6",
+      "template_family": "s9c2f7d"
+    },
+    {
+      "instruction": "In my Todoist project \"Rollover Review 7083\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "752a9f7cf0f7a2bd5fd2d1ad2f44d463b50657cd01102674954cacd610eeb4d4",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t1a4c7e_1",
       "template_family": "t1a4c7e"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
-      "instruction_sha256": "0f2b7eb05ef2fb310e237432191e11b4f6abdd0ecbeb0deaa9aad9a1eef8b8c6",
+      "instruction": "In my Todoist project \"Rollover Review 3727\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "79943f7a5a8f7908858d1eee2129c5b7a2023dc04388a0098430fa95e5891ce3",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t1a4c7e_2",
       "template_family": "t1a4c7e"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
-      "instruction_sha256": "0f2b7eb05ef2fb310e237432191e11b4f6abdd0ecbeb0deaa9aad9a1eef8b8c6",
+      "instruction": "In my Todoist project \"Rollover Review 7695\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "5c1c617bee57c68341dbdd1c3c3a87635780cb1000bab700577b425d696d7a2d",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t1a4c7e_3",
       "template_family": "t1a4c7e"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
-      "instruction_sha256": "2098454d53fae9866ba24c948db3bb7ba5f51800573eb2a8b4145e0468176240",
+      "instruction": "In my Todoist project \"Rollover Review 4666\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "ffa5608bc75d9b92966147d1e7c54b4a340093bd227590dca8f0fbb92e3e4e16",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t1a4c7e_4",
+      "template_family": "t1a4c7e"
+    },
+    {
+      "instruction": "In my Todoist project \"Rollover Review 4221\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "e2227505c3c54f45cdbb20940523c64b6d7d823d90297ee20b2b6b4c0198aeef",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t1a4c7e_5",
+      "template_family": "t1a4c7e"
+    },
+    {
+      "instruction": "In my Todoist project \"Rollover Review 1311\", set the due date of every overdue incomplete task to 2023-05-18 and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.",
+      "instruction_sha256": "1bdc837c9963fcfb746e88895021d36d50b9a4c08fe4ca2501311baa2912c123",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t1a4c7e_6",
+      "template_family": "t1a4c7e"
+    },
+    {
+      "instruction": "In my Todoist project \"Triage Review 1824\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "e02b14d3589fa77ed9c4e9614d99d1f4d5fac034cc534958df7a23afc658b317",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t2d5e8a_1",
       "template_family": "t2d5e8a"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
-      "instruction_sha256": "2098454d53fae9866ba24c948db3bb7ba5f51800573eb2a8b4145e0468176240",
+      "instruction": "In my Todoist project \"Triage Review 9100\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "eb1220b8864c57a75097aca5b9326ace552fbf9eb4cdec05efaaccd47e459ade",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t2d5e8a_2",
       "template_family": "t2d5e8a"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
-      "instruction_sha256": "2098454d53fae9866ba24c948db3bb7ba5f51800573eb2a8b4145e0468176240",
+      "instruction": "In my Todoist project \"Triage Review 3572\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "faadc0584068bf48a981114b98a3a6d37d23cb8be7920a5151ef2d4f101696bf",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t2d5e8a_3",
       "template_family": "t2d5e8a"
     },
     {
-      "instruction": "In my Todoist account, set the priority of every incomplete task overdue as of 2023-05-18 in every project to high. Do not change due dates, completed tasks, future tasks, or project membership.",
-      "instruction_sha256": "fb6dffc03ea3884e03009e912d2816ee32ca2b03ca551a344b06bd505cd0b66e",
+      "instruction": "In my Todoist project \"Triage Review 4490\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "7ab68db4fe32edb291a1830fd08f897a0b891543c5b510b3d75734f7ee467a06",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t2d5e8a_4",
+      "template_family": "t2d5e8a"
+    },
+    {
+      "instruction": "In my Todoist project \"Triage Review 7029\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "076090bdc0e977788dfb7c4dd1a7195a52c31bae3abac9964ab1d86200e5736b",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t2d5e8a_5",
+      "template_family": "t2d5e8a"
+    },
+    {
+      "instruction": "In my Todoist project \"Triage Review 8395\", set the priority of every incomplete task due on or before 2023-05-21 to high. Do not change any due dates, completed tasks, or tasks due after that date.",
+      "instruction_sha256": "8f0b6beb4d0b66f2730b5b7c1f57670ac94ed5e1a25833a1c9ce0b382ad44246",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t2d5e8a_6",
+      "template_family": "t2d5e8a"
+    },
+    {
+      "instruction": "In my Todoist projects \"Overdue Audit 1 4802\" and \"Overdue Audit 2 5784\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "7885d8a78be3f80987289cb30298f841d91296f9adde835804fd239e99441097",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t3e8b5a_1",
       "template_family": "t3e8b5a"
     },
     {
-      "instruction": "In my Todoist account, set the priority of every incomplete task overdue as of 2023-05-18 in every project to high. Do not change due dates, completed tasks, future tasks, or project membership.",
-      "instruction_sha256": "fb6dffc03ea3884e03009e912d2816ee32ca2b03ca551a344b06bd505cd0b66e",
+      "instruction": "In my Todoist projects \"Overdue Audit 1 3163\" and \"Overdue Audit 2 5490\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "200c69fccc7bfbc1f5b5827643247904288c5125cbc2575a2ffb9df86caacb6e",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t3e8b5a_2",
       "template_family": "t3e8b5a"
     },
     {
-      "instruction": "In my Todoist account, set the priority of every incomplete task overdue as of 2023-05-18 in every project to high. Do not change due dates, completed tasks, future tasks, or project membership.",
-      "instruction_sha256": "fb6dffc03ea3884e03009e912d2816ee32ca2b03ca551a344b06bd505cd0b66e",
+      "instruction": "In my Todoist projects \"Overdue Audit 1 3352\" and \"Overdue Audit 2 7084\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "4d027e5c9ec211d1769194886b0a2d92907b92f47068ada16c97ac0fd313fc39",
       "official_train_dev_id": false,
       "split": "train",
       "task_id": "t3e8b5a_3",
       "template_family": "t3e8b5a"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", add the comment \"Status update requested.\" to every task carrying the label \"msh-status\". Do not modify any task fields or other tasks.",
-      "instruction_sha256": "0ce060d355c8449a7d5a4af027a85dcddcd2cf97e4024f9bb814a7a3d0afb9a1",
+      "instruction": "In my Todoist projects \"Overdue Audit 1 8961\" and \"Overdue Audit 2 2184\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "ef3009234fc692f33f5739568f62160ef4b0dbb7a78fd197bbe18accd95440d1",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t3e8b5a_4",
+      "template_family": "t3e8b5a"
+    },
+    {
+      "instruction": "In my Todoist projects \"Overdue Audit 1 8352\" and \"Overdue Audit 2 1817\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "708f9f95687f26a05034d75bb32540344420626b600a90cfed37cc6b191c9697",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t3e8b5a_5",
+      "template_family": "t3e8b5a"
+    },
+    {
+      "instruction": "In my Todoist projects \"Overdue Audit 1 9372\" and \"Overdue Audit 2 6818\", set the priority of every incomplete task overdue as of 2023-05-18 to high. Do not change due dates, completed tasks, future tasks, or project membership.",
+      "instruction_sha256": "c14c418633b247bd9f6fe576633f5ed53fdb24baa8f7fc7e654226c03f12dfca",
+      "official_train_dev_id": false,
+      "split": "train",
+      "task_id": "t3e8b5a_6",
+      "template_family": "t3e8b5a"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Status update requested.\" to every task carrying the label \"msh-status-8579\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "cd9c95c29cc1e474558053a7814a9a61a9fa4f5ad18c6d51d976de8f517654d0",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "t4f9c6b_1",
       "template_family": "t4f9c6b"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", add the comment \"Status update requested.\" to every task carrying the label \"msh-status\". Do not modify any task fields or other tasks.",
-      "instruction_sha256": "0ce060d355c8449a7d5a4af027a85dcddcd2cf97e4024f9bb814a7a3d0afb9a1",
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Status check needed before the next step.\" to every task carrying the label \"msh-status-5082\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "6c3c43c686928aa4761099e9dd712493296a43e8d044de166f22ee66abf728af",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "t4f9c6b_2",
       "template_family": "t4f9c6b"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", add the comment \"Status update requested.\" to every task carrying the label \"msh-status\". Do not modify any task fields or other tasks.",
-      "instruction_sha256": "0ce060d355c8449a7d5a4af027a85dcddcd2cf97e4024f9bb814a7a3d0afb9a1",
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Status update requested.\" to every task carrying the label \"msh-status-1925\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "bba58493512aeac5533edf0d12273177a5eca803332e9c62ff79e1dff3c54888",
       "official_train_dev_id": false,
       "split": "eval",
       "task_id": "t4f9c6b_3",
       "template_family": "t4f9c6b"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete\" as completed. Do not modify tasks without that label or tasks in other projects.",
-      "instruction_sha256": "fc715bd3a799fc5f52dde7c61faa35aea8594456af4f4094ad3023dbb8e023e5",
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Please review the current status.\" to every task carrying the label \"msh-status-7951\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "5243d25e5b84d169c9319a395159c1f5f8ef8e70c627edfb00b913d543429833",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "t4f9c6b_4",
+      "template_family": "t4f9c6b"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Status check needed before the next step.\" to every task carrying the label \"msh-status-6894\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "7e511260d4df1871ae4b32fae76c90743f79eb0ec33002b1ca8eff75b93736a4",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "t4f9c6b_5",
+      "template_family": "t4f9c6b"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", add the comment \"Please review the current status.\" to every task carrying the label \"msh-status-9914\". Do not modify any task fields or other tasks.",
+      "instruction_sha256": "ea157914ea6ed39a534e922519e605b17af547ca12a23925b0da0cb5df0389ca",
+      "official_train_dev_id": false,
+      "split": "eval",
+      "task_id": "t4f9c6b_6",
+      "template_family": "t4f9c6b"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-5751\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "59794a376bf2ba062e937387566ea000cf7b7fb6d3d058807215294e55631521",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "t5a2c7e_1",
       "template_family": "t5a2c7e"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete\" as completed. Do not modify tasks without that label or tasks in other projects.",
-      "instruction_sha256": "fc715bd3a799fc5f52dde7c61faa35aea8594456af4f4094ad3023dbb8e023e5",
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-7444\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "f5c7ced0554e8bee55ecae6a7f91a5f5a6f34a36842f8e76611e10f556dd71fd",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "t5a2c7e_2",
       "template_family": "t5a2c7e"
     },
     {
-      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete\" as completed. Do not modify tasks without that label or tasks in other projects.",
-      "instruction_sha256": "fc715bd3a799fc5f52dde7c61faa35aea8594456af4f4094ad3023dbb8e023e5",
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-4300\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "1b5dec3e96d85148727b0f9d2155260b4cf04c5bd0716a86151d9af64c232187",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "t5a2c7e_3",
       "template_family": "t5a2c7e"
     },
     {
-      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "eee71b3878bf7a85981fccb2839151bf67f08f20fd657f88dcdbce8c3e0a9c30",
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-6884\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "9d67072e39a5283c1c259147e5ee471bf58e91b0722304582edb53b288e7e7ee",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "t5a2c7e_4",
+      "template_family": "t5a2c7e"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-4879\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "0e62f063ae577ca326dd5d1be44a98ea2465101e7298ff334864f1d0e05d0cd2",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "t5a2c7e_5",
+      "template_family": "t5a2c7e"
+    },
+    {
+      "instruction": "In my Todoist project \"Personal\", mark every incomplete task carrying the label \"msh-complete-6123\" as completed. Do not modify tasks without that label or tasks in other projects.",
+      "instruction_sha256": "2f4e7a3a270773b9a76fbb07f6b5aa366957aa4b18eda0abf7a1f382917b0693",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "t5a2c7e_6",
+      "template_family": "t5a2c7e"
+    },
+    {
+      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate-7650\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "a8f71da36d061bb574b2f9676c11d1464f52e55c5d0cbed9552dbd2d679f99f8",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v1e6c3a_1",
       "template_family": "v1e6c3a"
     },
     {
-      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "eee71b3878bf7a85981fccb2839151bf67f08f20fd657f88dcdbce8c3e0a9c30",
+      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate-5923\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "e2ef9bde2406d3b2d5463dc00ad5e597ca9c54199fa13fba0fe5339aa06f5276",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v1e6c3a_2",
       "template_family": "v1e6c3a"
     },
     {
-      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "eee71b3878bf7a85981fccb2839151bf67f08f20fd657f88dcdbce8c3e0a9c30",
+      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate-7904\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "ac3be8d71d7518200814962e9655ffc52eea28e2dc6a112bb989428ca3b8a896",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v1e6c3a_3",
       "template_family": "v1e6c3a"
     },
     {
-      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "5a1dda3ca9f5b6d26f8af96a9b7752e11515de658577f88680712436821a2f15",
+      "instruction": "In my Venmo account, deny every pending payment request from \"la-mcco@gmail.com\" whose description contains \"duplicate-7491\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "0f6c930bca1c02698f7a5df236ca059ffff34034e8d4d19239a22af95adaa0c2",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v1e6c3a_4",
+      "template_family": "v1e6c3a"
+    },
+    {
+      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate-6700\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "cbe5562f97f00db34f08bd0cfe3aa70106e55a395ffd31dd3548f08f7c6fbeb9",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v1e6c3a_5",
+      "template_family": "v1e6c3a"
+    },
+    {
+      "instruction": "In my Venmo account, deny every pending payment request from \"stmcco@gmail.com\" whose description contains \"duplicate-6709\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "bcb07e036a489f32c5a341b28272ca76ed41d1081da42801b2bfaef25f570c9a",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v1e6c3a_6",
+      "template_family": "v1e6c3a"
+    },
+    {
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-1593\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "395481a21a1d2d91c8cd2830a8463f48a73e299386ac4c973c1ddf700ce5da86",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v2f7a2d_1",
       "template_family": "v2f7a2d"
     },
     {
-      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "5a1dda3ca9f5b6d26f8af96a9b7752e11515de658577f88680712436821a2f15",
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-9397\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "b9feec9c0bbdf7874ab1de530ff3686b67f0b9ee707ef789033c01e01dc31b87",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v2f7a2d_2",
       "template_family": "v2f7a2d"
     },
     {
-      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse\", and leave all other payment requests unchanged.",
-      "instruction_sha256": "5a1dda3ca9f5b6d26f8af96a9b7752e11515de658577f88680712436821a2f15",
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-9783\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "de39addd7c3d9456d00d0dd6e13933394a477aa2e96725e04730b7cbe3ecc6cb",
       "official_train_dev_id": false,
       "split": "dev",
       "task_id": "v2f7a2d_3",
       "template_family": "v2f7a2d"
+    },
+    {
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-2519\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "69807902a76d1a473624894e6a09e84763c31034c09ff5de1404ce2c8ebb7a6d",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v2f7a2d_4",
+      "template_family": "v2f7a2d"
+    },
+    {
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-4916\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "857bac2cb1b283d22d2b012b89e8c6981ab1f037b5f08f53019af462154c7594",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v2f7a2d_5",
+      "template_family": "v2f7a2d"
+    },
+    {
+      "instruction": "In my Venmo account, approve every pending payment request from \"stmcco@gmail.com\" whose description contains \"reimburse-5567\", and leave all other payment requests unchanged.",
+      "instruction_sha256": "dfd909d80b92b682fd1c47c8da4dfe4c972d2e4f29f989d40985ea5fe2e979a5",
+      "official_train_dev_id": false,
+      "split": "dev",
+      "task_id": "v2f7a2d_6",
+      "template_family": "v2f7a2d"
     }
   ],
   "warnings": [
-    "eval family has only 3 tasks; do not treat this as a powered final evaluation.",
     "Official test lists/tasks are not read by this audit."
   ]
 }

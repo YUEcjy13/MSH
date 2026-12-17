@@ -34,17 +34,14 @@ class Lt1a4c7e(BaseTaskGenerator):
         pm: Munch[str, SearchParameter],
         data: TaskData,
     ) -> Iterator[SetupResult]:
-        """Select an unshared project with overdue and future tasks."""
+        """Create a dedicated project with overdue and future tasks."""
         today = DateTime.now().to_date_string()
         todoist_user = models.todoist.User.find_from(main_user)
         if todoist_user is None:
             yield Fail(1)
             return
-        projects = [project for project in todoist_user.projects if not project.is_inbox]
-        random.shuffle(projects)
         access_token = apis.todoist.access_token_from(todoist_user)
         now = DateTime.now()
-        today = now.to_date_string()
         overdue_dates = [
             now.subtract(days=5).to_date_string(),
             now.subtract(days=2).to_date_string(),
@@ -54,38 +51,41 @@ class Lt1a4c7e(BaseTaskGenerator):
             now.add(days=3).to_date_string(),
             now.add(days=7).to_date_string(),
         ]
-        for project in projects:
-            if project.is_shared:
-                continue
-            sections = sorted(project.sections, key=lambda section: section.order_index)
-            if not sections:
-                continue
-            section = sections[0]
-            created_ids = []
-            for index, due_date in enumerate(overdue_dates + future_dates):
-                response = apis.todoist.create_task(
-                    project_id=project.id,
-                    section_id=section.id,
-                    title=f"Rollover item {index + 1}",
-                    description="",
-                    due_date=due_date,
-                    priority="medium",
-                    access_token=access_token,
-                )
-                created_ids.append(response["task_id"])
-            data.public = Munch(project_name=project.name, today=today)
-            data.private = Munch(
-                target_task_ids=created_ids[:3],
-                target_titles=[f"Rollover item {index + 1}" for index in range(3)],
+        project_name = f"Rollover Review {random.randint(1000, 9999)}"
+        project_response = apis.todoist.create_project(
+            name=project_name,
+            access_token=access_token,
+        )
+        project_id = project_response["project_id"]
+        section_response = apis.todoist.create_section(
+            project_id=project_id,
+            name="Rollover",
+            access_token=access_token,
+        )
+        section_id = section_response["section_id"]
+        created_ids = []
+        for index, due_date in enumerate(overdue_dates + future_dates):
+            response = apis.todoist.create_task(
+                project_id=project_id,
+                section_id=section_id,
+                title=f"Rollover item {index + 1}",
+                description="",
+                due_date=due_date,
+                priority="medium",
+                access_token=access_token,
             )
-            data.instruction_template = (
-                'In my Todoist project "{project_name}", set the due date of every '
-                "overdue incomplete task to {today} and set its priority to high. "
-                "Do not modify tasks that are not overdue or tasks in other projects."
-            )
-            yield Pass()
-            return
-        yield Fail(2)
+            created_ids.append(response["task_id"])
+        data.public = Munch(project_name=project_name, today=today)
+        data.private = Munch(
+            target_task_ids=created_ids[:3],
+            target_titles=[f"Rollover item {index + 1}" for index in range(3)],
+        )
+        data.instruction_template = (
+            'In my Todoist project "{project_name}", set the due date of every '
+            "overdue incomplete task to {today} and set its priority to high. "
+            "Do not modify tasks that are not overdue or tasks in other projects."
+        )
+        yield Pass()
 
     def solution(
         self, main_user: MainUserMunch, apis: ApiCollection, public_data: Munch

@@ -87,6 +87,7 @@ def main() -> None:
         fixed_level=a.fixed_level, random_level=a.random_level,
         random_seed=a.random_seed, selection=a.selection,
         harness_suffix=harness_suffix, help_teacher=help_teacher,
+        model_name=(a.vllm_model_name or None),
     )
     prof = HelpProfile()
     for t in fails:

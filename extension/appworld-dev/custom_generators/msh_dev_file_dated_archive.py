@@ -35,8 +35,9 @@ class Lf3b7d2a(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create a controlled dated-log directory with decoys."""
-        log_directory = "~/dated_logs/"
-        index_path = "~/dated_logs/index.txt"
+        suffix = random.randint(1000, 9999)
+        log_directory = f"~/dated_logs_{suffix}/"
+        index_path = f"{log_directory}index.txt"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)
@@ -53,8 +54,8 @@ class Lf3b7d2a(BaseTaskGenerator):
             "api-2023-02-20.txt": "api log 2023-02-20",
             "worker-2022-12-31.txt": "worker log 2022-12-31",
         }
-        decoy_path = "~/dated_logs/notes.txt"
-        nested_path = "~/dated_logs/archive/old-2021-01-01.txt"
+        decoy_path = f"{log_directory}notes.txt"
+        nested_path = f"{log_directory}archive/old-2021-01-01.txt"
         decoy_content = "unrelated notes"
         nested_content = "nested old log"
         create.file_system_file(

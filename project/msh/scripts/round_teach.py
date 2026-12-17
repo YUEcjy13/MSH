@@ -62,7 +62,7 @@ def main() -> None:
         repairer = Repairer(teacher, scorer, lambda: student(model_name=a.alias)[0],
                             kappa_max=a.kappa_max, max_steps=a.max_steps,
                             m=a.m, n=a.n, workers=a.workers,
-                            teaching_version=version)
+                            teaching_version=version, model_name=a.alias)
         return lambda traj: repairer.repair(traj)
 
     evaluator = TeachingEvaluationBackend(failures, repair_factory, kappa_max=a.kappa_max, lam=a.lam)

@@ -35,8 +35,9 @@ class Lf6d9b4e(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create source files, a manifest, and an unlisted decoy."""
-        directory = "~/imports/"
-        manifest_path = "~/imports/rename_manifest.csv"
+        suffix = random.randint(1000, 9999)
+        directory = f"~/imports_{suffix}/"
+        manifest_path = f"{directory}rename_manifest.csv"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)

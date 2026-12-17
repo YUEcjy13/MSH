@@ -44,7 +44,7 @@ class Lv1e6c3a(BaseTaskGenerator):
             yield Fail(2)
             return
         sender = other_users[0]
-        marker = "duplicate"
+        marker = f"duplicate-{random.randint(1000, 9999)}"
         target_ids = []
         for amount in [12.0, 18.5]:
             request = models.venmo.PaymentRequest.create_save(

@@ -56,7 +56,7 @@ class L7b2d9f1(BaseTaskGenerator):
             yield Fail(2)
             return
         file_system_user = models.file_system.User.find_from(main_user)
-        backup_directory = "~/note_backups/"
+        backup_directory = f"~/note_backups_{random.randint(1000, 9999)}/"
         if models.file_system.Directory.find_one(
             user_id=file_system_user.id, tilde_path=backup_directory
         ):
@@ -142,7 +142,11 @@ class L7b2d9f1(BaseTaskGenerator):
             private_data.backup_file_paths, private_data.backup_contents, strict=True
         ):
             backup_file = models.end.file_system.File.find_one(tilde_path=file_path)
-            test.case(backup_file.content, "==", expected_content)
+            test.case(
+                backup_file.content.rstrip("\n"),
+                "==",
+                expected_content.rstrip("\n"),
+            )
         # assert exactly the target notes were updated and remain otherwise unchanged.
         added_notes, updated_notes, removed_notes = models.changed_records("simple_note.Note")
         test.case(len(added_notes), "==", 0)

@@ -39,7 +39,7 @@ class Lp6b3d8f(BaseTaskGenerator):
         if phone_user is None:
             yield Fail(1)
             return
-        label = self.rolling_get(["msh-delete", "msh-cleanup"])
+        label = self.rolling_get(["msh-delete", "msh-cleanup", "msh-old"])
         if any(alarm.label == label for alarm in phone_user.alarms):
             yield Fail(2)
             return

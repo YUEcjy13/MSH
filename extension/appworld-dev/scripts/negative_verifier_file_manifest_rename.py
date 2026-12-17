@@ -40,10 +40,10 @@ def main() -> None:
 
     def wrong_target(models, main_user, private_data, public_data):
         finish(models, main_user)
-        source = models.file_system.File.find_one(tilde_path="~/imports/keep_me.txt")
+        source = models.file_system.File.find_one(tilde_path=private.decoy_path)
         source.delete()
         fs_user = models.file_system.User.find_from(main_user)
-        path = fs_user.home_directory_path + "imports/wrong.txt"
+        path = fs_user.home_directory_path + public_data.directory.removeprefix("~/") + "wrong.txt"
         models.file_system.File.create_save(path=path, user_id=fs_user.id, content="wrong")
 
     def rename_decoy(models, main_user, private_data, public_data):
@@ -51,7 +51,7 @@ def main() -> None:
         source = models.file_system.File.find_one(tilde_path=private.decoy_path)
         assert source is not None
         fs_user = source.user
-        path = fs_user.home_directory_path + "imports/keep_me_renamed.txt"
+        path = fs_user.home_directory_path + public_data.directory.removeprefix("~/") + "keep_me_renamed.txt"
         models.file_system.File.create_save(path=path, user_id=fs_user.id, content=private.decoy_content)
         source.delete()
 

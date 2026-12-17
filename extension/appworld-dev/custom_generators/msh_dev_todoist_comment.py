@@ -39,7 +39,7 @@ class Lt4f9c6b(BaseTaskGenerator):
         if todoist_user is None:
             yield Fail(1)
             return
-        label_name = "msh-status"
+        label_name = f"msh-status-{random.randint(1000, 9999)}"
         if any(label.name == label_name for label in todoist_user.labels):
             yield Fail(2)
             return
@@ -77,7 +77,7 @@ class Lt4f9c6b(BaseTaskGenerator):
                 title=f"Unlabeled decoy {index + 1}",
                 access_token=access_token,
             )
-        comment_text = "Status update requested."
+        comment_text = random.choice(["Status update requested.", "Please review the current status.", "Status check needed before the next step."])
         data.public = Munch(
             project_name=project.name,
             label_name=label_name,

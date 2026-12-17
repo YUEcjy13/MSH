@@ -47,7 +47,7 @@ def main() -> None:
     def extra_file(models, main_user, private_data, public_data):
         finish(models, main_user, private.target_paths, private.target_contents, private.totals_content)
         fs_user = models.file_system.User.find_from(main_user)
-        create(models, fs_user, "~/sales/extra.csv", "extra")
+        create(models, fs_user, private.source_path.rsplit("/", 1)[0] + "/extra.csv", "extra")
 
     def alternative_valid(models, main_user, private_data, public_data):
         finish(

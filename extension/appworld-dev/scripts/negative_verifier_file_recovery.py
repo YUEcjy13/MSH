@@ -41,7 +41,7 @@ def main() -> None:
             delete(models, source)
         create(models, fs_user, private.manifest_path, manifest)
         if remove_staging:
-            delete(models, "~/recovery_archive/staging_tmp/draft.txt")
+            delete(models, public.staging_directory + "draft.txt")
             staging = models.file_system.Directory.find_one(
                 tilde_path=public.staging_directory
             )
@@ -65,7 +65,7 @@ def main() -> None:
     def extra_file(models, main_user, private_data, public_data):
         finish(models, main_user, private.target_contents, private.manifest_content)
         fs_user = models.file_system.User.find_from(main_user)
-        create(models, fs_user, "~/recovery_archive/extra.txt", "extra")
+        create(models, fs_user, public_data.archive_directory + "extra.txt", "extra")
 
     def alternative_valid(models, main_user, private_data, public_data):
         finish(

@@ -35,9 +35,10 @@ class Lf5c8a3d(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create a controlled CSV with multiple regions and rows."""
-        source_path = "~/sales/combined.csv"
-        output_directory = "~/sales/by_region/"
-        totals_path = "~/sales/totals.txt"
+        suffix = random.randint(1000, 9999)
+        source_path = f"~/sales_{suffix}/combined.csv"
+        output_directory = f"~/sales_{suffix}/by_region/"
+        totals_path = f"~/sales_{suffix}/totals.txt"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)

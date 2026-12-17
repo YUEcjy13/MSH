@@ -162,20 +162,21 @@ pilot 结果：
 | 项 | 数量 |
 |---|---:|
 | 模板族 | 30 |
-| 任务 | 102 |
-| easy | 6 族 / 24 条 |
-| medium | 16 族 / 54 条 |
-| hard | 8 族 / 24 条 |
-| train / dev / eval | 8 / 11 / 11 族，30 / 36 / 36 条 |
+| 任务 | 180 |
+| easy | 6 族 / 36 条 |
+| medium | 16 族 / 96 条 |
+| hard | 8 族 / 48 条 |
+| train / dev / eval | 8 / 11 / 11 族，48 / 66 / 66 条 |
 
 质量审计：
 
 ```text
-validation_passed: 102/102
+validation_passed: 180/180
 split audit: errors=[]
 generator audit: errors=[]
 semantic/difficulty audit: errors=[]
-reference solution audit: 102/102 errors=[]
+reference solution audit: 180/180 errors=[]
+diversity audit: instruction_unique=167/180; initial_state=180/180; errors=[]
 ```
 
 主要新增能力包括：Todoist 任务/日期/标签/评论维护、跨项目逾期、文件系统归档/CSV 变换/内容去重/恢复、手机闹钟/联系人、Splitwise 结算/退款/支出更正/去重、Spotify 播放列表合并与歌手清理、Venmo 条件支付请求。
@@ -196,16 +197,17 @@ extension/appworld-dev/manifests/family_metadata.json
 extension/appworld-dev/manifests/custom_generator_audit.json
 extension/appworld-dev/manifests/semantic_family_audit.json
 extension/appworld-dev/manifests/reference_solution_audit.json
+extension/appworld-dev/manifests/b2_diversity_audit.json
 ```
 
 ### 4.4 小规模学生/教师校准
 
-30 族均已完成 smoke（第一批 3 条/族，其余每族 1 条）：
+180 条版本上 30 族各取 1 条：
 
-- Qwen3-4B：13/48 = 27.1%；easy 4/12、medium 8/24、hard 1/12；
-- 教师：28/30 = 93.3%；第四批 10/10；
-- 第四批学生 4/10（s8/t4/t5/v2 成功），教师 10/10；
-- 结果波动明显，只作难度校准，不能作为 MSH 有效性结论。
+- Qwen3-4B：12/30 = 40.0%；easy 3/6、medium 6/16、hard 3/8；
+- 教师：30/30 = 100%；7b 首次失败为末尾换行误拒，修复后重跑成功；
+- hard 与 medium 同为 37.5%，1 条/族无法区分难度层；
+- 结果波动明显，只作可解性/质量 smoke，不能作为 MSH 有效性结论。
 
 详见 `document/appworld_ext_calibration.md`。
 

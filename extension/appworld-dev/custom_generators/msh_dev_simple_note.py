@@ -41,7 +41,7 @@ class L9a1c4e2(BaseTaskGenerator):
     ) -> Iterator[SetupResult]:
         """Select a tag family and record the expected post-state."""
         source_tag = self.rolling_get(["quotes"])
-        new_tag = self.rolling_get(["archive-2025", "archive-2026"])
+        new_tag = self.rolling_get(["archive-2025", "archive-2026", "archive-2027"])
         simple_note_user = models.simple_note.User.find_from(main_user)
         notes = list(simple_note_user.notes)
         target_notes = [

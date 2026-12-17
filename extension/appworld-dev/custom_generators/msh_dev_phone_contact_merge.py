@@ -40,7 +40,7 @@ class Lp4d8f1c(BaseTaskGenerator):
         if phone_user is None:
             yield Fail(1)
             return
-        merge_tag = "msh-merge"
+        merge_tag = f"msh-merge-{random.randint(1000, 9999)}"
         if any(merge_tag in contact.relationships for contact in phone_user.contacts):
             yield Fail(2)
             return

@@ -64,7 +64,7 @@ def main() -> None:
     def extra_file(models, main_user, private_data, public_data):
         move_all(models, main_user, private.target_paths, private.target_contents, private.index_content)
         fs_user = models.file_system.User.find_from(main_user)
-        create(models, fs_user, "~/dated_logs/extra.txt", "extra")
+        create(models, fs_user, f"{public_data.log_directory}extra.txt", "extra")
 
     def alternative_valid(models, main_user, private_data, public_data):
         move_all(

@@ -125,7 +125,7 @@ def main() -> None:
     def extra_file(models, main_user, private_data, public_data):
         move_all(models, main_user, target_paths, target_contents, index_content)
         file_system_user = models.file_system.User.find_from(main_user)
-        create_file(models, file_system_user, "~/inbox/extra.txt", "extra")
+        create_file(models, file_system_user, private.index_path.rsplit("/", 1)[0] + "/extra.txt", "extra")
 
     def alternative_valid(models, main_user, private_data, public_data):
         move_all(

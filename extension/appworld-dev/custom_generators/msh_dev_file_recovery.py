@@ -36,10 +36,11 @@ class Lf8c2e5b(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create a partially archived tree with a staging directory."""
-        project_directory = "~/recovery_project/"
-        archive_directory = "~/recovery_archive/"
-        manifest_path = "~/recovery_archive/manifest.txt"
-        staging_directory = "~/recovery_archive/staging_tmp/"
+        suffix = random.randint(1000, 9999)
+        project_directory = f"~/recovery_project_{suffix}/"
+        archive_directory = f"~/recovery_archive_{suffix}/"
+        manifest_path = f"{archive_directory}manifest.txt"
+        staging_directory = f"{archive_directory}staging_tmp/"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)
@@ -54,9 +55,9 @@ class Lf8c2e5b(BaseTaskGenerator):
             "summary.csv": "name,value\nalpha,1\n",
             "notes.txt": "notes",
         }
-        already_archived_path = "~/recovery_archive/txt/already.txt"
+        already_archived_path = f"{archive_directory}txt/already.txt"
         already_archived_content = "already archived"
-        staging_file_path = "~/recovery_archive/staging_tmp/draft.txt"
+        staging_file_path = f"{staging_directory}draft.txt"
         staging_content = "staging leftover"
         create.file_system_file(
             user_email_address=file_system_user.email,
@@ -182,7 +183,7 @@ class Lf8c2e5b(BaseTaskGenerator):
         test.case(
             set_of(removed_files, "tilde_path"),
             "==",
-            set(private_data.original_paths) | {"~/recovery_archive/staging_tmp/draft.txt"},
+            set(private_data.original_paths) | {f"{public_data.staging_directory}draft.txt"},
         )
         # assert moved file contents and the manifest are exact.
         for target_path, expected_content in zip(

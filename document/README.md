@@ -18,8 +18,9 @@
 | `experiment_results.md` | 正式实验的详细配置、数据来源、结果与结论（只记录非 smoke 实验） |
 | `appworld_task_generation_feasibility.md` | AppWorld 官方任务生成基础设施与扩展任务池可行性评估 |
 | `appworld_b_line_pilot.md` | B 线独立 0.2.0 环境、base DB、官方任务与新模板 pilot 的实测记录 |
-| `appworld_ext.md` | AppWorld 扩展数据集：构建思路、20 族扩展批次、难度/split、质量门槛与最终扩展计划 |
-| `appworld_ext_calibration.md` | 前 9 族扩展数据的 Qwen3-4B / 教师小规模校准 smoke 结果与限制 |
+| `appworld_ext.md` | AppWorld 扩展数据集：构建思路、30 族 / 180 条、难度/split、质量门槛与 final 计划 |
+| `appworld_ext_calibration.md` | 30 族 / 180 条版本的 Qwen3-4B / 教师校准 smoke 结果与限制 |
+| `gpt_advice_response_20261217.md` | 对 GPT 代码/数据审查的逐条核对、修复与未完成项 |
 
 ## 参考材料
 

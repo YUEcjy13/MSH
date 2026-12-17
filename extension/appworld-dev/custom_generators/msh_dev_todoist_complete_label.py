@@ -39,7 +39,7 @@ class Lt5a2c7e(BaseTaskGenerator):
         if todoist_user is None:
             yield Fail(1)
             return
-        label_name = "msh-complete"
+        label_name = f"msh-complete-{random.randint(1000, 9999)}"
         if any(label.name == label_name for label in todoist_user.labels):
             yield Fail(2)
             return

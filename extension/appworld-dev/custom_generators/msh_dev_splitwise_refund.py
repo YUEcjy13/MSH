@@ -94,7 +94,7 @@ class Ls6d9a3f(BaseTaskGenerator):
                 data.instruction_template = (
                     'In my Splitwise group "{group_name}", find the expense '
                     '"{expense_description}" and record a 50% refund by paying each '
-                    'debtor back half of their share. Use "Refund: '
+                    'debtor back half of their share, rounded to the nearest cent. Use "Refund: '
                     '{expense_description}" as the payment description. Do not add, '
                     "edit, or delete expenses."
                 )

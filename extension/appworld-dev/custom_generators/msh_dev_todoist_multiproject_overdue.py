@@ -42,9 +42,12 @@ class Lt3e8b5a(BaseTaskGenerator):
             return
         access_token = apis.todoist.access_token_from(todoist_user)
         created = []
+        project_names = []
         for index in range(2):
+            project_name = f"Overdue Audit {index + 1} {random.randint(1000, 9999)}"
+            project_names.append(project_name)
             project_response = apis.todoist.create_project(
-                name=f"Overdue Audit {index + 1} {random.randint(1000, 9999)}",
+                name=project_name,
                 access_token=access_token,
             )
             project_id = project_response["project_id"]
@@ -71,12 +74,17 @@ class Lt3e8b5a(BaseTaskGenerator):
                 access_token=access_token,
             )
             created.append(overdue["task_id"])
-        data.public = Munch(today=today.to_date_string())
+        data.public = Munch(
+            today=today.to_date_string(),
+            project_name_1=project_names[0],
+            project_name_2=project_names[1],
+        )
         data.private = Munch(target_task_ids=created)
         data.instruction_template = (
-            "In my Todoist account, set the priority of every incomplete task "
-            "overdue as of {today} in every project to high. Do not change due "
-            "dates, completed tasks, future tasks, or project membership."
+            'In my Todoist projects "{project_name_1}" and "{project_name_2}", '
+            "set the priority of every incomplete task overdue as of {today} to "
+            "high. Do not change due dates, completed tasks, future tasks, or "
+            "project membership."
         )
         yield Pass()
 
@@ -90,7 +98,10 @@ class Lt3e8b5a(BaseTaskGenerator):
             page_limit=20,
             access_token=access_token,
         )
+        targeted = {public_data.project_name_1, public_data.project_name_2}
         for project in projects:
+            if project["name"] not in targeted:
+                continue
             task_groups = apis.todoist.show_tasks(
                 project_id=project["project_id"],
                 is_completed=False,

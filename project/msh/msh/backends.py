@@ -103,7 +103,7 @@ class RepairBackend:
             self.teacher, self.scorer, policy_factory,
             beta=self.beta, m=self.m, n=self.n, max_steps=self.max_steps,
             max_levels_after_first=self.max_levels_after_first, workers=self.workers,
-            teaching_version=self.teaching_version,
+            teaching_version=self.teaching_version, model_name=self.model_name,
         )
 
     def __call__(self, traj: Trajectory):

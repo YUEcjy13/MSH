@@ -34,7 +34,7 @@ class Lt2d5e8a(BaseTaskGenerator):
         pm: Munch[str, SearchParameter],
         data: TaskData,
     ) -> Iterator[SetupResult]:
-        """Create tasks with near, far, and absent due dates."""
+        """Create a dedicated project with near, far, and absent due dates."""
         today = DateTime.now()
         cutoff_date = today.add(days=3).to_date_string()
         todoist_user = models.todoist.User.find_from(main_user)
@@ -42,47 +42,48 @@ class Lt2d5e8a(BaseTaskGenerator):
             yield Fail(1)
             return
         access_token = apis.todoist.access_token_from(todoist_user)
-        projects = [project for project in todoist_user.projects if not project.is_inbox]
-        random.shuffle(projects)
-        for project in projects:
-            if project.is_shared:
-                continue
-            sections = sorted(project.sections, key=lambda section: section.order_index)
-            if not sections:
-                continue
-            section = sections[0]
-            due_dates = [
-                today.to_date_string(),
-                today.add(days=2).to_date_string(),
-                today.add(days=7).to_date_string(),
-                today.add(days=10).to_date_string(),
-                None,
-            ]
-            created_ids = []
-            for index, due_date in enumerate(due_dates):
-                response = apis.todoist.create_task(
-                    project_id=project.id,
-                    section_id=section.id,
-                    title=f"Triage item {index + 1}",
-                    description="",
-                    due_date=due_date,
-                    priority="medium",
-                    access_token=access_token,
-                )
-                created_ids.append(response["task_id"])
-            data.public = Munch(project_name=project.name, cutoff_date=cutoff_date)
-            data.private = Munch(
-                target_task_ids=created_ids[:2],
-                target_titles=[f"Triage item {index + 1}" for index in range(2)],
+        project_name = f"Triage Review {random.randint(1000, 9999)}"
+        project_response = apis.todoist.create_project(
+            name=project_name,
+            access_token=access_token,
+        )
+        project_id = project_response["project_id"]
+        section_response = apis.todoist.create_section(
+            project_id=project_id,
+            name="Triage",
+            access_token=access_token,
+        )
+        section_id = section_response["section_id"]
+        due_dates = [
+            today.to_date_string(),
+            today.add(days=2).to_date_string(),
+            today.add(days=7).to_date_string(),
+            today.add(days=10).to_date_string(),
+            None,
+        ]
+        created_ids = []
+        for index, due_date in enumerate(due_dates):
+            response = apis.todoist.create_task(
+                project_id=project_id,
+                section_id=section_id,
+                title=f"Triage item {index + 1}",
+                description="",
+                due_date=due_date,
+                priority="medium",
+                access_token=access_token,
             )
-            data.instruction_template = (
-                'In my Todoist project "{project_name}", set the priority of every '
-                "incomplete task due on or before {cutoff_date} to high. Do not change "
-                "any due dates, completed tasks, or tasks due after that date."
-            )
-            yield Pass()
-            return
-        yield Fail(2)
+            created_ids.append(response["task_id"])
+        data.public = Munch(project_name=project_name, cutoff_date=cutoff_date)
+        data.private = Munch(
+            target_task_ids=created_ids[:2],
+            target_titles=[f"Triage item {index + 1}" for index in range(2)],
+        )
+        data.instruction_template = (
+            'In my Todoist project "{project_name}", set the priority of every '
+            "incomplete task due on or before {cutoff_date} to high. Do not change "
+            "any due dates, completed tasks, or tasks due after that date."
+        )
+        yield Pass()
 
     def solution(
         self, main_user: MainUserMunch, apis: ApiCollection, public_data: Munch

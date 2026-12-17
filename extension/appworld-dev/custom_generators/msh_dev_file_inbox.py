@@ -37,8 +37,9 @@ class Le2f4b8a(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create a controlled inbox with loose files and one nested decoy file."""
-        inbox_directory = "~/inbox/"
-        index_path = "~/inbox/index.txt"
+        suffix = random.randint(1000, 9999)
+        inbox_directory = f"~/inbox_{suffix}/"
+        index_path = f"{inbox_directory}index.txt"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)
@@ -54,12 +55,12 @@ class Le2f4b8a(BaseTaskGenerator):
             yield Fail(3)
             return
         loose_files = {
-            "~/inbox/alpha.txt": "alpha content",
-            "~/inbox/beta.csv": "name,value\nbeta,2\n",
-            "~/inbox/gamma.txt": "gamma content",
-            "~/inbox/delta.csv": "name,value\ndelta,4\n",
+            f"{inbox_directory}alpha.txt": "alpha content",
+            f"{inbox_directory}beta.csv": "name,value\nbeta,2\n",
+            f"{inbox_directory}gamma.txt": "gamma content",
+            f"{inbox_directory}delta.csv": "name,value\ndelta,4\n",
         }
-        kept_file_path = "~/inbox/archive/keep.txt"
+        kept_file_path = f"{inbox_directory}archive/keep.txt"
         kept_file_content = "nested keep file"
         create.file_system_file(
             user_email_address=file_system_user.email,

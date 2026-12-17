@@ -1,6 +1,6 @@
 # AppWorld 扩展数据集构建记录
 
-> 状态：30 族扩展池（9 + 6 + 5 + 10）已完成生成与全量审计（2026-12-17），共 102 条任务；30 族 final 尚未冻结。本文件随构建进度持续更新，作为论文中扩展数据集的披露依据。
+> 状态：30 族扩展池（9 + 6 + 5 + 10）已完成生成与全量审计（2026-12-17），共 180 条任务；30 族 final 尚未冻结。本文件随构建进度持续更新，作为论文中扩展数据集的披露依据。
 >
 > 边界：扩展数据全部在独立 AppWorld 0.2.0.dev0 开发栈中生成，**不修改、不混入官方 train/dev/test_normal/test_challenge**；pilot 的 `eval` 族只是扩展池内部的开发留出，不是最终评测集。最终扩展集另行冻结，与 pilot、官方 test 均隔离。
 
@@ -76,13 +76,13 @@ venmo
 
 ### 3.1 规模与 split
 
-当前扩展池共 **30 个模板族 / 102 条任务**：4 个既有族各 6 条，26 个新族各 3 条。30 族只解决“模板族覆盖”，不把每族扩到 6–10 条；扩条数与 final 冻结分开做。
+当前扩展池共 **30 个模板族 / 180 条任务**，每族 6 条。30 族模板覆盖和 6 条/族的实例量已完成；下一步只用池外新族构建 final，不再在现有池上无证据加条数。
 
 | 难度 | 模板族数 | 实例数 | 说明 |
 |---|---:|---:|---|
-| easy | 6 | 24 | 单应用、单步或少量重复操作，过滤条件简单 |
-| medium | 16 | 54 | 跨对象/跨应用，含条件过滤、时间选择或派生对象 |
-| hard | 8 | 24 | 跨应用/精确计算/状态恢复/实体去重合并 |
+| easy | 6 | 36 | 单应用、单步或少量重复操作，过滤条件简单 |
+| medium | 16 | 96 | 跨对象/跨应用，含条件过滤、时间选择或派生对象 |
+| hard | 8 | 48 | 跨应用/精确计算/状态恢复/实体去重合并 |
 
 难度不是按“操作阶段数”强行凑比例，而是按第 3.4 节的多维度评分给出；5e3a9d2 保持 medium，不为了 3/3/3 人为标 hard。
 
@@ -90,11 +90,11 @@ split 采用族级分配，当前扩展池内部分为：
 
 | split | 族数 | 实例数 | 用途 |
 |---|---:|---:|---|
-| train | 8 | 30 | ext_train；只用于 SFT / 诊断 / 教学 |
-| dev | 11 | 36 | 7b 为 ext_dev_val；其余 10 族为 ext_dev_sel |
-| eval | 11 | 36 | 10 族为 pilot_eval；4c 为 pilot_transfer_eval |
+| train | 8 | 48 | ext_train；只用于 SFT / 诊断 / 教学 |
+| dev | 11 | 66 | 7b 为 ext_dev_val；其余 10 族为 ext_dev_sel |
+| eval | 11 | 66 | 10 族为 pilot_eval；4c 为 pilot_transfer_eval |
 
-按 easy/medium/hard 的条数，train = 15/9/6，dev = 3/27/6，eval = 6/18/12。族级 split 不变；这是冻结前按难度做的再平衡，详见 §3.8。
+按 easy/medium/hard 的条数，train = 30/18/12，dev = 6/54/12，eval = 12/36/24。族级 split 不变；这是冻结前按难度做的再平衡，详见 §3.8。
 
 > 这里的 `train/dev/eval` 是扩展池的内部划分，不是官方 split；`eval` 也不是最终论文测试集。最终扩展测试集在方法锁定后单独构建并冻结。
 
@@ -393,7 +393,7 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 - **难度按 rubric 而非阶段数**：t4 虽然是“加评论”，但只涉及单一对象和固定内容，rubric 8 → medium；p6/t5 过滤条件单一，rubric 6 → easy；s9/t3 涉及复合键/全局范围，rubric 13/12 → hard。
 - **候选淘汰记录**：`p5e2b9c`（闹钟时刻平移）因 setup 无法稳定构造目标簇被移除；`f7a3c8e`（文件压缩）因 `changed_model_names` 只暴露 Directory、参考解状态不稳定被移除；`q3a8d5e`（Spotify liked songs 清理）因 liked songs API 与目标 likes 集合不稳定被移除。三者均未进入 30 族池，也未进入任何审计或校准结果。
 - **split 难度再平衡**：第四批初版分配使 dev 没有任何 hard、eval 有 21/36 hard，不能支持“在 dev 上选 checkpoint、在 eval 上看硬能力”的设计。冻结前做族级交换：`s7b3d6e`、`s9c2f7d` 转 dev，`t3e8b5a` 转 train，`f5c8a3d`、`f6d9b4e`、`t4f9c6b` 转 eval。最终 train = easy/medium/hard 15/9/6，dev = 3/27/6，eval = 6/18/12；每族仍整体落在单一 split，语义族和任务内容不变。
-- **verifier 假阴性修正**：教师 smoke 暴露 f5 对 region CSV 末尾换行过度严格；改为 `rstrip("\n")` 比较并重生成 3 条，参考解、5 个负例、带末尾换行的替代解全部通过，教师重跑成功。e2 的 index 比较也做了同类放宽。
+- **verifier 假阴性修正**：教师 smoke 暴露 f5 对 region CSV 末尾换行过度严格；改为 `rstrip("\n")` 比较并重生成 3 条，参考解、5 个负例、带末尾换行的替代解全部通过，教师重跑成功。e2 的 index 与 7b 的备份文件比较也做了同类放宽。
 - **全部 30 族 `final_eligible=false`**：当前池只用于训练、诊断和开发选择；最终 final 必须在方法锁定后从未参与调参的新族生成并冻结。
 
 ## 4. 生成与质量门槛
@@ -401,7 +401,7 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 ### 4.1 每族的生成流程
 
 1. 在 `extension/appworld-dev/repo/generate/tasks/task_generators/` 新增生成器；
-2. 生成 3 条实例，参考解执行成功；
+2. 生成 6 条实例，参考解执行成功；
 3. verifier 在参考解上通过；
 4. no-op 至少失败一个强测试（不允许空操作即通过）；
 5. 构造至少 5 个负例：no-op、部分完成、错对象、错值、多余副作用；
@@ -415,18 +415,20 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 - 所有负例被拒绝：必须；
 - 合法替代解被接受：必须；
 - no-op 通过数 < 总测试数：必须；
-- 每族至少 3 条实例：必须；
+- 每族 6 条实例（当前池标准）：必须；
 - 实例之间不能只有数字/用户名不同，必须有对象或条件变化；
 - 题面、public/private data、solution、evaluation 四者一致；
 - 任务指令不暴露私有答案（如目标 id 列表）；
 - 索引/清单类文件比较忽略末尾多余换行，避免把合法写法误判为错误；
-- 不能依赖官方 test 的 task id、数据或分数。
+- 不能依赖官方 test 的 task id、数据或分数；
+- 族内指令唯一率整体 ≥80%，初始状态哈希不能重复；
+- 参考解 API 序列 Jaccard ≥0.9 的族必须同 split，除非在 `family_metadata.json` 中显式标为 transfer 对。
 
 ## 5. 30 族扩容与 final 冻结
 
 30 族池已按 9 → 15 → 20 → 30 的节奏完成模板族扩展；剩余工作不是继续加族，而是扩条数、做校准和冻结 final：
 
-1. [已完成] 30 个模板族、102 条任务，难度分布 easy 6 族 / medium 16 族 / hard 8 族；
+1. [已完成] 30 个模板族、180 条任务（每族 6 条），难度分布 easy 6 族 / medium 16 族 / hard 8 族；
 2. [待完成] 按 split 把每族扩到 6–10 条；扩条数只增加同族实例，不改变族级 split；
 3. [已完成] 新增族补足 pilot 未覆盖的能力：
    - `todoist`：评论、跨项目逾期、按标签完成；
@@ -443,12 +445,12 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 
 | 部分 | 当前族数 / 条数 | 目标每族 | 目标条数 | 用途 |
 |---|---:|---:|---:|---|
-| 扩展 train | 8 / 30 | 6 | 48 | SFT、诊断、教学 |
-| 扩展 dev | 11 / 36 | 6 | 66 | 教学 G、组件接受 |
-| 扩展 eval | 11 / 36 | 6 | 66 | 开发留出 |
+| 扩展 train | 8 / 48 | 6 | 48 | SFT、诊断、教学 |
+| 扩展 dev | 11 / 66 | 6 | 66 | 教学 G、组件接受 |
+| 扩展 eval | 11 / 66 | 6 | 66 | 开发留出 |
 | 扩展 final | 0 / 0 | 6 | 24+ | 方法锁定后从 30 族之外的新族生成并一次性报告 |
 
-总数目标约 200 条，具体按质量门槛调整；宁少勿滥。final 必须来自 30 族之外的新族，不能从现有 train/dev/eval 中“解锁”，避免调参泄漏。
+当前 180 条已达标；final 另加 24+ 条，总数约 200 条，宁少勿滥。final 必须来自 30 族之外的新族，不能从现有 train/dev/eval 中“解锁”，避免调参泄漏。
 
 ### 5.2 30 族能力覆盖矩阵（生成后核对）
 
@@ -516,9 +518,9 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 - [x] 完成第一批 9 族（39 条）；
 - [x] 完成第二批 6 族（18 条）；
 - [x] 完成第三批 5 族（15 条）：`t2d5e8a`、`f4a7c2d`、`s7b3d6e`、`q1c4e7f`、`v1e6c3a`；
-- [x] 完成第四批 10 族（30 条）：`f5c8a3d`、`f6d9b4e`、`s8e1f6a`、`q2b7e4c`、`v2f7a2d`、`s9c2f7d`、`t3e8b5a`、`t4f9c6b`、`p6b3d8f`、`t5a2c7e`；
-- [x] 30 族共 102 条；参考解、no-op、负例、替代解、split、generator、语义/难度、参考解 API 审计通过；
-- [x] 30 族学生/教师 smoke（学生 13/48、教师 28/30；样本 1–3 条/族）；
+- [x] 完成第四批 10 族（初版 30 条，扩量后 60 条）：`f5c8a3d`、`f6d9b4e`、`s8e1f6a`、`q2b7e4c`、`v2f7a2d`、`s9c2f7d`、`t3e8b5a`、`t4f9c6b`、`p6b3d8f`、`t5a2c7e`；
+- [x] 30 族共 180 条（每族 6 条）；参考解、no-op、负例、替代解、split、generator、语义/难度、参考解 API 审计通过；
+- [x] 30 族学生/教师 smoke（学生 12/30、教师 30/30；每族 1 条）；
 - [ ] 按 split 把每族扩到 6–10 条；
 - [ ] 冻结最终扩展 final。
 
@@ -526,8 +528,8 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 
 | 项 | 结果 |
 |---|---|
-| 自定义任务总数 | 102（4 族 × 6 + 26 族 × 3） |
-| 全部参考解 | 102/102 通过 |
+| 自定义任务总数 | 180（30 族 × 6） |
+| 全部参考解 | 180/180 通过 |
 | 全部任务 `validation_passed` | true |
 | 每族 negative cases | 5–6 个全部被拒绝 |
 | 每族合法替代解 | 全部被接受 |
@@ -535,7 +537,11 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 | 族级 split 审计 | `errors=[]` |
 | generator 审计 | `errors=[]`（30 generators） |
 | 语义族/难度审计 | `errors=[]`；4c 为显式 transfer eval |
-| 参考解 API 审计 | 102/102 无私有 DB/隐藏答案/直接 IO |
+| 参考解 API 审计 | 180/180 无私有 DB/隐藏答案/直接 IO |
+| 指令唯一率 | 167/180 = 92.8%（门槛 ≥80%） |
+| 初始状态哈希唯一率 | 180/180 |
+| API 序列重叠 | 5 对 Jaccard ≥ 0.9；其中 4 对同 split，4c/9a 为显式 transfer 对；无跨 split 泄漏 |
+| 多样性/泄漏审计 | `errors=[]` |
 
 审计产物：
 
@@ -546,21 +552,23 @@ extension/appworld-dev/manifests/custom_generator_audit.json
 extension/appworld-dev/manifests/family_metadata.json
 extension/appworld-dev/manifests/semantic_family_audit.json
 extension/appworld-dev/manifests/reference_solution_audit.json
+extension/appworld-dev/manifests/b2_diversity_audit.json
 extension/appworld-dev/logs/ext30_audit_task_pool_final.log
 extension/appworld-dev/logs/ext30_export_task_manifest_final.log
 extension/appworld-dev/logs/ext30_audit_custom_generators_final.log
-extension/appworld-dev/logs/ext30_semantic_audit.log
-extension/appworld-dev/logs/ext30_reference_audit.log
+extension/appworld-dev/logs/ext30_audit_semantic_families_final.log
+extension/appworld-dev/logs/ext30_audit_reference_solutions_final.log
+extension/appworld-dev/logs/ext30_audit_b2_diversity_final.log
 ```
 
 ### 7.2 难度校准 smoke 与后续协议
 
-已完成 30 族的小规模校准 smoke：学生 Qwen3-4B 共 48 条（第一批 27 条 + 第二至四批 21 条），教师 DeepSeek-V4.1-Flash 共 30 条（每族 1 条）。结果与限制见 `document/appworld_ext_calibration.md`。
+已完成 180 条版本的 30 族小规模校准 smoke：每族取 `_1` 一条，共 30 条；学生 Qwen3-4B 12/30，教师 DeepSeek-V4.1-Flash 30/30。结果与限制见 `document/appworld_ext_calibration.md`。
 
-- 学生：13/48 = 27.1%；easy 4/12、medium 8/24、hard 1/12。
-- 教师：28/30 = 93.3%；第四批 10/10。
-- hard 明显低于 easy/medium，但 easy 与 medium 无法区分；样本小、无置信区间，不据此改 difficulty_label。
-- 第四批发现并修复 f5 的末尾换行误拒；e2 的同类比较也已放宽。
+- 学生：12/30 = 40.0%；easy 3/6、medium 6/16、hard 3/8。
+- 教师：30/30 = 100%；7b 首次失败为末尾换行误拒，修复后重跑成功。
+- hard 与 medium 同为 37.5%，说明 1 条/族的 smoke 无法区分这两层；样本小、无置信区间，不据此改 difficulty_label。
+- 本轮修复 f5/7b/e2 的末尾换行误拒，以及 t1/t2/t3 的预存任务污染。
 
 后续完整校准按以下顺序做，避免无谓 GPU 开销：
 
@@ -589,7 +597,7 @@ extension/appworld-dev/logs/ext30_reference_audit.log
 
 尚未完成、不能声称已完成的项：
 
-- 完整难度校准（每族 3 条 × 2 seed 学生，教师每族 3 条）尚未完成；已完成 30 族 48 条学生 + 30 条教师 smoke，见 `appworld_ext_calibration.md`；
+- 完整难度校准（每族 3 条 × 2 seed 学生，教师每族 3 条）尚未完成；已完成 30 族各 1 条学生 + 教师 smoke，见 `appworld_ext_calibration.md`；
 - 决定性状态重放、分级帮助搜索、干净修复率统计；
 - 每族扩到 6–10 条与最终扩展 final 冻结。
 

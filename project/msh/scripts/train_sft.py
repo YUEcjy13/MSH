@@ -110,6 +110,13 @@ class SFTDataset(Dataset):
         search_pos = 0
         for i, msg in enumerate(messages):
             if msg.get("role") != "assistant":
+                # Advance past the rendered non-assistant message so an
+                # assistant string that also appears in the few-shot system
+                # prompt is not matched at the wrong offset.
+                prefix_content = msg.get("content", "")
+                pos = text.find(prefix_content, search_pos) if prefix_content else -1
+                if pos >= 0:
+                    search_pos = pos + len(prefix_content)
                 continue
             mode = modes.get(i, "none")
             if mode not in ("full", "code_only"):
@@ -141,11 +148,18 @@ class SFTDataset(Dataset):
                 continue
             end = start + len(content)
             search_pos = end
+            # The chat template terminates every assistant turn with
+            # ``<|im_end|>``.  It is not part of the message content, so label
+            # it explicitly; otherwise the model never learns to stop.
+            end_token = "<|im_end|>"
+            end_span = (end, end + len(end_token)) if text.startswith(end_token, end) else None
             if mode == "full":
                 spans = [(start, end)]
             else:
                 span = _code_span(content)
                 spans = [(start + span[0], start + span[1])] if span else []
+            if end_span is not None:
+                spans.append(end_span)
             for j, (tok_start, tok_end) in enumerate(offsets):
                 if tok_end <= tok_start:
                     continue

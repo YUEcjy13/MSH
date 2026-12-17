@@ -6,6 +6,7 @@ runs/ produced by earlier rollouts; skipped if none exist.
 """
 
 import glob
+import json
 
 import pytest
 
@@ -15,7 +16,15 @@ from msh.trace import Trajectory
 
 pytestmark = pytest.mark.skipif(not (DATA_ROOT / "data" / "tasks").exists(), reason="AppWorld data missing")
 
-TRAJS = sorted(glob.glob("runs/*/*.json"))[:5]
+def _is_trajectory(path: str) -> bool:
+    try:
+        data = json.loads(open(path).read())
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and "task_id" in data and "steps" in data
+
+
+TRAJS = [path for path in sorted(glob.glob("runs/*/*.json")) if _is_trajectory(path)][:5]
 
 
 @pytest.mark.skipif(not TRAJS, reason="no recorded trajectories yet")

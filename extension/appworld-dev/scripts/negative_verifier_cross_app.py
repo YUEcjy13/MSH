@@ -93,7 +93,7 @@ def main() -> None:
         user = file_system_user(models, main_user)
         home = user.home_directory_path
         models.file_system.File.create_save(
-            path=home + "note_backups/extra.txt", user_id=user.id, content="extra"
+            path=home + private.backup_file_paths[0].removeprefix("~/").rsplit("/", 1)[0] + "/extra.txt", user_id=user.id, content="extra"
         )
         unpin_targets(models, main_user)
 
@@ -113,7 +113,7 @@ def main() -> None:
             models,
             main_user,
             list(reversed(paths)),
-            list(reversed(contents)),
+            [content + "\n" for content in reversed(contents)],
             list(reversed(paths)),
         )
         unpin_targets(models, main_user)

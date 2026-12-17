@@ -38,7 +38,7 @@ class L5e3a9d2(BaseTaskGenerator):
         """Select unpinned quote notes and construct the expected archive note."""
         source_tag = self.rolling_get(["quotes"])
         archive_date = DateTime.now().to_date_string()
-        archive_title = f"Quote Archive {archive_date}"
+        archive_title = f"Quote Archive {archive_date} {random.randint(1000, 9999)}"
         simple_note_user = models.simple_note.User.find_from(main_user)
         notes = list(simple_note_user.notes)
         tagged_notes = [
@@ -76,12 +76,13 @@ class L5e3a9d2(BaseTaskGenerator):
         data.private = Munch(
             target_note_ids=[note.id for note in target_notes],
             expected_contents=expected_contents,
-            archive_content="\n".join(note.title for note in target_notes),
+            archive_content="\n".join(sorted(note.title for note in target_notes)),
         )
         data.instruction_template = (
             'For every unpinned Simple Note tagged "{source_tag}", append '
             '"Archived: {archive_date}" and create a new note titled '
-            '"{archive_title}" listing their titles. Do not modify pinned quote '
+            '"{archive_title}" listing their titles sorted alphabetically, one per '
+            'line. Do not modify pinned quote '
             "notes or any other note."
         )
         yield Pass()
@@ -116,7 +117,7 @@ class L5e3a9d2(BaseTaskGenerator):
             titles.append(note.title)
         apis.simple_note.create_note(
             title=public_data.archive_title,
-            content="\n".join(titles),
+            content="\n".join(sorted(titles)),
             tags=[],
             pinned=False,
             access_token=access_token,

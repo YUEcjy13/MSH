@@ -54,7 +54,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", append "{suffix}" to the title of every incomplete task in the "{section_name}" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -65,7 +65,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       Organize the loose files directly inside "{inbox_directory}" in my file system: move each file into a subdirectory named after its lowercase extension without the dot (e.g., "report.txt" -> "txt/report.txt"), and create "{index_path}" listing the moved files as "<extension>/<filename>", one per line, sorted alphabetically. Leave files already in subdirectories unchanged and do not change any file contents.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -76,7 +76,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", for every incomplete task that has the label "{source_label}", add the label "{new_label}" and set its priority to high. Do not modify other tasks.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -87,7 +87,7 @@ generators:
     required_apps: [simple_note, todoist]
     allowed_apps: [simple_note, todoist, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", create a Simple Note titled "{note_title}" whose content is a markdown checklist with one line per incomplete task in the format "- [ ] <task_title>", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -98,7 +98,7 @@ generators:
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       Settle all outstanding balances in my Splitwise group "{group_name}" using the minimum possible number of payments so that every member's net balance becomes zero. Use "{payment_description}" as the payment description. Do not add, edit, or delete expenses.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -109,7 +109,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", set the due date of every overdue incomplete task to {today} and set its priority to high. Do not modify tasks that are not overdue or tasks in other projects.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -120,7 +120,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my file system, move each file directly inside "{log_directory}" whose name matches "<name>-YYYY-MM-DD.txt" into the year subdirectory "{log_directory}<YYYY>/". Create "{index_path}" listing the moved files as "<YYYY>/<filename>", one per line, sorted alphabetically. Leave files that do not match that pattern and files already inside subdirectories unchanged. Do not change any file contents.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -131,7 +131,7 @@ generators:
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my phone app, for the label "{alarm_label}", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -142,7 +142,7 @@ generators:
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       For every group of phone contacts with the same first and last name whose relationships include "{merge_tag}", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -153,7 +153,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       Finish archiving "{project_directory}" into "{archive_directory}": move each loose file to "{archive_directory}<lowercase-extension>/<filename>", create "{manifest_path}" listing every archived file as "<extension>/<filename>" (sorted, one per line), and delete the "{staging_directory}" directory and its contents. Leave the already archived file and all unrelated files unchanged. Do not change file contents.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -164,7 +164,7 @@ generators:
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", find the expense "{expense_description}" and record a 50% refund by paying each debtor back half of their share. Use "Refund: {expense_description}" as the payment description. Do not add, edit, or delete expenses.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -175,7 +175,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", set the priority of every incomplete task due on or before {cutoff_date} to high. Do not change any due dates, completed tasks, or tasks due after that date.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -186,7 +186,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my file system, inspect the files directly inside "{directory}". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create "{report_path}" with one line per group in the form "<kept>: <removed1>, <removed2>", sorted by kept filename. Leave files with unique content unchanged.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -197,7 +197,7 @@ generators:
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", for every set of payments with the same payer, receiver, amount, and description, keep the earliest payment and mark the later duplicates as deleted. Do not add or edit any payment fields other than the deleted flag, and do not change expenses.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -208,7 +208,7 @@ generators:
     required_apps: [spotify]
     allowed_apps: [spotify, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Spotify playlist library, merge the playlist "{source_title}" into "{target_title}" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -219,7 +219,7 @@ generators:
     required_apps: [venmo]
     allowed_apps: [venmo, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Venmo account, deny every pending payment request from "{sender_email}" whose description contains "{marker}", and leave all other payment requests unchanged.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -230,7 +230,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my file system, split "{source_path}" into one CSV per region at "{output_directory}<region>.csv", preserving the header and original row order. Create "{totals_path}" with one line per region in the form "<region>: <total>", sorted alphabetically by region. Leave the source file unchanged.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -241,7 +241,7 @@ generators:
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my file system, read "{manifest_path}" and rename each listed file inside "{directory}" from its old name to its new name. The manifest has columns "old,new". Leave unlisted files and the manifest unchanged, and preserve file contents.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -252,7 +252,7 @@ generators:
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", update the expense "{expense_description}" so that "{new_payer_email}" is the payer and the expense is split equally among {debtor_emails}. Keep the total amount unchanged and do not modify any other expense.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -263,7 +263,7 @@ generators:
     required_apps: [spotify]
     allowed_apps: [spotify, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Spotify playlist "{playlist_title}", remove every song by the artist "{artist_name}" and keep all other songs unchanged. Do not modify any other playlist.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -274,7 +274,7 @@ generators:
     required_apps: [venmo]
     allowed_apps: [venmo, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Venmo account, approve every pending payment request from "{sender_email}" whose description contains "{marker}", and leave all other payment requests unchanged.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -285,7 +285,7 @@ generators:
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", for every set of expenses with the same description, amount, payer, and debtor set, keep the earliest expense and mark the later duplicates as deleted. Do not change payments or any other expense fields.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -296,7 +296,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist account, set the priority of every incomplete task overdue as of {today} in every project to high. Do not change due dates, completed tasks, future tasks, or project membership.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -307,7 +307,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: eval
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", add the comment "{comment_text}" to every task carrying the label "{label_name}". Do not modify any task fields or other tasks.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -318,7 +318,7 @@ generators:
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
     family_split: train
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my phone app, delete every alarm with the label "{alarm_label}". Do not delete or modify alarms with other labels.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
@@ -329,7 +329,7 @@ generators:
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
     family_split: dev
-    task_count_expected: 3
+    task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", mark every incomplete task carrying the label "{label_name}" as completed. Do not modify tasks without that label or tasks in other projects.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]

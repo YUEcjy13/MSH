@@ -36,8 +36,9 @@ class Lf4a7c2d(BaseTaskGenerator):
         data: TaskData,
     ) -> Iterator[SetupResult]:
         """Create two duplicate-content groups and a unique decoy."""
-        directory = "~/dedupe/"
-        report_path = "~/dedupe/report.txt"
+        suffix = random.randint(1000, 9999)
+        directory = f"~/dedupe_{suffix}/"
+        report_path = f"{directory}report.txt"
         file_system_user = models.file_system.User.find_from(main_user)
         if file_system_user is None:
             yield Fail(1)

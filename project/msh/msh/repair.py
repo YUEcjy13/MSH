@@ -63,7 +63,7 @@ class Repairer:
                  random_level: bool = False, random_seed: int = 20261214,
                  selection: str = "kappa", harness_suffix: str = "",
                  teaching_version: TeachingVersion | None = None,
-                 help_teacher=None):
+                 help_teacher=None, model_name: str | None = None):
         self.teaching_version = teaching_version or TeachingVersion()
         self.teacher = teacher
         self.help_teacher = help_teacher or teacher
@@ -80,6 +80,9 @@ class Repairer:
         self.selection = selection
         self.rng = random.Random(random_seed)
         self.agent = ReactCodeAgent(max_steps=max_steps, harness_suffix=harness_suffix)
+        # Continuations must use the same student alias as helped sampling;
+        # otherwise Stage C silently verifies theta1 repairs with theta0.
+        self.model_name = model_name
 
     def _teacher_usage(self) -> dict:
         out = self.teacher.meter.as_dict()
@@ -87,6 +90,25 @@ class Repairer:
             out = dict(out)
             out["help_teacher"] = self.help_teacher.meter.as_dict()
         return out
+
+    def _usage_mark(self) -> dict:
+        return self._teacher_usage()
+
+    @staticmethod
+    def _usage_delta(after: dict, before: dict) -> dict:
+        """Subtract two cumulative meter snapshots (per repair, not per run)."""
+        def subtract(current, prior):
+            if isinstance(current, dict):
+                prior = prior if isinstance(prior, dict) else {}
+                return {key: subtract(value, prior.get(key, 0))
+                        for key, value in current.items()}
+            if isinstance(current, (int, float)) and isinstance(prior, (int, float)):
+                return current - prior
+            return current
+        return subtract(after, before)
+
+    def _teacher_usage_delta(self, mark: dict) -> dict:
+        return self._usage_delta(self._teacher_usage(), mark)
 
     # -----------------------------------------------------------------
     def _context(self, traj: Trajectory, k: int) -> tuple[list[dict], str]:
@@ -135,6 +157,7 @@ class Repairer:
         ``partial`` continuation for the next iteration.
         """
         t0 = time.perf_counter()
+        usage_mark = self._usage_mark()
         self._log(t0, f"start {traj.task_id} steps={len(traj.steps)} force={force}")
         res = RepairResult(task_id=traj.task_id, status="error")
         msgs0, instruction = self._context(traj, 0)
@@ -155,7 +178,8 @@ class Repairer:
                 st = teacher_step(c.step, c)
                 if not st.code:
                     continue
-                est = estimate_q(traj, c.step, st, n=self.n, max_steps=self._budget(c.step), pool=pool)
+                est = estimate_q(traj, c.step, st, n=self.n, max_steps=self._budget(c.step), pool=pool,
+                           model_name=self.model_name)
                 self._log(t0, f"candidate k={c.step} q={est.q:.2f} n={est.n}")
                 res.candidates_tried.append({"step": c.step, "category": c.category, "error": c.error, "q": est.q, "n": est.n})
                 if force:
@@ -187,6 +211,10 @@ class Repairer:
                 if first_ok is not None and level > first_ok + self.extra_levels:
                     break
                 if level == 4:
+                    # L4 is the teacher's reference-derived action, not a
+                    # hidden help string in the prompt.  It is environment-
+                    # verified and is the top rung of the defined ladder; keep
+                    # audit_ok=True so it is not misclassified as a text leak.
                     acts, ests = [teacher_step(k, chosen)], [est4]
                     hi = None
                     lr = LevelResult(4, None, True, 1, 0)
@@ -204,7 +232,8 @@ class Repairer:
                         if not st.code:
                             continue
                         acts.append(st)
-                        ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool))
+                        ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool,
+                                           model_name=self.model_name))
                     lr.n_sampled = self.m
                 lr.q_values = [e.q for e in ests]
                 self._log(t0, f"level L{level} q={lr.q_values} audit_ok={lr.audit_ok}")
@@ -259,7 +288,7 @@ class Repairer:
             res.chosen_level, res.spliced = level, spliced.to_json()
             return res
         finally:
-            res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage()}
+            res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage_delta(usage_mark)}
 
     def repair_iterative(self, traj: Trajectory, max_fix: int = 3) -> RepairResult:
         """Iterative repair for multi-step failures (v0.3.1 §4.7).
@@ -271,6 +300,7 @@ class Repairer:
         forced step and its kappa.
         """
         t0 = time.perf_counter()
+        usage_mark = self._usage_mark()
         current = traj
         iterations: list[dict] = []
         last: RepairResult | None = None
@@ -280,12 +310,12 @@ class Repairer:
             if res.status == "repaired":
                 res.iterations = iterations
                 res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                            "teacher": self._teacher_usage()}
+                            "teacher": self._teacher_usage_delta(usage_mark)}
                 return res
             if res.status not in ("multi_step", "partial"):
                 res.iterations = iterations
                 res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                            "teacher": self._teacher_usage()}
+                            "teacher": self._teacher_usage_delta(usage_mark)}
                 return res
             if res.status == "multi_step":
                 # No candidate reached beta; force the earliest candidate.
@@ -294,7 +324,7 @@ class Repairer:
             if res.status not in ("repaired", "partial") or res.spliced is None:
                 res.iterations = iterations
                 res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                            "teacher": self._teacher_usage()}
+                            "teacher": self._teacher_usage_delta(usage_mark)}
                 return res
             meta = res.spliced.get("meta", {})
             iterations.append({
@@ -308,18 +338,18 @@ class Repairer:
             if res.status == "repaired":
                 res.iterations = iterations
                 res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                            "teacher": self._teacher_usage()}
+                            "teacher": self._teacher_usage_delta(usage_mark)}
                 return res
             current = Trajectory.from_json(res.spliced)
             if current.success:
                 res.status = "repaired"
                 res.iterations = iterations
                 res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                            "teacher": self._teacher_usage()}
+                            "teacher": self._teacher_usage_delta(usage_mark)}
                 return res
         if last is not None:
             last.status = "multi_step"
             last.iterations = iterations
             last.cost = {"wall_seconds": round(time.perf_counter() - t0, 1),
-                         "teacher": self._teacher_usage()}
+                         "teacher": self._teacher_usage_delta(usage_mark)}
         return last if last is not None else RepairResult(task_id=traj.task_id, status="error")
