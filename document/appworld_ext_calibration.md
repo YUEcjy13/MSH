@@ -126,7 +126,7 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 
 第三批学生 **3/5**；教师 **5/5**。这是 1 条/族 smoke，不能作为族级难度结论。
 
-监控问题：作业在 gpuB 排队时间超过 monitor 的 30 分钟有效期，monitor 先过期，作业随后才启动；结果文件完整落盘，不是作业失败。
+监控问题：作业在 gpuB 排队时间超过 monitor 的 30 分钟有效期，monitor 先过期，作业随后才启动；结果文件完整落盘，不是作业失败。另发现本集群 `squeue -h -j <id>` 仍会打印 `JOBID ...` 表头，`while [ -n "$(squeue ...)" ]` 会在作业结束后继续空转；等待循环必须过滤 `JOBID` 或改用 `scontrol show job`。
 
 ### 3.3 第四批 10 族的 teacher/student smoke
 
