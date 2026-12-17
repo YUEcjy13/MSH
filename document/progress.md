@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-17（项目快照上传 GitHub）
+
+- 新建根 `README.md` 和 `.gitignore`，只上传代码、文档、配置和小型审计清单；不上传模型、数据、envs、runs、adapter、PDF、`.env` 和 `.ssh`。
+- GitHub SSH 新密钥为项目内 `.ssh/msh_github_ed25519`（ed25519，已 gitignore）；旧 2048-bit RSA 不再使用。
+- 已推送到 `git@github.com:YUEcjy13/MSH.git`，分支 `main`，commit `d544a11`，共 218 个 tracked files，约 2.1M。
+- B 线上游 repo 不整包上传；自定义 generator 复制到 `extension/appworld-dev/custom_generators/` 供远端审阅。
+- 远端仓库用于另一台开发机上的模型审阅代码和实验设计，不包含可运行数据/权重。
+
 ### 2026-12-17（低风险清理 A）
 
 - 用户确认只清理低风险 A 层；未动 `runs/full`、`runs/sft`、`data/full`、`dataset/appworld`、模型、envs、官方参考数据和 invalid 证据。

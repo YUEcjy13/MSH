@@ -61,3 +61,7 @@ experiments/outputs/
 project/artifacts/
 
 extension/appworld-dev/repo/
+
+envs/
+
+extension/appworld-dev/logs/
