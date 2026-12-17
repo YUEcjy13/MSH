@@ -39,7 +39,11 @@
         0
       ],
       "semantic_family": "simple_note_tag_edit",
-      "transfer_ok": true
+      "transfer_ok": true,
+      "capability_primary": "conditional_batch_update",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "5e3a9d2": {
       "difficulty_label": "medium",
@@ -56,11 +60,15 @@
         0
       ],
       "semantic_family": "simple_note_archive_index",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "multi_stage_derived_object",
+      "capability_secondary": [
+        "conditional_batch_update"
+      ]
     },
     "7b2d9f1": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_val",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -73,7 +81,12 @@
         0
       ],
       "semantic_family": "simple_note_cross_app_backup",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "cross_app_consistency",
+      "capability_secondary": [
+        "state_management",
+        "derived_file"
+      ]
     },
     "9a1c4e2": {
       "difficulty_label": "easy",
@@ -90,11 +103,15 @@
         0
       ],
       "semantic_family": "simple_note_tag_edit",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_batch_update",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "e1a7c3d": {
       "difficulty_label": "easy",
-      "evaluation_role": "ext_train",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         1,
@@ -107,11 +124,15 @@
         0
       ],
       "semantic_family": "todoist_section_edit",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_batch_update",
+      "capability_secondary": [
+        "entity_scope"
+      ]
     },
     "e2f4b8a": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         2,
@@ -124,11 +145,15 @@
         0
       ],
       "semantic_family": "file_system_inbox_index",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "file_organization_index",
+      "capability_secondary": [
+        "data_transform"
+      ]
     },
     "f3b7d2a": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         2,
@@ -141,11 +166,15 @@
         0
       ],
       "semantic_family": "file_system_dated_archive",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "temporal_file_archive",
+      "capability_secondary": [
+        "derived_index"
+      ]
     },
     "f4a7c2d": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -158,11 +187,15 @@
         1
       ],
       "semantic_family": "file_system_content_dedupe",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "data_dedup",
+      "capability_secondary": [
+        "data_transform"
+      ]
     },
     "f5c8a3d": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -175,11 +208,16 @@
         0
       ],
       "semantic_family": "file_system_csv_transform",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "data_transform_numeric",
+      "capability_secondary": [
+        "data_transform",
+        "numeric"
+      ]
     },
     "f6d9b4e": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -192,7 +230,11 @@
         0
       ],
       "semantic_family": "file_system_manifest_rename",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "cross_file_mapping",
+      "capability_secondary": [
+        "data_transform"
+      ]
     },
     "f8c2e5b": {
       "difficulty_label": "hard",
@@ -209,11 +251,16 @@
         2
       ],
       "semantic_family": "file_system_recovery",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "recovery_idempotency",
+      "capability_secondary": [
+        "multi_stage_planning",
+        "state_management"
+      ]
     },
     "h1b6e2f": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -226,11 +273,16 @@
         1
       ],
       "semantic_family": "todoist_note_export",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "cross_app_export_state",
+      "capability_secondary": [
+        "multi_stage_planning",
+        "state_management"
+      ]
     },
     "h2d8a4c": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -243,7 +295,11 @@
         1
       ],
       "semantic_family": "splitwise_optimal_settlement",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "numeric_optimization",
+      "capability_secondary": [
+        "ledger_reasoning"
+      ]
     },
     "m1c9d5e": {
       "difficulty_label": "medium",
@@ -260,11 +316,15 @@
         0
       ],
       "semantic_family": "todoist_conditional_label",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_label_update",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "p3c6e9a": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         1,
@@ -277,11 +337,15 @@
         1
       ],
       "semantic_family": "phone_alarm_conflict",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "temporal_constraint",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "p4d8f1c": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -294,11 +358,15 @@
         1
       ],
       "semantic_family": "phone_contact_merge",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "entity_resolution",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "p6b3d8f": {
       "difficulty_label": "easy",
-      "evaluation_role": "ext_train",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         1,
@@ -311,11 +379,15 @@
         0
       ],
       "semantic_family": "phone_alarm_delete",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "entity_filter_delete",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "q1c4e7f": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -328,11 +400,15 @@
         0
       ],
       "semantic_family": "spotify_playlist_merge",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "set_merge",
+      "capability_secondary": [
+        "data_transform"
+      ]
     },
     "q2b7e4c": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         2,
@@ -345,11 +421,15 @@
         0
       ],
       "semantic_family": "spotify_artist_cleanup",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "entity_filter",
+      "capability_secondary": [
+        "data_transform"
+      ]
     },
     "s6d9a3f": {
       "difficulty_label": "hard",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -362,11 +442,15 @@
         0
       ],
       "semantic_family": "splitwise_refund",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "numeric_refund",
+      "capability_secondary": [
+        "ledger_reasoning"
+      ]
     },
     "s7b3d6e": {
       "difficulty_label": "hard",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         2,
@@ -379,11 +463,15 @@
         1
       ],
       "semantic_family": "splitwise_payment_dedupe",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "entity_dedup",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "s8e1f6a": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -396,11 +484,15 @@
         0
       ],
       "semantic_family": "splitwise_expense_correction",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "numeric_ledger_update",
+      "capability_secondary": [
+        "ledger_reasoning"
+      ]
     },
     "s9c2f7d": {
       "difficulty_label": "hard",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         2,
@@ -413,7 +505,12 @@
         1
       ],
       "semantic_family": "splitwise_expense_dedupe",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "entity_dedup",
+      "capability_secondary": [
+        "ledger_reasoning",
+        "state_management"
+      ]
     },
     "t1a4c7e": {
       "difficulty_label": "easy",
@@ -430,7 +527,11 @@
         0
       ],
       "semantic_family": "todoist_overdue_rollover",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "temporal_batch_update",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "t2d5e8a": {
       "difficulty_label": "medium",
@@ -447,7 +548,11 @@
         0
       ],
       "semantic_family": "todoist_priority_triage",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "temporal_priority",
+      "capability_secondary": [
+        "conditional_batch_update"
+      ]
     },
     "t3e8b5a": {
       "difficulty_label": "hard",
@@ -464,11 +569,15 @@
         1
       ],
       "semantic_family": "todoist_multiproject_triage",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "temporal_global_filter",
+      "capability_secondary": [
+        "conditional_batch_update"
+      ]
     },
     "t4f9c6b": {
       "difficulty_label": "medium",
-      "evaluation_role": "pilot_eval",
+      "evaluation_role": "ext_dev_sel",
       "final_eligible": false,
       "scores": [
         2,
@@ -481,11 +590,15 @@
         0
       ],
       "semantic_family": "todoist_task_comments",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_annotation",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "t5a2c7e": {
       "difficulty_label": "easy",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_dev_val",
       "final_eligible": false,
       "scores": [
         1,
@@ -498,7 +611,11 @@
         0
       ],
       "semantic_family": "todoist_complete_label",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_batch_update",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "v1e6c3a": {
       "difficulty_label": "medium",
@@ -515,11 +632,15 @@
         0
       ],
       "semantic_family": "venmo_request_deny",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_state_transition",
+      "capability_secondary": [
+        "state_management"
+      ]
     },
     "v2f7a2d": {
       "difficulty_label": "medium",
-      "evaluation_role": "ext_dev_sel",
+      "evaluation_role": "ext_train",
       "final_eligible": false,
       "scores": [
         2,
@@ -532,7 +653,11 @@
         0
       ],
       "semantic_family": "venmo_request_approval",
-      "transfer_ok": false
+      "transfer_ok": false,
+      "capability_primary": "conditional_state_transition",
+      "capability_secondary": [
+        "state_management"
+      ]
     }
   },
   "note": "Development-only semantic and difficulty metadata for the 9-family AppWorld extension pilot. Scores are 0-2 per dimension; they are a design-time rubric, not a substitute for model calibration."

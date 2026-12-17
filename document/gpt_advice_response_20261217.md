@@ -60,3 +60,19 @@ GPT 对 A 线统计功效的判断基本成立：dev_sel 30 题、单次 SD 约 
 - κ 的序列级 vs 每 token 口径尚未做实验对照。
 - L4 teacher-action supervision 的消融尚未做。
 - B 线 180 条版本的 30 族校准已完成（每族 1 条）：学生 12/30 = 40.0%（easy 3/6、medium 6/16、hard 3/8），教师 30/30；1 条/族仍不足以区分 medium/hard，完整校准待每族 3 条 × 2 seed。
+
+## 6. 第二轮 GPT 审查（AppWorld 0.2.0 Audit Plan）的处理
+
+| 问题 | 处理 |
+|---|---|
+| §3.1 的 48/66/66 与难度条数 60/72/72 不一致 | 以实际 manifest 重算：修正为 train 84、dev 90、eval 6；旧数字是 102 条版本与手工拷贝的残留 |
+| 学生失败数 17 与 12/30 不一致 | 改为 18；旧表是 13/30 版本 |
+| 训练池只有 8 族 / 48 条、只覆盖 4 个应用 | 重新划分：train 14 族 / 84 条，覆盖全部 7 个应用并含 7b/h1 两个跨应用族；dev 15 族 / 90 条（6 dev_val + 9 dev_sel）；eval 只保留 4c transfer 6 条 |
+| pilot_eval 占用 60 条内部开发 | 取消 pilot_eval 角色，改为 ext_train / ext_dev_val / ext_dev_sel；4c 单独 transfer |
+| 高风险 verifier | h2 已是整数分 + 零和子集 DP；m1 已有新标签不存在 guard；p4 已有 marker；s7/s9 题面明确重复键；f6 是线性映射；t3 增加第三个项目的逾期 decoy；p3 改为“与前一个 alarm 间隔 >15 分钟开新簇”；7b/f5/e2 只归一化末尾换行 |
+| 实例级检查不足 | 新增 `audit_b2_instances.py`：180/180 实例结构完整、目标列表非空、no-op 被拒绝 |
+| 版本/暴露不可追溯 | 新增 `b2_snapshot.json`（任务/评测哈希、AppWorld 与 MSH commit）和 `b2_exposure_ledger.json`（当前仅 calibration_smoke，无训练/选择暴露） |
+| 能力标签与跨应用缺口 | 增加 `capability_primary/secondary`；跨应用仍只有 2/30，明确列为 P1 缺口，不在本轮无证据批量生成 |
+| 完整校准 | 已提交 30 族 × 3 实例 × 2 rollout seed 的学生作业和 30 族 × 3 实例教师作业；结果写入 `appworld_ext_calibration.md` |
+
+仍未完成、不能宣称已完成：结构性不同的第二类合法替代解、h2 外部 oracle 交叉验证、独立 final 冻结、正式多轮等预算实验。完整校准若尚未跑完，文档会保留“进行中”标记，不把 30 条 smoke 冒充 180 条结论。

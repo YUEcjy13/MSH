@@ -10,7 +10,7 @@ from generate.tasks.task_generators.imports import *
 
 @BaseTaskGenerator.register("p3c6e9a")
 class Lp3c6e9a(BaseTaskGenerator):
-    """In my phone app, for the label "{alarm_label}", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels."""
+    """In my phone app, for the label "{alarm_label}", sort the enabled alarms by time and disable every alarm whose gap from the previous alarm is 15 minutes or less, keeping only the earliest alarm in each such cluster. A gap greater than 15 minutes starts a new cluster. Do not change alarms with other labels."""
 
     required_apps: tuple[str, ...] = ("phone",)
     allowed_apps: tuple[str, ...] = ("phone", "supervisor", "api_docs")
@@ -66,9 +66,10 @@ class Lp3c6e9a(BaseTaskGenerator):
             isolated_alarm_id=created_alarms[4][0],
         )
         data.instruction_template = (
-            'In my phone app, for the label "{alarm_label}", disable every enabled '
-            "alarm that is 15 minutes or less after another enabled alarm with the "
-            "same label, keeping only the earliest alarm in each cluster. Do not "
+            'In my phone app, for the label "{alarm_label}", sort the enabled alarms '
+            "by time and disable every alarm whose gap from the previous alarm is "
+            "15 minutes or less, keeping only the earliest alarm in each such "
+            "cluster. A gap greater than 15 minutes starts a new cluster. Do not "
             "change alarms with other labels."
         )
         yield Pass()
@@ -91,20 +92,17 @@ class Lp3c6e9a(BaseTaskGenerator):
             ],
             key=lambda alarm: alarm["time"],
         )
-        last_kept = None
-        last_minutes = None
+        previous_minutes = None
         for alarm in labeled:
             hour, minute = [int(part) for part in alarm["time"].split(":")]
             minutes = hour * 60 + minute
-            if last_minutes is not None and minutes - last_minutes <= 15:
+            if previous_minutes is not None and minutes - previous_minutes <= 15:
                 apis.phone.update_alarm(
                     alarm_id=alarm["alarm_id"],
                     enabled=False,
                     access_token=access_token,
                 )
-            else:
-                last_kept = alarm["alarm_id"]
-                last_minutes = minutes
+            previous_minutes = minutes
         return None
 
     def evaluation(

@@ -20,7 +20,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_note_backup.py
     required_apps: [file_system, simple_note]
     allowed_apps: [file_system, simple_note, supervisor, api_docs]
-    family_split: dev
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       For every Simple Note tagged "{source_tag}", save a backup at "{backup_directory}<note_id>.txt" with its title on the first line and content on the following lines, then unpin the note. Do not modify any other note or file.
@@ -53,7 +53,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_todoist_rename.py
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
-    family_split: train
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", append "{suffix}" to the title of every incomplete task in the "{section_name}" section. Do not modify completed tasks, tasks in other sections, or tasks in other projects.
@@ -86,7 +86,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_todoist_export.py
     required_apps: [simple_note, todoist]
     allowed_apps: [simple_note, todoist, supervisor, api_docs]
-    family_split: eval
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", create a Simple Note titled "{note_title}" whose content is a markdown checklist with one line per incomplete task in the format "- [ ] <task_title>", sorted by title. Then mark exactly those tasks as completed. Do not modify other notes or tasks in other projects.
@@ -97,7 +97,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_splitwise_settle.py
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       Settle all outstanding balances in my Splitwise group "{group_name}" using the minimum possible number of payments so that every member's net balance becomes zero. Use "{payment_description}" as the payment description. Do not add, edit, or delete expenses.
@@ -130,10 +130,10 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_phone_alarm_conflict.py
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
-    family_split: dev
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
-      In my phone app, for the label "{alarm_label}", disable every enabled alarm that is 15 minutes or less after another enabled alarm with the same label, keeping only the earliest alarm in each cluster. Do not change alarms with other labels.
+      In my phone app, for the label "{alarm_label}", sort the enabled alarms by time and disable every alarm whose gap from the previous alarm is 15 minutes or less, keeping only the earliest alarm in each such cluster. A gap greater than 15 minutes starts a new cluster. Do not change alarms with other labels.
     official_code_checks: [validate_setup_code, validate_solution_code, validate_evaluation_code]
     negative_case_script: scripts/negative_verifier_phone_alarm_conflict.py
     negative_case_count: 6
@@ -141,7 +141,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_phone_contact_merge.py
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       For every group of phone contacts with the same first and last name whose relationships include "{merge_tag}", keep the contact with the smallest contact ID, replace its relationships with the sorted union of all relationships in that group, and delete the other contacts. Leave all other contacts unchanged.
@@ -163,7 +163,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_splitwise_refund.py
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
-    family_split: eval
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", find the expense "{expense_description}" and record a 50% refund by paying each debtor back half of their share. Use "Refund: {expense_description}" as the payment description. Do not add, edit, or delete expenses.
@@ -185,7 +185,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_file_dedupe.py
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
-    family_split: dev
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my file system, inspect the files directly inside "{directory}". For every set of files with identical content, keep the file with the lexicographically smallest filename and delete the others. Create "{report_path}" with one line per group in the form "<kept>: <removed1>, <removed2>", sorted by kept filename. Leave files with unique content unchanged.
@@ -207,7 +207,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_spotify_merge.py
     required_apps: [spotify]
     allowed_apps: [spotify, supervisor, api_docs]
-    family_split: eval
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my Spotify playlist library, merge the playlist "{source_title}" into "{target_title}" by adding every song from the source that is not already in the target, then delete the source playlist. Do not change any other playlist.
@@ -229,7 +229,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_file_csv_split.py
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my file system, split "{source_path}" into one CSV per region at "{output_directory}<region>.csv", preserving the header and original row order. Create "{totals_path}" with one line per region in the form "<region>: <total>", sorted alphabetically by region. Leave the source file unchanged.
@@ -240,7 +240,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_file_manifest_rename.py
     required_apps: [file_system]
     allowed_apps: [file_system, supervisor, api_docs]
-    family_split: eval
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my file system, read "{manifest_path}" and rename each listed file inside "{directory}" from its old name to its new name. The manifest has columns "old,new". Leave unlisted files and the manifest unchanged, and preserve file contents.
@@ -251,7 +251,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_splitwise_expense_correct.py
     required_apps: [splitwise]
     allowed_apps: [splitwise, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my Splitwise group "{group_name}", update the expense "{expense_description}" so that "{new_payer_email}" is the payer and the expense is split equally among {debtor_emails}. Keep the total amount unchanged and do not modify any other expense.
@@ -262,7 +262,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_spotify_artist_cleanup.py
     required_apps: [spotify]
     allowed_apps: [spotify, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my Spotify playlist "{playlist_title}", remove every song by the artist "{artist_name}" and keep all other songs unchanged. Do not modify any other playlist.
@@ -273,7 +273,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_venmo_request_approve.py
     required_apps: [venmo]
     allowed_apps: [venmo, supervisor, api_docs]
-    family_split: dev
+    family_split: train
     task_count_expected: 6
     instruction_template: >-
       In my Venmo account, approve every pending payment request from "{sender_email}" whose description contains "{marker}", and leave all other payment requests unchanged.
@@ -306,7 +306,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_todoist_comment.py
     required_apps: [todoist]
     allowed_apps: [todoist, supervisor, api_docs]
-    family_split: eval
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my Todoist project "{project_name}", add the comment "{comment_text}" to every task carrying the label "{label_name}". Do not modify any task fields or other tasks.
@@ -317,7 +317,7 @@ generators:
     source: repo/generate/tasks/task_generators/msh_dev_phone_alarm_delete.py
     required_apps: [phone]
     allowed_apps: [phone, supervisor, api_docs]
-    family_split: train
+    family_split: dev
     task_count_expected: 6
     instruction_template: >-
       In my phone app, delete every alarm with the label "{alarm_label}". Do not delete or modify alarms with other labels.

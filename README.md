@@ -166,7 +166,7 @@ pilot 结果：
 | easy | 6 族 / 36 条 |
 | medium | 16 族 / 96 条 |
 | hard | 8 族 / 48 条 |
-| train / dev / eval | 8 / 11 / 11 族，48 / 66 / 66 条 |
+| train / dev / eval | 14 / 15 / 1 族，84 / 90 / 6 条 |
 
 质量审计：
 
@@ -177,6 +177,7 @@ generator audit: errors=[]
 semantic/difficulty audit: errors=[]
 reference solution audit: 180/180 errors=[]
 diversity audit: instruction_unique=167/180; initial_state=180/180; errors=[]
+instance no-op: 180/180 rejected
 ```
 
 主要新增能力包括：Todoist 任务/日期/标签/评论维护、跨项目逾期、文件系统归档/CSV 变换/内容去重/恢复、手机闹钟/联系人、Splitwise 结算/退款/支出更正/去重、Spotify 播放列表合并与歌手清理、Venmo 条件支付请求。
@@ -198,6 +199,9 @@ extension/appworld-dev/manifests/custom_generator_audit.json
 extension/appworld-dev/manifests/semantic_family_audit.json
 extension/appworld-dev/manifests/reference_solution_audit.json
 extension/appworld-dev/manifests/b2_diversity_audit.json
+extension/appworld-dev/manifests/b2_instance_audit.json
+extension/appworld-dev/manifests/b2_snapshot.json
+extension/appworld-dev/manifests/b2_exposure_ledger.json
 ```
 
 ### 4.4 小规模学生/教师校准

@@ -468,7 +468,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 逐条核对 `document/GPT-advice/analysis_2026-12-17.md`：H1、H2、H4、H5、M1、M11、M13、M14 属实并修复；H3（L4 audit_ok）是方法定义的高档帮助，不是 prompt 泄漏，保留并说明；κ 按 token 归一化与方法文档一致，列为 RQ1 消融而不是代码 bug。
 - A 线代码：路由用簇 ID（catalog evidence 映射）；续写 worker 传模型 alias；Q 分母计入超时/崩溃；harness 绑定到 train backend；replay 应用同一个 obs hook；SFT 标签补 `<|im_end|>` 并避免 few-shot 误匹配；教师 meter 改为每条 repair 的增量；pipeline 增加可选 dev_sel 配对接受钩子。新增回归测试，`pytest` 84 passed / 4 skipped。
 - B 线修复：s7 group 检查先取 Payment 变更；e2/f5 末尾换行容忍；5e 排序/分隔符写明；s6 四舍五入写明；t1/t2 改为专用项目；t3 只点名两个新建项目；所有受影响任务重新生成。
-- B 线扩量：全部 30 族统一为 6 条，共 180 条（train 48 / dev 66 / eval 66）。路径、标签、marker、标题等参数随机化后，指令唯一率 167/180 = 92.8%，初始状态哈希 180/180 唯一；新增 `scripts/audit_b2_diversity.py`。
+- B 线扩量：全部 30 族统一为 6 条，共 180 条；GPT 第二轮审查后重划角色为 train 84 / dev 90 / eval 6（14/15/1 族）。路径、标签、marker、标题等参数随机化后，指令唯一率 167/180 = 92.8%，初始状态哈希 180/180 唯一；新增 `scripts/audit_b2_diversity.py`、实例级 no-op 审计（180/180 拒绝）与 `b2_snapshot.json` / 暴露台账。
 - 参考解 180/180、split/generator/语义/参考解 API/多样性审计均 `errors=[]`；5 对高 API 重叠中 4 对同 split，4c/9a 为显式 transfer。
 - 已提交并推送到 GitHub `main`，commit `72fab27`（GPT 审查修复与 180 条数据）。
 - 文档：新增 `document/gpt_advice_response_20261217.md`；`appworld_ext.md`、`README.md` 更新到 180 条。30 族各 1 条校准完成：学生 12/30 = 40.0%（easy 3/6、medium 6/16、hard 3/8），教师 30/30；7b 首次失败为末尾换行误拒，修复后重跑成功。1 条/族无法区分 medium/hard。
@@ -477,7 +477,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 - 新增最后 10 族，当前 **30 族 / 102 条**：`f5c8a3d` CSV 分 region + 汇总、`f6d9b4e` manifest 重命名、`s8e1f6a` Splitwise 支出更正、`q2b7e4c` Spotify 歌手清理、`v2f7a2d` Venmo 条件批准、`s9c2f7d` Splitwise 复合键去重、`t3e8b5a` Todoist 跨项目逾期、`t4f9c6b` Todoist 标签评论、`p6b3d8f` 手机标签闹钟删除、`t5a2c7e` Todoist 标签完成。
 - 难度分布：easy 6 族/24 条、medium 16 族/54 条、hard 8 族/24 条；split 为 train 8 族/30 条、dev 11 族/36 条、eval 11 族/36 条。
-- 冻结前做 split 难度再平衡：s7/s9 转 dev，t3 转 train，f5/f6/t4 转 eval；最终 train easy/medium/hard = 15/9/6，dev = 3/27/6，eval = 6/18/12，避免 dev 无 hard、eval 过难。
+- GPT 审查后重划角色：train 14 族/84 条（12/48/24，覆盖 7 个应用、含 7b/h1 跨应用），dev 15 族/90 条（6 dev_val + 9 dev_sel），eval 仅 4c transfer 6 条。
 - 最后 10 族均 3 条实例，参考解、no-op、5 个负例、1 个合法替代解通过；p6 初版只有 4 个负例，补 `relabel_decoy` 后达到 5 个并重跑通过。
 - 30 族全量审计：`validation_passed=102/102`，split/generator/语义/参考解 API 均 `errors=[]`；语义审计仅保留 4c 的显式 transfer warning。
 - 淘汰记录：p5 闹钟时刻平移、f7 文件压缩、q3 Spotify liked 清理均因 setup/verifier 不稳定移除，未进入统计。

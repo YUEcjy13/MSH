@@ -42,7 +42,7 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 | Qwen3-4B | 12/30 | 40.0% | 3/6 = 50.0% | 6/16 = 37.5% | 3/8 = 37.5% |
 | DeepSeek-V4.1-Flash | 30/30 | 100% | 6/6 | 16/16 | 8/8 |
 
-学生失败 17 条，全部 `stop_reason=completed`：不是不会调用 `complete_task`，而是状态副作用、目标集合、排序/格式或计算错误。教师唯一一次失败是 7b 的末尾换行误拒；修复 verifier 后重跑成功（12 步）。
+学生失败 18 条，全部 `stop_reason=completed`：不是不会调用 `complete_task`，而是状态副作用、目标集合、排序/格式或计算错误。教师唯一一次失败是 7b 的末尾换行误拒；修复 verifier 后重跑成功（12 步）。
 
 ## 3. 逐族结果
 
@@ -100,7 +100,7 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 
 1. 每族 3 条 × 2 个训练/采样 seed（180 条学生）后，再比较难度层成功率；仍不用于 MSH 结论。
 2. 对 h2、5e、f3、e2 等失败族做逐步失败类型标注（定位、API 选择、状态副作用、计算、提前完成）。
-3. 教师对 h2 放宽步数到 35，确认是“不会”还是“步数不够”。
+3. h2 在当前 25 步预算内 14 步成功；仅对失败实例做补充步数诊断，不把单次失败当作能力上限。
 4. 只有在失败类型和难度校准稳定后，才决定是否调整 `family_metadata.json` 的 difficulty_label；任何调整同步 task metadata 和 `document/appworld_ext.md`。
 5. 180 条模板池已生成；下一步只用池外新族构建 final，不再在现有池上无证据加条数。
 

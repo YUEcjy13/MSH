@@ -88,13 +88,13 @@ venmo
 
 split 采用族级分配，当前扩展池内部分为：
 
-| split | 族数 | 实例数 | 用途 |
+| split | 族数 | 实例数 | 角色 |
 |---|---:|---:|---|
-| train | 8 | 48 | ext_train；只用于 SFT / 诊断 / 教学 |
-| dev | 11 | 66 | 7b 为 ext_dev_val；其余 10 族为 ext_dev_sel |
-| eval | 11 | 66 | 10 族为 pilot_eval；4c 为 pilot_transfer_eval |
+| train | 14 | 84 | 全部 ext_train；用于 SFT / 诊断 / 教学 |
+| dev | 15 | 90 | 6 族 ext_dev_val（教学验证）+ 9 族 ext_dev_sel（选择/接受） |
+| eval | 1 | 6 | 4c 的 pilot_transfer_eval，仅作迁移诊断 |
 
-按 easy/medium/hard 的条数，train = 30/18/12，dev = 6/54/12，eval = 12/36/24。族级 split 不变；这是冻结前按难度做的再平衡，详见 §3.8。
+按 easy/medium/hard 的条数，train = 12/48/24，dev = 18/48/24，eval = 0/0/6。训练池覆盖全部 7 个应用，并包含 7b、h1 两个跨应用族；不再只训练四种应用。
 
 > 这里的 `train/dev/eval` 是扩展池的内部划分，不是官方 split；`eval` 也不是最终论文测试集。最终扩展测试集在方法锁定后单独构建并冻结。
 
@@ -104,33 +104,33 @@ split 采用族级分配，当前扩展池内部分为：
 |---|---|---|---|---|---|
 | `9a1c4e2` | easy | train | simple_note | 给所有带来源标签的笔记追加归档标签并取消置顶 | 条件过滤、批量更新、负作用检查 |
 | `4c8e2a7` | easy | eval (transfer) | simple_note | 只对“置顶且带来源标签”的笔记替换标签并取消置顶 | 复合条件、unpinned decoy；与 9a1c4e2 同语义族，仅作迁移型 eval |
-| `e1a7c3d` | easy | train | todoist | 重命名项目中某个分区的全部未完成任务 | 项目/分区定位、批量标题更新 |
-| `7b2d9f1` | medium | dev | simple_note + file_system | 把带标签的笔记备份为文件并取消置顶 | 跨应用读取/写入、精确文件内容 |
+| `e1a7c3d` | easy | dev | todoist | 重命名项目中某个分区的全部未完成任务 | 项目/分区定位、批量标题更新 |
+| `7b2d9f1` | medium | train | simple_note + file_system | 把带标签的笔记备份为文件并取消置顶 | 跨应用读取/写入、精确文件内容 |
 | `5e3a9d2` | medium | train | simple_note | 给未置顶笔记追加归档行并创建索引笔记 | 多阶段更新 + 派生对象 |
 | `e2f4b8a` | medium | dev | file_system | 把收件箱散落文件按扩展名归档，并生成排序索引 | 目录遍历、移动、派生文件 |
 | `m1c9d5e` | medium | dev | todoist | 给项目中带来源标签的未完成任务加新标签并升为高优先级 | 条件过滤、标签创建、批量更新 |
-| `h1b6e2f` | hard | eval | todoist + simple_note | 把项目未完成任务导出为 Simple Note 清单，再批量标记完成 | 跨应用、派生笔记、状态更新 |
-| `h2d8a4c` | hard | eval | splitwise | 结算群组所有未清余额，使每个成员净余额归零 | 账本理解、净额计算、精确最少支付 |
+| `h1b6e2f` | hard | train | todoist + simple_note | 把项目未完成任务导出为 Simple Note 清单，再批量标记完成 | 跨应用、派生笔记、状态更新 |
+| `h2d8a4c` | hard | dev | splitwise | 结算群组所有未清余额，使每个成员净余额归零 | 账本理解、净额计算、精确最少支付 |
 | `t1a4c7e` | easy | train | todoist | 把项目中逾期未完成任务滚动到今天并升为高优先级 | 时间比较、批量状态更新 |
 | `f3b7d2a` | medium | dev | file_system | 按文件名日期把日志归档到年份目录并生成索引 | 时间解析、目录移动、索引 |
-| `p3c6e9a` | medium | dev | phone | 解决同一标签下 15 分钟内的闹钟冲突 | 时间聚类、约束判断、状态更新 |
-| `p4d8f1c` | hard | eval | phone | 按姓名合并重复联系人并合并关系标签 | 实体关联、冲突合并 |
+| `p3c6e9a` | medium | train | phone | 解决同一标签下 15 分钟内的闹钟冲突 | 时间聚类、约束判断、状态更新 |
+| `p4d8f1c` | hard | dev | phone | 按姓名合并重复联系人并合并关系标签 | 实体关联、冲突合并 |
 | `f8c2e5b` | hard | train | file_system | 从中断的归档状态恢复：补齐移动、重建清单、删 staging | 异常恢复、状态一致性 |
-| `s6d9a3f` | hard | eval | splitwise | 读取一笔支出并按份额记录 50% 退款 | 数值计算、分摊、支付记录 |
+| `s6d9a3f` | hard | train | splitwise | 读取一笔支出并按份额记录 50% 退款 | 数值计算、分摊、支付记录 |
 | `t2d5e8a` | medium | train | todoist | 把截止日窗口内未完成任务升为高优先级 | 时间过滤、优先级更新 |
-| `f4a7c2d` | medium | dev | file_system | 按文件内容去重并生成删除报告 | 内容比较、集合去重 |
+| `f4a7c2d` | medium | train | file_system | 按文件内容去重并生成删除报告 | 内容比较、集合去重 |
 | `s7b3d6e` | hard | dev | splitwise | 清理同付款人/收款人/金额/描述的重复支付 | 实体去重、软删除 |
-| `q1c4e7f` | medium | eval | spotify | 合并两个播放列表并删除源播放列表 | 集合合并、去重、删除 |
+| `q1c4e7f` | medium | train | spotify | 合并两个播放列表并删除源播放列表 | 集合合并、去重、删除 |
 | `v1e6c3a` | medium | dev | venmo | 拒绝指定发送者且描述含标记的待处理请求 | 条件过滤、请求状态 |
-| `f5c8a3d` | medium | eval | file_system | 按 region 拆分 CSV 并生成各 region 数值汇总 | CSV 解析、保序分组、数值汇总 |
-| `f6d9b4e` | medium | eval | file_system | 按 manifest 的 old→new 映射重命名文件 | 跨文件引用、精确映射、保留内容 |
-| `s8e1f6a` | medium | eval | splitwise | 更正一笔支出的付款人与等额分摊成员，总额不变 | 账本更新、成员集合、金额一致性 |
-| `q2b7e4c` | medium | eval | spotify | 删除播放列表中指定歌手的全部歌曲 | 实体过滤、批量删除、decoy 保留 |
-| `v2f7a2d` | medium | dev | venmo | 只批准指定发送者且描述含标记的待处理请求 | 条件过滤、请求状态、decoy 保留 |
+| `f5c8a3d` | medium | dev | file_system | 按 region 拆分 CSV 并生成各 region 数值汇总 | CSV 解析、保序分组、数值汇总 |
+| `f6d9b4e` | medium | train | file_system | 按 manifest 的 old→new 映射重命名文件 | 跨文件引用、精确映射、保留内容 |
+| `s8e1f6a` | medium | dev | splitwise | 更正一笔支出的付款人与等额分摊成员，总额不变 | 账本更新、成员集合、金额一致性 |
+| `q2b7e4c` | medium | dev | spotify | 删除播放列表中指定歌手的全部歌曲 | 实体过滤、批量删除、decoy 保留 |
+| `v2f7a2d` | medium | train | venmo | 只批准指定发送者且描述含标记的待处理请求 | 条件过滤、请求状态、decoy 保留 |
 | `s9c2f7d` | hard | dev | splitwise | 按描述/金额/付款人/债务人集合去重支出，保留最早一条 | 复合键去重、软删除、最早项判定 |
 | `t3e8b5a` | hard | train | todoist | 跨全部项目把截至今日已逾期的未完成任务升为高优先级 | 全局搜索、时间比较、跨项目状态更新 |
-| `t4f9c6b` | medium | eval | todoist | 给指定项目中带某标签的全部任务添加固定评论 | 标签过滤、评论对象、任务字段不变 |
-| `p6b3d8f` | easy | train | phone | 删除所有带指定标签的闹钟 | 精确过滤、批量删除、其他标签保留 |
+| `t4f9c6b` | medium | dev | todoist | 给指定项目中带某标签的全部任务添加固定评论 | 标签过滤、评论对象、任务字段不变 |
+| `p6b3d8f` | easy | dev | phone | 删除所有带指定标签的闹钟 | 精确过滤、批量删除、其他标签保留 |
 | `t5a2c7e` | easy | dev | todoist | 完成指定项目中带某标签的全部未完成任务 | 标签过滤、状态转移、decoy 保留 |
 
 > `5e3a9d2` 保持 difficulty 2/medium：它是多阶段操作，但不含数值计算或全局优化，不能仅凭“阶段多”标 hard。第二批已补入 p4、f8、s6，使 hard 达到 5 族；30 族扩展仍要优先补时间推理、数值约束、异常恢复等 hard 能力，而不是把 medium 族重标为 hard。
@@ -238,40 +238,40 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 |---|---:|---|---|---|
 | 9a1c4e2 | 6 | easy | simple_note_tag_edit | ext_train |
 | 4c8e2a7 | 7 | easy | simple_note_tag_edit | pilot_transfer_eval |
-| e1a7c3d | 5 | easy | todoist_section_edit | ext_train |
-| 7b2d9f1 | 9 | medium | simple_note_cross_app_backup | ext_dev_val |
+| e1a7c3d | 5 | easy | todoist_section_edit | ext_dev_sel |
+| 7b2d9f1 | 9 | medium | simple_note_cross_app_backup | ext_train |
 | 5e3a9d2 | 9 | medium | simple_note_archive_index | ext_train |
-| e2f4b8a | 9 | medium | file_system_inbox_index | ext_dev_sel |
+| e2f4b8a | 9 | medium | file_system_inbox_index | ext_dev_val |
 | m1c9d5e | 9 | medium | todoist_conditional_label | ext_dev_sel |
-| h1b6e2f | 12 | hard | todoist_note_export | pilot_eval |
-| h2d8a4c | 12 | hard | splitwise_optimal_settlement | pilot_eval |
+| h1b6e2f | 12 | hard | todoist_note_export | ext_train |
+| h2d8a4c | 12 | hard | splitwise_optimal_settlement | ext_dev_sel |
 | t1a4c7e | 7 | easy | todoist_overdue_rollover | ext_train |
-| f3b7d2a | 9 | medium | file_system_dated_archive | ext_dev_sel |
-| p3c6e9a | 11 | medium | phone_alarm_conflict | ext_dev_sel |
-| p4d8f1c | 12 | hard | phone_contact_merge | pilot_eval |
+| f3b7d2a | 9 | medium | file_system_dated_archive | ext_dev_val |
+| p3c6e9a | 11 | medium | phone_alarm_conflict | ext_train |
+| p4d8f1c | 12 | hard | phone_contact_merge | ext_dev_sel |
 | f8c2e5b | 13 | hard | file_system_recovery | ext_train |
-| s6d9a3f | 12 | hard | splitwise_refund | pilot_eval |
+| s6d9a3f | 12 | hard | splitwise_refund | ext_train |
 | t2d5e8a | 11 | medium | todoist_priority_triage | ext_train |
-| f4a7c2d | 11 | medium | file_system_content_dedupe | ext_dev_sel |
-| s7b3d6e | 13 | hard | splitwise_payment_dedupe | ext_dev_sel |
-| q1c4e7f | 11 | medium | spotify_playlist_merge | pilot_eval |
+| f4a7c2d | 11 | medium | file_system_content_dedupe | ext_train |
+| s7b3d6e | 13 | hard | splitwise_payment_dedupe | ext_dev_val |
+| q1c4e7f | 11 | medium | spotify_playlist_merge | ext_train |
 | v1e6c3a | 8 | medium | venmo_request_deny | ext_dev_sel |
-| f5c8a3d | 11 | medium | file_system_csv_transform | pilot_eval |
-| f6d9b4e | 9 | medium | file_system_manifest_rename | pilot_eval |
-| s8e1f6a | 11 | medium | splitwise_expense_correction | pilot_eval |
-| q2b7e4c | 10 | medium | spotify_artist_cleanup | pilot_eval |
-| v2f7a2d | 10 | medium | venmo_request_approval | ext_dev_sel |
-| s9c2f7d | 13 | hard | splitwise_expense_dedupe | ext_dev_sel |
+| f5c8a3d | 11 | medium | file_system_csv_transform | ext_dev_sel |
+| f6d9b4e | 9 | medium | file_system_manifest_rename | ext_train |
+| s8e1f6a | 11 | medium | splitwise_expense_correction | ext_dev_sel |
+| q2b7e4c | 10 | medium | spotify_artist_cleanup | ext_dev_val |
+| v2f7a2d | 10 | medium | venmo_request_approval | ext_train |
+| s9c2f7d | 13 | hard | splitwise_expense_dedupe | ext_dev_val |
 | t3e8b5a | 12 | hard | todoist_multiproject_triage | ext_train |
-| t4f9c6b | 8 | medium | todoist_task_comments | pilot_eval |
-| p6b3d8f | 6 | easy | phone_alarm_delete | ext_train |
-| t5a2c7e | 6 | easy | todoist_complete_label | ext_dev_sel |
+| t4f9c6b | 8 | medium | todoist_task_comments | ext_dev_sel |
+| p6b3d8f | 6 | easy | phone_alarm_delete | ext_dev_sel |
+| t5a2c7e | 6 | easy | todoist_complete_label | ext_dev_val |
 
 关键结论：
 
 - `9a1c4e2` 与 `4c8e2a7` 属于同一语义族 `simple_note_tag_edit`。4c 保留在 eval 但标记为 `pilot_transfer_eval`，**只用于迁移型诊断，不作为未见场景泛化证据**；30 族池的 `final_eligible` 全部为 false，最终 final 必须用新族。
 - 5e3a9d2 标为 medium，不再因多阶段而强行标 hard；30 族池的 hard 为 8 族，覆盖实体合并、状态恢复、数值退款、复合键去重与跨项目时间过滤。
-- `evaluation_role` 明确区分 ext_train、ext_dev_val、ext_dev_sel、pilot_eval、pilot_transfer_eval；语义族、split、最终资格由 `scripts/audit_semantic_families.py` 检查。
+- `evaluation_role` 明确区分 ext_train、ext_dev_val、ext_dev_sel、pilot_transfer_eval；语义族、split、最终资格由 `scripts/audit_semantic_families.py` 检查。
 
 官方覆盖口径修正：
 
@@ -361,15 +361,15 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 
 | 族 | 难度 | split | 能力重点 | Verifier 关键点 | 负例（全部拒绝） |
 |---|---|---|---|---|---|
-| `f5c8a3d` | medium | eval | CSV 解析、保序分组、数值汇总 | 每个 region 文件表头/行序/内容精确（允许末尾换行差异）；汇总值精确且按 region 排序；源文件字节不变；无多余文件 | no-op、partial、wrong_total、changed_source、extra_file |
-| `f6d9b4e` | medium | eval | 跨文件引用、old→new 映射 | 只重命名 manifest 列出的文件；内容逐字节保留；未列文件与 manifest 不变 | no-op、partial、wrong_target、rename_decoy、change_manifest |
-| `s8e1f6a` | medium | eval | 账本更正、成员集合、金额一致性 | 目标 expense 的 payer/debtor 集合精确；总额不变；其他 expense/payment 不变 | no-op、wrong_payer、partial_debtors、wrong_amount、extra_expense_edit |
-| `q2b7e4c` | medium | eval | 实体过滤、批量删除 | 目标歌单恰好删除该歌手歌曲；其他歌曲顺序/内容不变；其他歌单不变 | no-op、partial、remove_remaining、edit_playlist |
-| `v2f7a2d` | medium | dev | 条件过滤、请求状态 | 目标请求全部 approved；decoy 保持 pending；金额/描述不变 | no-op、partial、approve_decoy、deny_target |
+| `f5c8a3d` | medium | dev | CSV 解析、保序分组、数值汇总 | 每个 region 文件表头/行序/内容精确（允许末尾换行差异）；汇总值精确且按 region 排序；源文件字节不变；无多余文件 | no-op、partial、wrong_total、changed_source、extra_file |
+| `f6d9b4e` | medium | train | 跨文件引用、old→new 映射 | 只重命名 manifest 列出的文件；内容逐字节保留；未列文件与 manifest 不变 | no-op、partial、wrong_target、rename_decoy、change_manifest |
+| `s8e1f6a` | medium | dev | 账本更正、成员集合、金额一致性 | 目标 expense 的 payer/debtor 集合精确；总额不变；其他 expense/payment 不变 | no-op、wrong_payer、partial_debtors、wrong_amount、extra_expense_edit |
+| `q2b7e4c` | medium | dev | 实体过滤、批量删除 | 目标歌单恰好删除该歌手歌曲；其他歌曲顺序/内容不变；其他歌单不变 | no-op、partial、remove_remaining、edit_playlist |
+| `v2f7a2d` | medium | train | 条件过滤、请求状态 | 目标请求全部 approved；decoy 保持 pending；金额/描述不变 | no-op、partial、approve_decoy、deny_target |
 | `s9c2f7d` | hard | dev | 复合键去重、软删除、最早项判定 | 每组（描述/金额/付款人/债务人集合）保留最早 expense 并标记其余 deleted；唯一项与 payment 不变 | no-op、partial、delete_earliest、delete_decoy、alter_amount |
 | `t3e8b5a` | hard | train | 全局搜索、时间比较、跨项目更新 | 所有项目内逾期未完成任务 priority=high；完成/未来任务不变；due date 与项目归属不变 | no-op、partial、wrong_priority、extra_future、change_due |
-| `t4f9c6b` | medium | eval | 标签过滤、评论对象、字段隔离 | 目标任务的评论集合精确；任务字段不变；其他任务无评论 | no-op、partial、wrong_content、extra_comment、edit_task |
-| `p6b3d8f` | easy | train | 精确过滤、批量删除 | 目标标签闹钟全部删除；其他标签闹钟保持原字段 | no-op、partial、delete_decoy、edit_target、relabel_decoy |
+| `t4f9c6b` | medium | dev | 标签过滤、评论对象、字段隔离 | 目标任务的评论集合精确；任务字段不变；其他任务无评论 | no-op、partial、wrong_content、extra_comment、edit_task |
+| `p6b3d8f` | easy | dev | 精确过滤、批量删除 | 目标标签闹钟全部删除；其他标签闹钟保持原字段 | no-op、partial、delete_decoy、edit_target、relabel_decoy |
 | `t5a2c7e` | easy | dev | 标签过滤、状态转移 | 项目内带标签的未完成任务全部完成；无标签/已完成/其他项目任务不变；字段不被改写 | no-op、partial、extra_task、extra_field |
 
 证据：
@@ -392,9 +392,48 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 - **只补能力缺口，不重复程序结构**：f5 补数据变换与数值汇总，f6 补跨文件引用，s9 补复合键去重，t3 补跨项目全局时间过滤；其余族补 split 中缺少的过滤/状态转移语义。每一族的语义族名在 `family_metadata.json` 中唯一，未与前三批重复。
 - **难度按 rubric 而非阶段数**：t4 虽然是“加评论”，但只涉及单一对象和固定内容，rubric 8 → medium；p6/t5 过滤条件单一，rubric 6 → easy；s9/t3 涉及复合键/全局范围，rubric 13/12 → hard。
 - **候选淘汰记录**：`p5e2b9c`（闹钟时刻平移）因 setup 无法稳定构造目标簇被移除；`f7a3c8e`（文件压缩）因 `changed_model_names` 只暴露 Directory、参考解状态不稳定被移除；`q3a8d5e`（Spotify liked songs 清理）因 liked songs API 与目标 likes 集合不稳定被移除。三者均未进入 30 族池，也未进入任何审计或校准结果。
-- **split 难度再平衡**：第四批初版分配使 dev 没有任何 hard、eval 有 21/36 hard，不能支持“在 dev 上选 checkpoint、在 eval 上看硬能力”的设计。冻结前做族级交换：`s7b3d6e`、`s9c2f7d` 转 dev，`t3e8b5a` 转 train，`f5c8a3d`、`f6d9b4e`、`t4f9c6b` 转 eval。最终 train = easy/medium/hard 15/9/6，dev = 3/27/6，eval = 6/18/12；每族仍整体落在单一 split，语义族和任务内容不变。
+- **split 角色重划（GPT 审查后）**：原分配只有 8 个训练族、48 条，训练池只覆盖 4 个应用，且 eval 承担了 10 个内部开发族。重划为：train 14 族 / 84 条（easy/medium/hard = 12/48/24，覆盖全部 7 个应用并含 7b、h1 两个跨应用族）；dev 15 族 / 90 条（6 族 ext_dev_val、9 族 ext_dev_sel）；eval 只保留 4c 的 6 条 transfer 诊断。每族仍整体落在单一 split，高 API 重叠族同角色。
 - **verifier 假阴性修正**：教师 smoke 暴露 f5 对 region CSV 末尾换行过度严格；改为 `rstrip("\n")` 比较并重生成 3 条，参考解、5 个负例、带末尾换行的替代解全部通过，教师重跑成功。e2 的 index 与 7b 的备份文件比较也做了同类放宽。
 - **全部 30 族 `final_eligible=false`**：当前池只用于训练、诊断和开发选择；最终 final 必须在方法锁定后从未参与调参的新族生成并冻结。
+
+
+### 3.9 能力标签与覆盖
+
+`family_metadata.json` 为每族增加 `capability_primary` / `capability_secondary`。主能力分布：
+
+| 主能力 | 族数 |
+|---|---:|
+| `conditional_batch_update` | 4 |
+| `conditional_state_transition` | 2 |
+| `entity_dedup` | 2 |
+| `conditional_annotation` | 1 |
+| `conditional_label_update` | 1 |
+| `cross_app_consistency` | 1 |
+| `cross_app_export_state` | 1 |
+| `cross_file_mapping` | 1 |
+| `data_dedup` | 1 |
+| `data_transform_numeric` | 1 |
+| `entity_filter` | 1 |
+| `entity_filter_delete` | 1 |
+| `entity_resolution` | 1 |
+| `file_organization_index` | 1 |
+| `multi_stage_derived_object` | 1 |
+| `numeric_ledger_update` | 1 |
+| `numeric_optimization` | 1 |
+| `numeric_refund` | 1 |
+| `recovery_idempotency` | 1 |
+| `set_merge` | 1 |
+| `temporal_batch_update` | 1 |
+| `temporal_constraint` | 1 |
+| `temporal_file_archive` | 1 |
+| `temporal_global_filter` | 1 |
+| `temporal_priority` | 1 |
+
+覆盖说明：
+
+- 训练池（14 族 / 84 条）覆盖全部 7 个应用，并包含 7b（Simple Note+File）与 h1（Todoist+Simple Note）两个跨应用族；不再只训练四种应用。
+- 跨应用族总计 2/30，且没有三应用族。这是当前池的已知覆盖缺口，作为 P1 候选补充；不在本轮无证据地批量生成，以免破坏 30 族 split 和校准。
+- 条件批量更新仍是最大类（4 族），但时间推理、数值/账本、实体去重、恢复、文件变换、集合操作均有独立族；能力标签用于后续分层报告，不替代难度标签。
 
 ## 4. 生成与质量门槛
 
@@ -445,9 +484,9 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 
 | 部分 | 当前族数 / 条数 | 目标每族 | 目标条数 | 用途 |
 |---|---:|---:|---:|---|
-| 扩展 train | 8 / 48 | 6 | 48 | SFT、诊断、教学 |
-| 扩展 dev | 11 / 66 | 6 | 66 | 教学 G、组件接受 |
-| 扩展 eval | 11 / 66 | 6 | 66 | 开发留出 |
+| 扩展 train | 14 / 84 | 6 | 84 | SFT、诊断、教学 |
+| 扩展 dev | 15 / 90 | 6 | 90 | 教学 G、组件接受与选择 |
+| 扩展 eval | 1 / 6 | 6 | 6 | 4c 迁移诊断 |
 | 扩展 final | 0 / 0 | 6 | 24+ | 方法锁定后从 30 族之外的新族生成并一次性报告 |
 
 当前 180 条已达标；final 另加 24+ 条，总数约 200 条，宁少勿滥。final 必须来自 30 族之外的新族，不能从现有 train/dev/eval 中“解锁”，避免调参泄漏。
@@ -542,6 +581,9 @@ extension/appworld-dev/manifests/semantic_family_audit.json
 | 初始状态哈希唯一率 | 180/180 |
 | API 序列重叠 | 5 对 Jaccard ≥ 0.9；其中 4 对同 split，4c/9a 为显式 transfer 对；无跨 split 泄漏 |
 | 多样性/泄漏审计 | `errors=[]` |
+| 实例级 no-op | 180/180 任务拒绝空操作 |
+| 版本快照 | `manifests/b2_snapshot.json`（任务/评测哈希、AppWorld/仓库版本） |
+| 暴露台账 | `manifests/b2_exposure_ledger.json`（30 族均为 calibration_smoke，无训练/选择暴露） |
 
 审计产物：
 
@@ -553,12 +595,16 @@ extension/appworld-dev/manifests/family_metadata.json
 extension/appworld-dev/manifests/semantic_family_audit.json
 extension/appworld-dev/manifests/reference_solution_audit.json
 extension/appworld-dev/manifests/b2_diversity_audit.json
+extension/appworld-dev/manifests/b2_instance_audit.json
+extension/appworld-dev/manifests/b2_snapshot.json
+extension/appworld-dev/manifests/b2_exposure_ledger.json
 extension/appworld-dev/logs/ext30_audit_task_pool_final.log
 extension/appworld-dev/logs/ext30_export_task_manifest_final.log
 extension/appworld-dev/logs/ext30_audit_custom_generators_final.log
 extension/appworld-dev/logs/ext30_audit_semantic_families_final.log
 extension/appworld-dev/logs/ext30_audit_reference_solutions_final.log
 extension/appworld-dev/logs/ext30_audit_b2_diversity_final.log
+extension/appworld-dev/logs/ext30_instance_audit.log
 ```
 
 ### 7.2 难度校准 smoke 与后续协议

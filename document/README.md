@@ -21,6 +21,7 @@
 | `appworld_ext.md` | AppWorld 扩展数据集：构建思路、30 族 / 180 条、难度/split、质量门槛与 final 计划 |
 | `appworld_ext_calibration.md` | 30 族 / 180 条版本的 Qwen3-4B / 教师校准 smoke 结果与限制 |
 | `gpt_advice_response_20261217.md` | 对 GPT 代码/数据审查的逐条核对、修复与未完成项 |
+| `b2_verifier_audit_20261217.md` | B2 逐族 verifier 风险核对、实例级 no-op 与残余边界 |
 
 ## 参考材料
 

@@ -74,6 +74,26 @@ class Lt3e8b5a(BaseTaskGenerator):
                 access_token=access_token,
             )
             created.append(overdue["task_id"])
+        # Out-of-scope overdue decoy: the instruction names only the two
+        # target projects, so this task must remain untouched.
+        decoy_name = f"Out of Scope {random.randint(1000, 9999)}"
+        decoy_project = apis.todoist.create_project(
+            name=decoy_name,
+            access_token=access_token,
+        )
+        decoy_section = apis.todoist.create_section(
+            project_id=decoy_project["project_id"],
+            name="Decoy",
+            access_token=access_token,
+        )
+        apis.todoist.create_task(
+            project_id=decoy_project["project_id"],
+            section_id=decoy_section["section_id"],
+            title="Out-of-scope overdue decoy",
+            due_date=today.subtract(days=2).to_date_string(),
+            priority="medium",
+            access_token=access_token,
+        )
         data.public = Munch(
             today=today.to_date_string(),
             project_name_1=project_names[0],

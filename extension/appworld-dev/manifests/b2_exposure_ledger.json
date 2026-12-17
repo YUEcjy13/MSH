@@ -1,0 +1,426 @@
+{
+  "note": "Exposure ledger. 'calibration_smoke' means the family was run once (or a few times) for data-quality calibration; it is not formal training/selection evidence. No family is final_eligible.",
+  "formal_experiments_started": false,
+  "families": {
+    "4c8e2a7": {
+      "role": "pilot_transfer_eval",
+      "split": "eval",
+      "difficulty": "easy",
+      "capability_primary": "conditional_batch_update",
+      "semantic_family": "simple_note_tag_edit",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "5e3a9d2": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "multi_stage_derived_object",
+      "semantic_family": "simple_note_archive_index",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "7b2d9f1": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "cross_app_consistency",
+      "semantic_family": "simple_note_cross_app_backup",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "9a1c4e2": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "easy",
+      "capability_primary": "conditional_batch_update",
+      "semantic_family": "simple_note_tag_edit",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "e1a7c3d": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "easy",
+      "capability_primary": "conditional_batch_update",
+      "semantic_family": "todoist_section_edit",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "e2f4b8a": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "file_organization_index",
+      "semantic_family": "file_system_inbox_index",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "f3b7d2a": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "temporal_file_archive",
+      "semantic_family": "file_system_dated_archive",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "f4a7c2d": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "data_dedup",
+      "semantic_family": "file_system_content_dedupe",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "f5c8a3d": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "data_transform_numeric",
+      "semantic_family": "file_system_csv_transform",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "f6d9b4e": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "cross_file_mapping",
+      "semantic_family": "file_system_manifest_rename",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "f8c2e5b": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "hard",
+      "capability_primary": "recovery_idempotency",
+      "semantic_family": "file_system_recovery",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "h1b6e2f": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "hard",
+      "capability_primary": "cross_app_export_state",
+      "semantic_family": "todoist_note_export",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "h2d8a4c": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "hard",
+      "capability_primary": "numeric_optimization",
+      "semantic_family": "splitwise_optimal_settlement",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "m1c9d5e": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "conditional_label_update",
+      "semantic_family": "todoist_conditional_label",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "p3c6e9a": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "temporal_constraint",
+      "semantic_family": "phone_alarm_conflict",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "p4d8f1c": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "hard",
+      "capability_primary": "entity_resolution",
+      "semantic_family": "phone_contact_merge",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "p6b3d8f": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "easy",
+      "capability_primary": "entity_filter_delete",
+      "semantic_family": "phone_alarm_delete",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "q1c4e7f": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "set_merge",
+      "semantic_family": "spotify_playlist_merge",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "q2b7e4c": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "entity_filter",
+      "semantic_family": "spotify_artist_cleanup",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "s6d9a3f": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "hard",
+      "capability_primary": "numeric_refund",
+      "semantic_family": "splitwise_refund",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "s7b3d6e": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "hard",
+      "capability_primary": "entity_dedup",
+      "semantic_family": "splitwise_payment_dedupe",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "s8e1f6a": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "numeric_ledger_update",
+      "semantic_family": "splitwise_expense_correction",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "s9c2f7d": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "hard",
+      "capability_primary": "entity_dedup",
+      "semantic_family": "splitwise_expense_dedupe",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "t1a4c7e": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "easy",
+      "capability_primary": "temporal_batch_update",
+      "semantic_family": "todoist_overdue_rollover",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "t2d5e8a": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "temporal_priority",
+      "semantic_family": "todoist_priority_triage",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "t3e8b5a": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "hard",
+      "capability_primary": "temporal_global_filter",
+      "semantic_family": "todoist_multiproject_triage",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "t4f9c6b": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "conditional_annotation",
+      "semantic_family": "todoist_task_comments",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "t5a2c7e": {
+      "role": "ext_dev_val",
+      "split": "dev",
+      "difficulty": "easy",
+      "capability_primary": "conditional_batch_update",
+      "semantic_family": "todoist_complete_label",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "v1e6c3a": {
+      "role": "ext_dev_sel",
+      "split": "dev",
+      "difficulty": "medium",
+      "capability_primary": "conditional_state_transition",
+      "semantic_family": "venmo_request_deny",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    },
+    "v2f7a2d": {
+      "role": "ext_train",
+      "split": "train",
+      "difficulty": "medium",
+      "capability_primary": "conditional_state_transition",
+      "semantic_family": "venmo_request_approval",
+      "n_tasks": 6,
+      "exposures": [
+        "calibration_smoke"
+      ],
+      "used_for_training": false,
+      "used_for_selection": false,
+      "final_eligible": false
+    }
+  }
+}

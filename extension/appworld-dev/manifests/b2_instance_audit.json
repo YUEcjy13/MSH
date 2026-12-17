@@ -1,0 +1,1809 @@
+{
+  "n_tasks": 180,
+  "n_errors": 0,
+  "n_noop_rejected": 180,
+  "errors": [],
+  "tasks": [
+    {
+      "task_id": "4c8e2a7_1",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "4c8e2a7_2",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "4c8e2a7_3",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "4c8e2a7_4",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "4c8e2a7_5",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "4c8e2a7_6",
+      "family": "4c8e2a7",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "5e3a9d2_1",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "5e3a9d2_2",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "5e3a9d2_3",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "5e3a9d2_4",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "5e3a9d2_5",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "5e3a9d2_6",
+      "family": "5e3a9d2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_1",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_2",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_3",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_4",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_5",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "7b2d9f1_6",
+      "family": "7b2d9f1",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "9a1c4e2_1",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "9a1c4e2_2",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "9a1c4e2_3",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "9a1c4e2_4",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "9a1c4e2_5",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "9a1c4e2_6",
+      "family": "9a1c4e2",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_1",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_2",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_3",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_4",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_5",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e1a7c3d_6",
+      "family": "e1a7c3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "e2f4b8a_1",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "e2f4b8a_2",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "e2f4b8a_3",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "e2f4b8a_4",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "e2f4b8a_5",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "e2f4b8a_6",
+      "family": "e2f4b8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 5
+    },
+    {
+      "task_id": "f3b7d2a_1",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f3b7d2a_2",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f3b7d2a_3",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f3b7d2a_4",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f3b7d2a_5",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f3b7d2a_6",
+      "family": "f3b7d2a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_1",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_2",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_3",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_4",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_5",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f4a7c2d_6",
+      "family": "f4a7c2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f5c8a3d_1",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f5c8a3d_2",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f5c8a3d_3",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f5c8a3d_4",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f5c8a3d_5",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f5c8a3d_6",
+      "family": "f5c8a3d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f6d9b4e_1",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f6d9b4e_2",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f6d9b4e_3",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f6d9b4e_4",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f6d9b4e_5",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f6d9b4e_6",
+      "family": "f6d9b4e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "f8c2e5b_1",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f8c2e5b_2",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f8c2e5b_3",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f8c2e5b_4",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f8c2e5b_5",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "f8c2e5b_6",
+      "family": "f8c2e5b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_1",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_2",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_3",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_4",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_5",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h1b6e2f_6",
+      "family": "h1b6e2f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_1",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_2",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_3",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_4",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_5",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "h2d8a4c_6",
+      "family": "h2d8a4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "m1c9d5e_1",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "m1c9d5e_2",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "m1c9d5e_3",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "m1c9d5e_4",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "m1c9d5e_5",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "m1c9d5e_6",
+      "family": "m1c9d5e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 6
+    },
+    {
+      "task_id": "p3c6e9a_1",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p3c6e9a_2",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p3c6e9a_3",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p3c6e9a_4",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p3c6e9a_5",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p3c6e9a_6",
+      "family": "p3c6e9a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_1",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_2",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_3",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_4",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_5",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p4d8f1c_6",
+      "family": "p4d8f1c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "p6b3d8f_1",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "p6b3d8f_2",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "p6b3d8f_3",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "p6b3d8f_4",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "p6b3d8f_5",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "p6b3d8f_6",
+      "family": "p6b3d8f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "q1c4e7f_1",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q1c4e7f_2",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q1c4e7f_3",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q1c4e7f_4",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q1c4e7f_5",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q1c4e7f_6",
+      "family": "q1c4e7f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_1",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_2",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_3",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_4",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_5",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "q2b7e4c_6",
+      "family": "q2b7e4c",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_1",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_2",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_3",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_4",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_5",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s6d9a3f_6",
+      "family": "s6d9a3f",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_1",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_2",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_3",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_4",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_5",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s7b3d6e_6",
+      "family": "s7b3d6e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_1",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_2",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_3",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_4",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_5",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s8e1f6a_6",
+      "family": "s8e1f6a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "s9c2f7d_1",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "s9c2f7d_2",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "s9c2f7d_3",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "s9c2f7d_4",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "s9c2f7d_5",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "s9c2f7d_6",
+      "family": "s9c2f7d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t1a4c7e_1",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t1a4c7e_2",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t1a4c7e_3",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t1a4c7e_4",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t1a4c7e_5",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t1a4c7e_6",
+      "family": "t1a4c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 4
+    },
+    {
+      "task_id": "t2d5e8a_1",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t2d5e8a_2",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t2d5e8a_3",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t2d5e8a_4",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t2d5e8a_5",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t2d5e8a_6",
+      "family": "t2d5e8a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_1",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_2",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_3",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_4",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_5",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t3e8b5a_6",
+      "family": "t3e8b5a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_1",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_2",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_3",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_4",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_5",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t4f9c6b_6",
+      "family": "t4f9c6b",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_1",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_2",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_3",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_4",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_5",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "t5a2c7e_6",
+      "family": "t5a2c7e",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_1",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_2",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_3",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_4",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_5",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v1e6c3a_6",
+      "family": "v1e6c3a",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 2
+    },
+    {
+      "task_id": "v2f7a2d_1",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "v2f7a2d_2",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "v2f7a2d_3",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "v2f7a2d_4",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "v2f7a2d_5",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    },
+    {
+      "task_id": "v2f7a2d_6",
+      "family": "v2f7a2d",
+      "instruction_nonempty": true,
+      "missing_files": [],
+      "validation_passed": true,
+      "empty_target_lists": [],
+      "noop_rejected": true,
+      "noop_failed_requirements": 3
+    }
+  ],
+  "note": "No-op uses the unchanged starting ModelCollection as both start and end. Every task must reject it. This audit does not replace per-family negative/alternative tests or reference replay."
+}

@@ -32,7 +32,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "dev",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_cross_app_final.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_note_backup.py",
@@ -56,7 +56,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "train",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_rename.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_rename.py",
@@ -92,7 +92,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "dev",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_file_dedupe.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_dedupe.py",
@@ -104,7 +104,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_file_csv_split.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_csv_split.py",
@@ -116,7 +116,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_file_manifest_rename.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_file_manifest_rename.py",
@@ -140,7 +140,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_export.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_export.py",
@@ -152,7 +152,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_splitwise_settle.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_settle.py",
@@ -176,7 +176,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "dev",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_phone_alarm_conflict.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_phone_alarm_conflict.py",
@@ -188,7 +188,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_phone_contact_merge.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_phone_contact_merge.py",
@@ -200,7 +200,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "train",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_phone_alarm_delete.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_phone_alarm_delete.py",
@@ -212,7 +212,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_spotify_merge.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_spotify_merge.py",
@@ -224,7 +224,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_spotify_artist_cleanup.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_spotify_artist_cleanup.py",
@@ -236,7 +236,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_splitwise_refund.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_refund.py",
@@ -260,7 +260,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_splitwise_expense_correct.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_splitwise_expense_correct.py",
@@ -320,7 +320,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "eval",
+      "family_split": "dev",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_todoist_comment.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_todoist_comment.py",
@@ -356,7 +356,7 @@
         "validate_setup_code": "pass",
         "validate_solution_code": "pass"
       },
-      "family_split": "dev",
+      "family_split": "train",
       "issues": [],
       "negative_log": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/logs/negative_verifier_venmo_request_approve.log",
       "source": "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/extension/appworld-dev/repo/generate/tasks/task_generators/msh_dev_venmo_request_approve.py",
