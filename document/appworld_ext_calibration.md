@@ -87,7 +87,20 @@ APPWORLD_ROOT=$BASE/root PYTHONPATH=$BASE/repo/src:$BASE/repo MSH_PROXY="" \
 | f3b7d2a | 重放成功 | teacher trace 在当前任务上重放并通过 4/4 verifier；先前结果文件失败来自旧任务/采样状态，不计为不可解 |
 | f8c2e5b | 重跑成功（14 步） | 初次失败是 manifest 末尾换行；Verifier 已改为忽略末尾换行 |
 
-这批还没有学生校准结果：作业 `1977121` 已提交到 `normal_test`（float16，V100 兼容），当前等待 GPU 资源；不能把前 9 族的学生/教师数据外推到后 6 族。
+第二批学生 smoke 已在 gpuB 的 `1977241` 上完成（H100，1 条/族）：
+
+| 族 | 学生结果 | 学生步数 | stop reason | 教师结果 |
+|---|---|---:|---|---|
+| t1a4c7e | 失败 | 10 | completed | 成功 |
+| f3b7d2a | 失败 | 20 | max_steps | 重放成功 |
+| p3c6e9a | 失败 | 8 | completed | 成功 |
+| p4d8f1c | 成功 | 15 | completed | 成功 |
+| f8c2e5b | 失败 | 6 | completed | 重跑成功 |
+| s6d9a3f | 失败 | 12 | completed | 成功 |
+
+第二批学生 **1/6**；教师 **6/6**。这说明第二批整体对学生仍偏难，且 `completed` 不等于 verifier 成功。该结果仍只是 1 条/族 smoke，不能作为族级难度结论。
+
+之前用于监控的 monitor 在作业结束前到期/未正确送达事件，导致没有自动提示；结果文件本身已完整落盘。
 
 ## 4. 初步解释
 

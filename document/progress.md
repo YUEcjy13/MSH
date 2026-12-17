@@ -483,7 +483,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 新增 5 族，当前 20 族 / 72 条：`t2d5e8a` Todoist 截止日优先级、`f4a7c2d` 文件内容去重、`s7b3d6e` Splitwise 重复支付清理、`q1c4e7f` Spotify 播放列表合并、`v1e6c3a` Venmo 条件拒绝请求。
 - 难度分布：easy 4 族/18 条、medium 10 族/36 条、hard 6 族/18 条；split 为 train 6 / dev 7 / eval 7，每 split 24 条。
 - 所有 72 条任务参考解、no-op、负例、合法替代解通过；split/generator/语义/参考解 API 审计 `errors=[]`。
-- 第三批 5 族尚未进行学生/教师校准；前 9 族校准 smoke 不能外推。
+- 第二批 6 族学生 smoke 已完成：1/6（仅 p4d8f1c 成功）；教师 smoke 6/6。第三批 5 族尚未校准；前 9 族学生/教师结果不能外推。
+- 第二批学生作业为 gpuB `1977241`；旧 monitor 在作业结束前到期/未送达事件，结果文件完整落盘。
 - 暂时不继续到 30：先等第三批（以及第二批）学生 smoke，确认难度和 verifier 质量后再筛选 10 个候选。
 - 产物：`document/appworld_ext.md` §3.7、`manifests/{b2_task_manifest,b2_split_manifest,family_metadata,semantic_family_audit,reference_solution_audit}.json`、`logs/ext20_*`。
 
