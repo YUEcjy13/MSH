@@ -19,6 +19,7 @@ export TRANSFORMERS_OFFLINE=1
 export APPWORLD_ROOT="$BASE/root_msh"
 export MSH_SPLITS_MANIFEST="$MSH/project/msh/manifests/splits_manifest_b2.json"
 export MSH_PROXY=""
+export MSH_MAX_REPAIR_FAILURES=${MSH_MAX_REPAIR_FAILURES:-24}
 export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=theta0

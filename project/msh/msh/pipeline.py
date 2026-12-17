@@ -9,6 +9,7 @@ without changing the method logic.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -67,6 +68,12 @@ class MSHPipeline(RoundPipeline):
             raise RuntimeError("diagnose requires rollout and repair backends")
         trajs = self.b.rollout(list(self.b.train_tasks), state.harness)
         failures = [t for t in trajs if not t.success]
+        # Repairing every failure is too expensive for a full-train round on a
+        # single GPU.  The MSH protocol uses a fixed failure-state panel; cap
+        # it deterministically (manifest order) when MSH_MAX_REPAIR_FAILURES is set.
+        max_failures = int(os.environ.get("MSH_MAX_REPAIR_FAILURES", "0"))
+        if max_failures > 0:
+            failures = failures[:max_failures]
         records: list[RepairEvidence] = []
         repairs: list[dict] = []
         for t in failures:
