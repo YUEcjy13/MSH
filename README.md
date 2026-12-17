@@ -205,6 +205,7 @@ extension/appworld-dev/manifests/reference_solution_audit.json
 - Qwen3-4B：5/27 = 18.5%；easy 3/9、medium 2/12、hard 0/6；
 - 教师：首次 7/9 = 77.8%；easy 3/3、medium 3/4、hard 1/2；
 - 第二批 6 族学生 smoke：1/6；教师 smoke 6/6（含 trace 重放）；
+- 第三批 5 族学生 smoke：3/5；教师 smoke 5/5；
 - 结果波动明显，只作难度校准，不能作为 MSH 有效性结论。
 
 详见 `document/appworld_ext_calibration.md`。
