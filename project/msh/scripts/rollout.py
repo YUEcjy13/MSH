@@ -110,7 +110,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     todo = [t for t in ids if not (out / f"{t}.json").exists()]
     rows = []
-    with ProcessPoolExecutor(a.workers) as ex:
+    with ProcessPoolExecutor(a.workers, max_tasks_per_child=1) as ex:
         futs = [ex.submit(_one, t, str(out), a.max_steps, a.seed, harness_suffix, hook_spec) for t in todo]
         for f in as_completed(futs):
             r = f.result()

@@ -22,7 +22,7 @@ export MSH_PROXY=""
 export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=qwen3-4b-base
-export MSH_PROMPT_BUDGET=40960
+export MSH_PROMPT_BUDGET=32768
 MODEL=$MSH/model/Qwen3-4B-Instruct-2507
 TRAIN_IDS=$(cat "$MSH/project/msh/manifests/b2_full_train.txt")
 VLLM=$MSH/envs/vllm/bin/vllm
@@ -54,7 +54,10 @@ $PY -m scripts.evaluate --split train --src "$OUT_ROLL" --out "$OUT_ROLL/summary
 mkdir -p "$(dirname "$SFT_DATA")"
 $PY -m scripts.export_sft --src "$OUT_ROLL" --split train --out "$SFT_DATA"
 echo "=== B2 warmstart: stop vLLM before SFT ==="
-kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; PID=""
+kill "$PID" 2>/dev/null || true
+for _ in $(seq 1 10); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+kill -9 "$PID" 2>/dev/null || true
+PID=""
 sleep 5
 echo "=== B2 warmstart SFT ==="
 rm -rf "$SFT_OUT"
