@@ -35,9 +35,8 @@ curl -sf http://127.0.0.1:8000/health >/dev/null
 cd "$MSH/project/msh"
 OUT_DATA=$MSH/project/msh/data/sft/b2_warmstart_3seed.jsonl
 rm -f "$OUT_DATA"
-for S in 100 101 102; do
+for S in 100 101 102 103 104; do
   OUT_ROLL=$MSH/project/msh/runs/b2/warmstart_rollout_s$S
-  rm -rf "$OUT_ROLL"
   echo "=== seed $S rollout ==="
   $PY -m scripts.rollout --split train --task-ids "$TRAIN_IDS" --workers 3 --max-steps 40 \
     --student vllm --vllm-model-name qwen3-4b-base --seed "$S" --out "$OUT_ROLL"
@@ -46,7 +45,10 @@ for S in 100 101 102; do
   $PY -m scripts.export_sft --src "$OUT_ROLL" --split train --out "$PART"
   cat "$PART" >> "$OUT_DATA"
 done
-kill -9 "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; PID=""
+kill -9 "$PID" 2>/dev/null || true
+pkill -9 -P "$PID" 2>/dev/null || true
+fuser -k 8000/tcp 2>/dev/null || true
+wait "$PID" 2>/dev/null || true; PID=""
 sleep 5
 echo "=== combined records: $(wc -l < "$OUT_DATA") ==="
 SFT_OUT=$MSH/project/msh/runs/b2/warmstart_adapter_3seed
