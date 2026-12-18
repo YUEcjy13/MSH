@@ -28,8 +28,11 @@ PID=""; cleanup(){ [ -n "$PID" ] && kill -9 "$PID" 2>/dev/null || true; }; trap 
 PID=$!
 for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; kill -0 "$PID" 2>/dev/null || { tail -80 "$LOG"; exit 1; }; sleep 5; done
 cd "$MSH/project/msh"
-$PY -m scripts.round_diagnose --run-id b2_cost4_${SLURM_JOB_ID} --round 0 --alias theta0 \
+OUT_ROOT=$MSH/project/msh/runs/full
+RUN_ID=b2_cost4_${SLURM_JOB_ID}
+$PY -m scripts.create_b2_run "$OUT_ROOT" "$RUN_ID"
+$PY -m scripts.round_diagnose --run-id "$RUN_ID" --round 0 --alias theta0 \
   --split train --panel "$PANEL" --m 4 --n-cont 3 --workers 2 --max-steps 40 --beta 0.5 \
   --kappa-max 0.5 --full-ladder --export-all-levels --verify-all-levels \
-  --continuation-extra 0 --iterative --max-fix 3 --out-root "$MSH/project/msh/runs/full"
+  --continuation-extra 0 --iterative --max-fix 3 --out-root "$OUT_ROOT"
 echo "=== cost4 done ==="

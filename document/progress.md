@@ -463,6 +463,17 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-19（4 状态成本校准完成；32 状态 full-ladder 分两片起跑）
+
+- `b2_cost4` 作业 `1984865` COMPLETED，实际耗时 **2h13m54s**（05:11–07:25，gpu-L20 1 卡），约 **33.5 min/状态**。
+- 4 状态结果：`82e2fac_1` 选 L3、`h1b6e2f_3` 选 L2、`s6d9a3f_6` 选 L0，均 `repaired`；`22cc237_3` 为 `multi_step`（迭代修复未成功）。`n_repair_errors=0`。
+- 全阶梯导出正常：被接受的每一档都写了 `spliced`，且 `verify.replay_success=True`；`22cc237_3` 只有 L4，`82e2fac_1` 有 L3/L4，`h1b6e2f_3` 有 L2/L3/L4，`s6d9a3f_6` 有 L0/L2/L3/L4。之前看到的 `spliced=null` 是未被接受的档位，不是导出失败。
+- 教师成本：19 次调用，prompt 51.5k、completion 48.1k、reasoning 44.3k tokens，教师墙钟 389s；教师不是瓶颈，主要成本是学生的 m=4 × n=3 续写与逐档 replay verify。
+- 按实测成本，32 状态约 **17.9 GPU·h**，48 状态约 26.8 GPU·h；2 卡并行分别在 9h / 13.5h 左右。选 **32**，不扩 48。
+- 正式 S2 full-ladder 已按 16+16 分片提交：`1985276`（gpu-L20，shard a）与 `1985277`（gpu-A6000，shard b），各 8 official + 8 extension，m=4/n=3、`--full-ladder --export-all-levels --verify-all-levels --iterative --max-fix 3`、`continuation_extra=0`。
+- 新增 `scripts/b2_ladder32.slurm`；同时给 `round_diagnose` 设置 `MSH_REPAIRS_PARTIAL`，每修完一个状态就落盘，避免 14h 墙钟超时丢全部结果。
+- 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
+
 ### 2026-12-19（θ0/失败集完成；S2 4 状态成本校准排队）
 
 - θ0 在 dev_sel_ext 54 条上 k=8 完整评测：54/54、infra_errors=0、TGC **39.12%**；高于协议 15–35% 目标，对内配对仍有效，对外绝对数需注明偏差。
