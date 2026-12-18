@@ -3,7 +3,7 @@
 #SBATCH -p gpu-L20
 #SBATCH -N 1 -n 1 -c 6
 #SBATCH --gres=gpu:1
-#SBATCH --time=14:00:00
+#SBATCH --time=18:00:00
 #SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_ladder32_%j.out
 #SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_ladder32_%j.err
 # Formal S2 full-ladder repair, sharded 16+16 over the balanced 32-state panel.

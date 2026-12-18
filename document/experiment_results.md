@@ -492,7 +492,7 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 结果：3 个 repaired（选档 L3/L2/L0），1 个 multi_step；`n_repair_errors=0`。
 - 教师：19 次调用，prompt 51.5k / completion 48.1k / reasoning 44.3k tokens，教师墙钟 389s；教师不是瓶颈。
 - 所有被接受档的 `spliced` 都落盘且 `verify.replay_success=True`；未接受档没有 `spliced` 是正常现象。
-- 外推：32 状态约 17.9 GPU·h，48 状态约 26.8 GPU·h；按协议最小规模选 **32**。正式 S2 已按 16+16 分片提交（`1985283` gpu-L20 / `1985284` gpu-A6000）。
+- 外推：32 状态约 17.9 GPU·h，48 状态约 26.8 GPU·h；按协议最小规模选 **32**。正式 S2 已按 16+16 分片提交（`1985283` gpu-L20 / `1985289` gpu-A6000）。
 
 **代码问题（已修/已报）**
 
