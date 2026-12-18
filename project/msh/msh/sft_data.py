@@ -83,7 +83,11 @@ def build_round_data(warmstart_path: str | Path, repairs: list[dict],
                      out_path: str | Path, tw: float = 1.0,
                      repeat: int = 1, max_steps: int = 40) -> dict:
     base = read_jsonl(warmstart_path)
-    extra, summary = export_repair_records(repairs, harness, cluster_by_task, tw, max_steps)
+    clean, filter_summary = select_clean_repairs(
+        repairs, split_map=load_split_map(), allowed_splits={"train"},
+    )
+    extra, summary = export_repair_records(clean, harness, cluster_by_task, tw, max_steps)
+    summary["clean_filter"] = filter_summary
     rows = mix_records(base, extra, repeat=repeat)
     write_jsonl(rows, out_path)
     summary.update({"base": len(base), "extra": len(extra), "total": len(rows),
@@ -99,7 +103,7 @@ def load_split_map(path: str | Path | None = None) -> dict[str, str]:
     p = Path(path) if path is not None else splits_path()
     m = json.loads(Path(p).read_text())
     out = {}
-    for split in ("train", "dev_val", "dev_sel", "test_normal", "test_challenge"):
+    for split in ("train", "dev_val", "dev_sel", "transfer_eval", "test_normal", "test_challenge"):
         for tid in m.get(split, []):
             out[tid] = split
     return out

@@ -37,7 +37,7 @@ _patch_freezegun_for_transformers()
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RSI_ROOT = PROJECT_ROOT.parent.parent
-DATA_ROOT = RSI_ROOT / "dataset" / "appworld"
+DATA_ROOT = Path(os.environ.get("APPWORLD_ROOT", str(RSI_ROOT / "dataset" / "appworld")))
 MODEL_ROOT = RSI_ROOT / "model"
 RUNS_ROOT = PROJECT_ROOT / "runs"
 PROMPTS_ROOT = PROJECT_ROOT / "prompts"

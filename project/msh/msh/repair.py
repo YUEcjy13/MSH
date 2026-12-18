@@ -23,6 +23,7 @@ from msh.kappa import ActionScorer, KappaEstimate, kappa_hat
 from msh.ladder import Candidate, TeachingHarness, teacher_step, with_help
 from msh.teaching import TeachingVersion
 from msh.trace import Step, Trajectory
+from msh.splice import verify_spliced
 
 
 @dataclass
@@ -50,6 +51,7 @@ class RepairResult:
     spliced: dict | None = None  # Trajectory json
     failure_signature: str = ""  # observation at k* (for cluster trigger inference)
     iterations: list[dict] = field(default_factory=list)
+    verify: dict = field(default_factory=dict)
     cost: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
@@ -286,6 +288,10 @@ class Repairer:
             spliced.meta.update({"msh_k_star": k, "msh_level": level, "msh_kappa_per_token": kv, "msh_category": chosen.category})
             res.status = "repaired" if spliced.success else ("partial" if force else "repaired")
             res.chosen_level, res.spliced = level, spliced.to_json()
+            if res.status == "repaired":
+                # Gate formal SFT data on an independent replay, not just the
+                # environment success of the spliced trajectory.
+                res.verify = verify_spliced(Trajectory.from_json(res.spliced))
             return res
         finally:
             res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage_delta(usage_mark)}

@@ -19,6 +19,7 @@ content is never placed in any prompt.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,7 +30,9 @@ FORBIDDEN_FILES = ("evaluation.py", "test_data.json", "private_data.json", "answ
 
 
 def _gt_dir(task_id: str) -> Path:
-    return DATA_ROOT / "data" / "tasks" / task_id / "ground_truth"
+    # Follow the 0.2.0/B2 root when set; DATA_ROOT remains the 0.1.3 default.
+    root = Path(os.environ.get("APPWORLD_ROOT", str(DATA_ROOT)))
+    return root / "data" / "tasks" / task_id / "ground_truth"
 
 
 REFERENCE_SPLITS = ("train", "dev_val")
@@ -45,8 +48,15 @@ def reference_solution(task_id: str) -> str:
     """Reference solution code (train / dev_val only), canary line removed. Raises otherwise."""
     if task_id not in _reference_ids():
         raise PermissionError(f"reference solution requested for task {task_id} outside {REFERENCE_SPLITS}")
-    code = (_gt_dir(task_id) / "compiled_solution.py").read_text()
-    return "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+    gt = _gt_dir(task_id)
+    code = (gt / "compiled_solution.py").read_text()
+    code = "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+    if not code:
+        # Custom generators may not emit compiled code; fall back to the
+        # public-API solution used during generation/validation.
+        code = (gt / "solution.py").read_text()
+        code = "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+    return code
 
 
 # ---------------------------------------------------------------- leak audit

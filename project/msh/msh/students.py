@@ -130,6 +130,11 @@ def student(backend: str | None = None, temperature: float | None = None,
     ``MSH_STUDENT`` before spawning counterfactual workers.
     """
     backend = (backend or os.environ.get("MSH_STUDENT", STUDENT_BACKEND) or "api").lower()
+    if backend == "api" and model_name:
+        raise ValueError(
+            "model_name was provided but MSH_STUDENT=api; refusing to silently "
+            "ignore the alias and use the API student"
+        )
     if backend == "vllm":
         return vllm_student(temperature=temperature, model_name=model_name)
     if backend == "api":
