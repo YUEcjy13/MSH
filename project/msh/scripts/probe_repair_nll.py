@@ -1,4 +1,9 @@
-"""Fixed-state probe: NLL of the decisive action under several adapters."""
+"""Fixed-state probe: NLL of the decisive action under several adapters.
+
+By default this selects the repair-only records (``meta.repair_only``), one per
+task, instead of the old hard-coded ``rows[221:]`` slice.  Pass ``--task-ids``
+to restrict to the held-out panel used in protocol §5.4.
+"""
 
 from __future__ import annotations
 
@@ -21,14 +26,25 @@ def main() -> None:
                     help="comma-separated name=path; use base= for no adapter")
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-length", type=int, default=12288)
+    ap.add_argument("--task-ids", default="",
+                    help="comma-separated held-out ids; default = all repair-only rows")
+    ap.add_argument("--all-rows", action="store_true",
+                    help="probe every row instead of only repair-only records")
     a = ap.parse_args()
 
     rows = [json.loads(l) for l in open(a.data) if l.strip()]
+    if not a.all_rows:
+        rows = [r for r in rows if (r.get("meta") or {}).get("repair_only")]
+    wanted = {x for x in a.task_ids.split(",") if x}
+    if wanted:
+        rows = [r for r in rows if r.get("task_id") in wanted]
     seen = set()
     extra = []
-    for r in rows[221:]:
-        if r["task_id"] not in seen:
+    for r in rows:
+        if r.get("task_id") not in seen:
             seen.add(r["task_id"]); extra.append(r)
+    if not extra:
+        raise SystemExit("no repair-only rows selected; check --data / --task-ids")
     tok = AutoTokenizer.from_pretrained(a.base, local_files_only=True)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
