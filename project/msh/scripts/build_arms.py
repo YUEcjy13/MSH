@@ -10,6 +10,10 @@ Every arm reads the same repair records, so the arms are paired by
 construction; ``--equal-budget`` pads the warm-start portion so that all arms
 carry the same supervised budget (otherwise an arm with more repair data also
 gets more optimizer steps).
+
+For a large panel, building all arms in one process can exhaust memory.  Run
+``--budget-only`` once to get the target, then build each arm (or a small
+group) with ``--target-chars <target>`` so every process starts fresh.
 """
 
 from __future__ import annotations
