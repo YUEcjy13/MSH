@@ -119,7 +119,7 @@ def load_split_map(path: str | Path | None = None) -> dict[str, str]:
     p = Path(path) if path is not None else splits_path()
     m = json.loads(Path(p).read_text())
     out = {}
-    for split in ("train", "dev_val", "dev_sel", "transfer_eval", "test_normal", "test_challenge"):
+    for split in ("train", "dev_val", "dev_sel", "dev_sel_ext", "dev_sel_official", "transfer_eval", "test_normal", "test_challenge"):
         for tid in m.get(split, []):
             out[tid] = split
     return out
