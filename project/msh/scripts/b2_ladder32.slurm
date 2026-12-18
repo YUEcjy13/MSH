@@ -34,10 +34,12 @@ cd "$MSH/project/msh"
 OUT_ROOT=$MSH/project/msh/runs/full
 RUN_ID=b2_ladder32_${SHARD}_${SLURM_JOB_ID}
 RD=$OUT_ROOT/$RUN_ID/round_000
+# create_b2_run creates the run directory and refuses to reuse an existing one;
+# do not mkdir $RD before it.
+$PY -m scripts.create_b2_run "$OUT_ROOT" "$RUN_ID"
 mkdir -p "$RD"
 # checkpoint after every repaired state; survives walltime timeout
 export MSH_REPAIRS_PARTIAL=$RD/repairs.partial.json
-$PY -m scripts.create_b2_run "$OUT_ROOT" "$RUN_ID"
 echo "=== S2 ladder32 shard $SHARD: $(python3 -c "import json;print(len(json.load(open('$PANEL'))['task_ids']))") states ==="
 date
 $PY -m scripts.round_diagnose --run-id "$RUN_ID" --round 0 --alias theta0 \
