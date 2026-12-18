@@ -64,7 +64,7 @@ class RolloutBackend:
         payloads = [{"task_id": t, "harness": harness.to_dict(), "max_steps": self.max_steps,
                      "seed": self.seed, "model_name": model_name or self.model_name} for t in tasks]
         out: list[Trajectory] = []
-        with ProcessPoolExecutor(max_workers=self.workers) as ex:
+        with ProcessPoolExecutor(max_workers=self.workers, max_tasks_per_child=1) as ex:
             futs = [ex.submit(_rollout_one, p) for p in payloads]
             for f in as_completed(futs):
                 out.append(Trajectory.from_json(f.result()))
