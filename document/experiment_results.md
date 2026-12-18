@@ -464,3 +464,38 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 但这只是 6/9/10 的 pipeline pilot，模型只增加了 1 条修复，H 没有外化组件，G 没有接受 proposal；
 - 2×2 的 +1/10 不能作为 MSH 有效性证据；
 - 下一步应扩大 train 状态、使用 lr5e5 作为候选 θ，并在更多 dev_sel 场景上执行正式 round。
+
+---
+
+## E12 B2 线（AppWorld 0.2.0.dev0 + 自建扩展）前置校准
+
+> **不是有效性结果。** 本节目的是确认 B2 数据、θ0 基线和全阶梯修复成本，给正式 S2/S3 定预算；主对比尚未开始。
+
+**数据与模型**
+
+- B2 共 30 族 × 6 = 180 条扩展任务；按角色拆为 ext_train 84、ext_dev_val 36、ext_dev_sel 54、transfer_eval 6。
+- 正式 train：官方 90 + 扩展 84 = 174；dev_val 63；dev_sel 84（拆为 dev_sel_ext 54 / dev_sel_official 30）。
+- θ0：base Qwen3-4B-Instruct-2507 在 train 174 条上 5 个 rollout seed 得到 175 条成功轨迹，LoRA-SFT 3 epoch，`train_loss≈0.143`；adapter `runs/b2/warmstart_adapter_3seed`。
+
+**θ0 基线**
+
+| 面板 | 配置 | 结果 |
+|---|---|---|
+| dev_sel_ext 54 | k=8，workers=3 | **54/54，infra_errors=0，TGC 39.12%** |
+| train 174 × 3 seeds | θ0 rollout | 522/522，infra_errors=0，TGC 28.35%；稳定失败（≥2/3）124 条 |
+
+- 39.12% 高于协议 S1 的 15–35% 目标。配对实验（同初始化 MSH vs warm-only）仍有效，但绝对数需注明这一偏差；是否降低 warm-start 强度重跑 θ0，待外部协议确认。
+
+**S2 全阶梯成本校准**
+
+- 作业 `1984865`（gpu-L20，1 卡）COMPLETED，2h13m54s，4 个状态，约 **33.5 min/状态**。
+- 结果：3 个 repaired（选档 L3/L2/L0），1 个 multi_step；`n_repair_errors=0`。
+- 教师：19 次调用，prompt 51.5k / completion 48.1k / reasoning 44.3k tokens，教师墙钟 389s；教师不是瓶颈。
+- 所有被接受档的 `spliced` 都落盘且 `verify.replay_success=True`；未接受档没有 `spliced` 是正常现象。
+- 外推：32 状态约 17.9 GPU·h，48 状态约 26.8 GPU·h；按协议最小规模选 **32**。正式 S2 已按 16+16 分片提交（`1985276` gpu-L20 / `1985277` gpu-A6000）。
+
+**代码问题（已修/已报）**
+
+- `round_diagnose` 默认没有逐状态 checkpoint；正式脚本已设 `MSH_REPAIRS_PARTIAL`。
+- `select_panel` 把 official 当单一 stratum，32 面板原始只选 4 个 official；当前手工固定 16 official + 16 extension，代码级修法待外部确认。
+- `probe_repair_nll.py` 的 `rows[221:]` 硬编码已改为 `meta.repair_only` 过滤，并支持 held-out `--task-ids`。
