@@ -68,6 +68,7 @@ class MSHPipeline(RoundPipeline):
             raise RuntimeError("diagnose requires rollout and repair backends")
         trajs = self.b.rollout(list(self.b.train_tasks), state.harness)
         failures = [t for t in trajs if not t.success]
+        n_failures_total = len(failures)
         # Repairing every failure is too expensive for a full-train round on a
         # single GPU.  The MSH protocol uses a fixed failure-state panel; cap
         # it deterministically (manifest order) when MSH_MAX_REPAIR_FAILURES is set.
@@ -86,7 +87,7 @@ class MSHPipeline(RoundPipeline):
         profile = catalog.to_profile(cfg.kappa_max)
         meter = getattr(self.b.teacher, "meter", None) if self.b.teacher is not None else None
         cost = {"env_steps": sum(len(t.steps) for t in trajs),
-                "rollouts": len(trajs),
+                "rollouts": len(trajs), "n_failures_total": n_failures_total,
                 "teacher": meter.as_dict() if meter is not None else {}}
         return Diagnosis(catalog=catalog, profile=profile, failures=failures, repairs=repairs, cost=cost)
 
