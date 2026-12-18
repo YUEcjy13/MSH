@@ -30,7 +30,6 @@ def main() -> None:
     ap.add_argument("--task-ids", default="")
     ap.add_argument("--n", type=int, default=0)
     ap.add_argument("--harness-json", default="")
-    ap.add_argument("--teaching-json", default="")
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--beta", type=float, default=0.5)

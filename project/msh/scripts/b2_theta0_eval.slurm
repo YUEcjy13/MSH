@@ -32,5 +32,5 @@ curl -sf http://127.0.0.1:8000/health >/dev/null
 cd "$MSH/project/msh"
 $PY -m scripts.eval_matrix --split dev_sel_ext --task-ids "$IDS" --aliases theta0 \
   --harnesses H0 --repeats 8 --group-by scenario --out "$MSH/project/msh/runs/b2/stage1_theta0_k8" \
-  --workers 4 --max-steps 40
+  --workers 3 --max-steps 40 --rollout-dir "$MSH/project/msh/runs/b2/stage1_theta0_k8_rollouts"
 echo "=== theta0 baseline done ==="
