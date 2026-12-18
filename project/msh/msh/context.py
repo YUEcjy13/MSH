@@ -58,12 +58,11 @@ class ContextBudget:
         if len(text) <= self.prompt_budget * self.chars_per_token:
             return int(len(text) / self.chars_per_token) + 1
         if self.tokenizer is None:
-            try:
-                from transformers import AutoTokenizer
-                from msh.config import VLLM_MODEL
-                self.tokenizer = AutoTokenizer.from_pretrained(str(VLLM_MODEL), local_files_only=True)
-            except Exception:
-                return int(len(text) / self.chars_per_token) + 1
+            # Do not import transformers inside the AppWorld worker: doing so
+            # makes freezegun scan partially-initialized transformers modules
+            # and raise NameError("torch") on some long tasks.  A 1.5 chars/token
+            # estimate is conservative (over-truncates), which is safe here.
+            return int(len(text) / self.chars_per_token) + 1
         try:
             ids = self.tokenizer.apply_chat_template(
                 messages, tokenize=True, add_generation_prompt=True
