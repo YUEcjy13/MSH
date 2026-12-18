@@ -189,12 +189,12 @@
 | `tests/test_harness.py` | 更新 `hook_spec` 断言（多了 `max_fires`），新增 task_features 用例 | 行为是**故意**修的：原实现丢字段 |
 | `msh/round.py`（补） | 新增 `_carry_profile()`，并在路由后调用 `profile.end_round()` | `end_round` 此前**在整个 round 流水线里从未被调用**（只有 `route_compare.py` 和一个单测调过），画像的跨轮 `history` 永远是空的——而关系②的学习曲线、剪枝与"重试被拒组件"都靠 $\bar\kappa^{(1:t)}_c$ 的历史触发 |
 
-## 9. 仍然没做的（按影响排序）
+## 9. 第二轮之后的状态（大部分已在 §10 补齐）
 
-1. **vLLM 采样 seed**：`VLLMStudent` 请求仍不带 seed，"同一组随机种子"在教学 G 的配对评测里做不到；这是 G 阶段的前置条件。
-2. **`pipeline.evaluate` / `should_stop`** 仍是两格与 harness 增益；四格与 $I_t$ 现在由 `scripts/eval_matrix.py` 承担，round runner 里还没接。
-3. **增量落盘只做了 repairs**：`round_diagnose` 的 rollout 结果、`eval_matrix` 的 per-task 结果仍按 cell 写。
-4. **`round_train.py`** 没有 `--arm/--seed/--lr`；臂的训练建议直接用 `build_arms.py` + `train_sft.py`（配方一致即可）。
+1. ~~vLLM 采样 seed~~ → **已在 §10 补上**（`VLLMStudent(seed=…)`）。
+2. **`pipeline.evaluate` / `should_stop`** 仍是两格与 harness 增益；四格与 $I_t$ 由 `scripts/eval_matrix.py` 承担，round runner 里还没接。**（仍未做）**
+3. ~~增量落盘只做了 repairs~~ → **已在 §10 补上**（`RolloutBackend(out_dir=…)`、`eval_matrix --rollout-dir`）。
+4. ~~`round_train.py` 没有 `--arm/--seed/--lr`~~ → **已在 §10 补上**。
 
 
 ---
