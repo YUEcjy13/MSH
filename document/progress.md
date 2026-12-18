@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-18（按正式协议完成 5-seed warm-start；θ0 基线排队）
+
+- 按协议 S1，base Qwen3-4B 在 B2 train 174 条上跑 5 个 rollout seed（100–104）。
+- 成功轨迹：30 + 40 + 31 + 34 + 40 = **175 条**，超过协议 ≥120 的目标；合并为 `data/sft/b2_warmstart_3seed.jsonl`。
+- 单独 SFT（避免 vLLM 子进程占卡）3 epoch，loss 0.143；adapter：`runs/b2/warmstart_adapter_3seed`。
+- Stage 1 下一步：θ0 在 dev_sel_ext 54 条上 k=8 基线，作业 `1982891`（gpuB）已提交。
+- 之后按协议做 3-seed train 失败面板、4 状态成本校准、32 状态 full-ladder、arms 与主对比。
+
 ### 2026-12-18（B2 模型侧闭环首次有效 Stage A/B；按用户要求暂停，先定完整协议）
 
 - 修复 `DATA_ROOT` 跟随 `APPWORLD_ROOT`；自定义任务 `compiled_solution.py` 为空时回退 `solution.py`；修后扩展任务参考解可用。
