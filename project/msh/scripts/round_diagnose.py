@@ -53,6 +53,8 @@ def main() -> None:
     ap.add_argument("--max-fix", type=int, default=3)
     ap.add_argument("--rollout-dir", default="",
                     help="persist every rollout episode here (resume + failure dir for baselines)")
+    ap.add_argument("--rollout-seed", type=int, default=100,
+                    help="environment rollout seed; pair with MSH_VLLM_SEED for kappa repeats")
     ap.add_argument("--teaching-json", default="",
                     help="teaching version produced by round_teach; used for this diagnosis")
     a = ap.parse_args()
@@ -86,7 +88,7 @@ def main() -> None:
     from msh.kappa import VLLMScorer
     scorer = VLLMScorer(model_name=a.alias)
     roll = RolloutBackend(max_steps=a.max_steps, workers=a.workers, model_name=a.alias,
-                          out_dir=a.rollout_dir or None)
+                          seed=a.rollout_seed, out_dir=a.rollout_dir or None)
     teaching_version = None
     if a.teaching_json:
         from msh.teaching import TeachingVersion
