@@ -31,6 +31,11 @@ def main() -> None:
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--equal-budget", action="store_true",
                     help="pad every arm to the largest arm's supervised budget")
+    ap.add_argument("--target-chars", type=int, default=0,
+                    help="use a precomputed equal-budget target (skips the probe pass; "
+                         "needed when arms are built in separate processes to bound memory)")
+    ap.add_argument("--budget-only", action="store_true",
+                    help="run the probe pass, print the equal-budget target, then stop")
     ap.add_argument("--no-repair-only", action="store_true")
     a = ap.parse_args()
 
@@ -45,8 +50,8 @@ def main() -> None:
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
-    target = None
-    if a.equal_budget:
+    target = a.target_chars or None
+    if a.equal_budget and target is None:
         # first pass: measure each arm's natural budget
         totals = {}
         for arm in arms:
@@ -59,6 +64,10 @@ def main() -> None:
             (out / arm / "probe.jsonl.summary.json").unlink(missing_ok=True)
         target = max(totals.values()) if totals else None
         print(json.dumps({"equal_budget_target": target, "natural": totals}, ensure_ascii=False))
+    elif target is not None:
+        print(json.dumps({"equal_budget_target": target, "source": "precomputed"}, ensure_ascii=False))
+    if a.budget_only:
+        return
 
     summaries = {}
     for arm in arms:

@@ -474,6 +474,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 首次提交的 `1985277` 在起跑 41s 后失败：脚本先 `mkdir -p round_000`，而 `create_b2_run` 用 `mkdir(exist_ok=False)` 创建 run 目录，触发 `FileExistsError`。已把 `mkdir` 移到 `create_b2_run` 之后，取消 `1985276` 并重提为 `1985283/1985284`。
 - 新增 `scripts/b2_ladder32.slurm`；同时给 `round_diagnose` 设置 `MSH_REPAIRS_PARTIAL`，每修完一个状态就落盘，避免 14h 墙钟超时丢全部结果。
 - 代码审查另修两处：`scripts/probe_repair_nll.py` 的 `rows[221:]` 硬编码改为按 `meta.repair_only` 过滤（并支持 `--task-ids` 指定 4 个 held-out）；新增 `scripts/merge_ladder.py`，合并分片 `repairs.json` 并重建 catalog/profile/cost。
+- 14 臂单进程构建在 4 状态 dry-run 中于 L3 后被 SIGKILL（exit 137）；已给 `build_arms.py` 加 `--budget-only` 与 `--target-chars`，正式流程改为先算一次 target，再逐臂构建，固定同一预算。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 ### 2026-12-19（θ0/失败集完成；S2 4 状态成本校准排队）
