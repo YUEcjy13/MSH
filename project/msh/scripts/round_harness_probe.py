@@ -28,6 +28,9 @@ def main() -> None:
     ap.add_argument("--round", type=int, default=0)
     ap.add_argument("--n-min", type=int, default=3)
     ap.add_argument("--out-root", default="")
+    ap.add_argument("--use-synthesizer", action="store_true",
+                    help="let the teacher generalise the cluster help into a component "
+                         "instead of reusing one representative help text")
     a = ap.parse_args()
 
     store = ArtifactStore(a.out_root or None)
@@ -37,7 +40,12 @@ def main() -> None:
     if not catalog_data:
         raise SystemExit("catalog.json not found; run round_diagnose first")
     catalog = ClusterCatalog.from_dict(catalog_data)
-    ext = Externalizer(n_min=a.n_min)
+    synth = None
+    if a.use_synthesizer:
+        from msh.externalize import TeacherComponentSynthesizer
+        from msh.llm import ChatModel
+        synth = TeacherComponentSynthesizer(ChatModel())
+    ext = Externalizer(n_min=a.n_min, synthesizer=synth)
     events = []
     candidates = []
     for cid, rec in catalog.clusters.items():
@@ -50,6 +58,10 @@ def main() -> None:
             continue
         for cand in proposed:
             candidates.append(cand.to_dict())
+            # one file per candidate, so component_accept can also be run on a
+            # single candidate without tripping over the list format
+            (rd / f"candidate_{cand.id}.json").write_text(
+                json.dumps(cand.to_dict(), ensure_ascii=False, indent=1))
             events.append({"cluster": cid, "candidate": cand.id, "accepted": False,
                            "reason": "needs_component_acceptance" if cand.audit_ok else cand.audit_reason,
                            "audit_ok": cand.audit_ok})

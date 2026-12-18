@@ -1,0 +1,319 @@
+"""Protocol-level unit tests (2026-12-18): statistics, arms, panel, routing.
+
+These cover the pieces the formal protocol depends on and that are pure CPU:
+cluster bootstrap, power/MDE, the 2x2 interaction report, arm construction from
+a shared ladder run, deterministic panel selection and the routing changes.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from msh.arms import (ARMS, clean_levels, pad_to_budget, select_arm_states,
+                      supervised_chars)
+from msh.evaluation import (infra_error_count, per_task_success, two_by_two_report)
+from msh.panel import stratified_panel, task_meta
+from msh.power import (decompose_variance, design_table, mde_from_se, noise_report,
+                       paired_se_binary, required_repeats, required_tasks)
+from msh.profile import HelpProfile, deployable_d1, deployable_d1_ratio
+from msh.search import bootstrap_report, paired_bootstrap_ci
+
+
+# --------------------------------------------------------------- bootstrap
+def test_cluster_bootstrap_is_wider_than_pair_bootstrap():
+    # 20 tasks in 4 clusters, perfectly correlated within a cluster
+    a, b, groups = [], [], []
+    for g in range(4):
+        for i in range(5):
+            a.append(1.0 if g % 2 == 0 else 0.0)
+            b.append(0.0)
+            groups.append(f"c{g}")
+    _, ci_pair = paired_bootstrap_ci(a, b, n_boot=2000, seed=1)
+    _, ci_group = paired_bootstrap_ci(a, b, n_boot=2000, seed=1, groups=groups)
+    assert (ci_group[1] - ci_group[0]) > (ci_pair[1] - ci_pair[0])
+
+
+def test_bootstrap_is_deterministic_and_reports_sizes():
+    a = [1.0, 0.0, 1.0, 1.0, 0.0, 1.0]
+    b = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    g = ["s1", "s1", "s2", "s2", "s3", "s3"]
+    r1 = bootstrap_report(a, b, groups=g, n_boot=500, seed=7)
+    r2 = bootstrap_report(a, b, groups=g, n_boot=500, seed=7)
+    assert r1 == r2
+    assert r1["n"] == 6 and r1["n_clusters"] == 3
+    assert r1["resample_unit"] == "group"
+    assert 0.0 <= r1["p_one_sided"] <= 1.0
+
+
+def test_cluster_bootstrap_needs_two_groups():
+    with pytest.raises(ValueError):
+        paired_bootstrap_ci([1.0, 0.0], [0.0, 1.0], groups=["s", "s"])
+
+
+# ------------------------------------------------------------------- power
+def test_mde_and_required_units_scale_as_expected():
+    se_small = paired_se_binary(0.37, 84, repeats=1)
+    se_big = paired_se_binary(0.37, 84, repeats=4)
+    assert se_big < se_small
+    assert mde_from_se(se_big) < mde_from_se(se_small)
+    n1 = required_tasks(0.37, 0.05, repeats=1)
+    n4 = required_tasks(0.37, 0.05, repeats=4)
+    assert n1 > n4
+    assert required_repeats(0.37, 0.05, n_tasks=84) >= 1
+
+
+def test_design_table_shape():
+    rows = design_table(0.37, [84, 168], [1, 4])
+    assert len(rows) == 4
+    assert {"n_tasks", "repeats", "rollouts", "se", "mde"} <= set(rows[0])
+
+
+def test_variance_decomposition_detects_pure_sampling_noise():
+    import random
+    rng = random.Random(0)
+    a, b = [], []
+    for _ in range(60):
+        p = rng.choice([0.2, 0.5, 0.8])
+        a.append([1.0 if rng.random() < p else 0.0 for _ in range(8)])
+        b.append([1.0 if rng.random() < p else 0.0 for _ in range(8)])
+    d = decompose_variance(a, b)
+    assert d.sampling_share > 0.5  # repeats are the right lever here
+
+
+def test_noise_report_reports_clustered_se():
+    rates = {f"s{i // 3}_{i % 3}": float(i % 2) for i in range(30)}
+    ref = {k: 0.0 for k in rates}
+    rep = noise_report(rates, groups=None, reference_rates=ref)
+    assert rep["n_tasks"] == 30 and rep["paired"] is True
+    assert "se_clustered" in rep and rep["n_clusters"] == 10
+
+
+# --------------------------------------------------------------- 2x2 / eval
+def _cells():
+    ids = [f"s{i // 3}_{i % 3}" for i in range(12)]
+    base = {t: (i % 2) / 1.0 for i, t in enumerate(ids)}
+    return {
+        ("t0", "h0"): dict(base),
+        ("t0", "h1"): {t: v for t, v in base.items()},
+        ("t1", "h0"): {t: v for t, v in base.items()},
+        ("t1", "h1"): {t: v + 0.5 for t, v in base.items()},
+    }, ids
+
+
+def test_two_by_two_interaction_value_and_ci():
+    cells, ids = _cells()
+    rep = two_by_two_report(cells, n_boot=400, seed=3)
+    assert rep["n_tasks"] == len(ids)
+    # only the (t1,h1) cell is lifted -> interaction equals that lift
+    assert rep["interaction"]["value"] == pytest.approx(0.5, abs=1e-9)
+    assert rep["interaction"]["ci95"][0] <= rep["interaction"]["value"] <= rep["interaction"]["ci95"][1]
+    assert rep["model_gain"]["delta"] == pytest.approx(0.5, abs=1e-9)
+    assert rep["harness_gain"]["delta"] == pytest.approx(0.5, abs=1e-9)
+
+
+def test_two_by_two_requires_all_four_cells():
+    cells, _ = _cells()
+    del cells[("t0", "h1")]
+    with pytest.raises(ValueError):
+        two_by_two_report(cells)
+
+
+def test_per_task_success_excludes_infra_errors():
+    trajs = {
+        "a_1": [{"success": True, "stop_reason": "completed"},
+                {"success": False, "stop_reason": "completed"}],
+        "b_1": [{"success": False, "stop_reason": "error"}],
+    }
+    rates = per_task_success(trajs)
+    assert rates == {"a_1": 0.5}
+    assert infra_error_count(trajs) == 1
+
+
+# -------------------------------------------------------------------- arms
+def _repair(task_id, levels):
+    return {"task_id": task_id, "status": "repaired", "category": "c",
+            "chosen_level": levels[0]["level"], "levels": levels}
+
+
+def _lr(level, kappa, dependence=1.0, rarity=0.2, clean=True, tokens=10.0):
+    return {
+        "level": level,
+        "kappa_per_token": kappa,
+        "kappa": {"kappa": kappa * tokens, "mean_tokens": tokens,
+                  "dependence": dependence, "rarity": rarity},
+        "spliced": {"task_id": "x", "steps": [], "meta": {}},
+        "verify": {"replay_success": clean, "replay_mismatch": [] if clean else [3],
+                   "help_in_history": False},
+    }
+
+
+def test_clean_levels_filters_replay_mismatch():
+    rep = _repair("a_1", [_lr(0, 0.1), _lr(2, 0.2, clean=False)])
+    assert [l["level"] for l in clean_levels(rep)] == [0]
+
+
+def test_msh_arm_picks_min_kappa_and_fixed_arm_filters():
+    reps = [
+        _repair("a_1", [_lr(0, 0.30), _lr(2, 0.10), _lr(4, 0.90)]),
+        _repair("b_1", [_lr(2, 0.40), _lr(4, 0.80)]),
+    ]
+    msh_states = select_arm_states(reps, "msh")
+    assert [(s["task_id"], s["level"]) for s in msh_states] == [("a_1", 2), ("b_1", 2)]
+    l4 = select_arm_states(reps, "L4")
+    assert [(s["task_id"], s["level"]) for s in l4] == [("a_1", 4), ("b_1", 4)]
+    l0 = select_arm_states(reps, "L0")
+    assert [s["task_id"] for s in l0] == ["a_1"]
+    assert select_arm_states(reps, "warm_only") == []
+
+
+def test_selection_signal_ablations_use_other_keys():
+    reps = [_repair("a_1", [_lr(0, 0.30, dependence=5.0, rarity=0.9),
+                            _lr(2, 0.10, dependence=1.0, rarity=0.1)])]
+    assert select_arm_states(reps, "dependence")[0]["level"] == 2
+    assert select_arm_states(reps, "rarity")[0]["level"] == 2
+    assert select_arm_states(reps, "level")[0]["level"] == 0
+
+
+def test_random_arm_is_deterministic_and_kappa_shuffled_permutes():
+    reps = [_repair(f"t{i}_1", [_lr(0, 0.1 * i), _lr(2, 0.5)]) for i in range(6)]
+    a = select_arm_states(reps, "random", seed=11)
+    b = select_arm_states(reps, "random", seed=11)
+    assert a == b
+    msh_states = select_arm_states(reps, "msh")
+    shuf = select_arm_states(reps, "kappa_shuffled", seed=11)
+    assert [s["task_id"] for s in shuf] == [s["task_id"] for s in msh_states]
+    assert sorted(s["weight_kappa"] for s in shuf) == sorted(s["kappa_per_token"] for s in msh_states)
+
+
+def test_unknown_arm_rejected():
+    with pytest.raises(ValueError):
+        select_arm_states([], "not_an_arm")
+    assert "warm_only" in ARMS and "kappa_shuffled" in ARMS
+
+
+def test_pad_to_budget_equalises_supervised_chars():
+    base = [{"messages": [{"role": "assistant", "content": "x" * 100}],
+             "assistant_loss": [{"message_index": 0}]}]
+    extra = [{"messages": [{"role": "assistant", "content": "y" * 50}],
+              "assistant_loss": [{"message_index": 0}]}]
+    rows, info = pad_to_budget(base, extra, target=1000)
+    assert info["supervised_chars_total"] >= 1000
+    assert info["padded_base_records"] > 0
+    assert len(rows) == len(base) + len(extra) + info["padded_base_records"]
+    assert supervised_chars(base[0]) == 100
+
+
+# ------------------------------------------------------------------- panel
+def test_panel_is_deterministic_and_covers_strata():
+    families = {
+        "f1": {"difficulty_label": "easy", "capability_primary": "cap_a"},
+        "f2": {"difficulty_label": "hard", "capability_primary": "cap_b"},
+    }
+    failures = [f"f1_{i}" for i in range(1, 7)] + [f"f2_{i}" for i in range(1, 7)]
+    p1 = stratified_panel(failures, families, max_n=6, seed=5)
+    p2 = stratified_panel(failures, families, max_n=6, seed=5)
+    assert p1["task_ids"] == p2["task_ids"]
+    assert len(p1["task_ids"]) == 6
+    # both strata are represented before either is repeated
+    assert p1["strata"][  # noqa: E501
+        "unknown|easy|cap_a"] == 3 and p1["strata"]["unknown|hard|cap_b"] == 3
+    assert task_meta("f1_2", families)["source"] == "extension"
+    assert task_meta("abc_1", families)["source"] == "official"
+
+
+def test_panel_respects_exclusions_and_per_stratum_cap():
+    families = {"f1": {"difficulty_label": "easy", "capability_primary": "cap_a"}}
+    failures = [f"f1_{i}" for i in range(1, 9)]
+    p = stratified_panel(failures, families, max_n=8, per_stratum=2, seed=1,
+                         exclude={"f1_1"})
+    assert "f1_1" not in p["task_ids"]
+    assert p["n_selected"] <= 2
+
+
+# ----------------------------------------------------------------- routing
+def _repaired(level=2, kappa=0.01, tokens=100):
+    return {"status": "repaired", "category": "c", "task_id": "a_1",
+            "chosen_level": level,
+            "levels": [{"level": level, "kappa_per_token": kappa,
+                        "kappa": {"kappa": kappa * tokens, "mean_tokens": tokens},
+                        "help_text": "hint"}]}
+
+
+def test_route_defers_unmeasured_externalization_by_default():
+    p = HelpProfile()
+    p.add(_repaired(level=2, kappa=0.9))
+    p.add(_repaired(level=2, kappa=0.9))
+    routes = p.route(0.05)
+    assert routes["c"] == "defer"
+    routes = p.route(0.05, allow_unmeasured_externalize=True)
+    assert routes["c"] == "externalize"
+
+
+def test_route_uses_measured_gain_and_keeps_external_deployable():
+    p = HelpProfile()
+    p.add(_repaired(level=2, kappa=0.9))
+    p.add(_repaired(level=2, kappa=0.9))
+    p.clusters["c"].ext_gain_ci = [-0.1, 0.2]
+    assert p.route(0.05)["c"] == "defer"
+    p.clusters["c"].ext_gain_ci = [0.01, 0.2]
+    assert p.route(0.05)["c"] == "externalize"
+    p.clusters["c"].deployable = False
+    assert p.route(0.05, keep_deployable=True)["c"] == "defer"
+
+
+def test_state_routes_are_per_state():
+    p = HelpProfile()
+    reps = [_repaired(kappa=0.01), _repaired(kappa=0.90)]
+    reps[1]["task_id"] = "b_1"
+    routes = p.state_routes(reps, 0.5)
+    assert routes == {"a_1": "internalize", "b_1": "defer"}
+
+
+def test_d1_ratio_rule():
+    assert deployable_d1([2, 2])
+    assert not deployable_d1([2, 4])
+    assert deployable_d1_ratio([2, 2, 0])
+    assert not deployable_d1_ratio([2, 4])
+    assert not deployable_d1_ratio([2, 1])
+
+
+# --------------------------------------------------------- sft_data (heavy)
+def test_build_round_data_refuses_empty_clean_set(tmp_path):
+    pytest.importorskip("msh.sft_data")
+    from msh.sft_data import build_round_data
+    warm = tmp_path / "warm.jsonl"
+    warm.write_text('{"task_id": "a_1", "messages": [], "assistant_loss": []}\n')
+    with pytest.raises(RuntimeError):
+        build_round_data(warm, [{"task_id": "a_1", "status": "multi_step"}],
+                         None, None, tmp_path / "out.jsonl")
+
+
+def test_kappa_weight_matches_formula():
+    from msh.arms import kappa_weight
+    assert kappa_weight(0.0, 1.0) == 1.0
+    assert kappa_weight(1.0, 1.0) == pytest.approx(math.exp(-1.0))
+    assert kappa_weight(None, 1.0) == 1.0
+
+
+def test_keep_help_arm_selects_like_msh_and_injects_hint():
+    from msh.arms import inject_help
+    reps = [_repair("a_1", [_lr(0, 0.30), _lr(2, 0.10)])]
+    reps[0]["levels"][1]["help_text"] = "check both conditions"
+    msh_states = select_arm_states(reps, "msh")
+    keep = select_arm_states(reps, "keep_help")
+    assert [s["level"] for s in keep] == [s["level"] for s in msh_states] == [2]
+
+    rec = {
+        "messages": [{"role": "user", "content": "task"},
+                     {"role": "assistant", "content": "a*"},
+                     {"role": "user", "content": "Output"}],
+        "assistant_loss": [{"message_index": 1, "mode": "full"}],
+        "meta": {"msh_k_star": 0},
+    }
+    out = inject_help(rec, "check both conditions", 0)
+    assert out["messages"][1]["role"] == "user" and "check both conditions" in out["messages"][1]["content"]
+    assert out["assistant_loss"][0]["message_index"] == 2
+    assert out["meta"]["help_kept_in_context"] is True
+    assert rec["messages"][1]["role"] == "assistant"  # original untouched

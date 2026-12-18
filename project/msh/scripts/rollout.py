@@ -46,20 +46,28 @@ def select_ids(ids: list[str], n: int, per_scenario: int = 0, rotate_tasks: bool
 
 
 def _one(task_id: str, out_dir: str, max_steps: int, seed: int, harness_suffix: str = "",
-         hook_spec: list[dict] | None = None) -> dict:
+         hook_spec: list[dict] | None = None, harness_dict: dict | None = None) -> dict:
     import os
 
     from msh.agent import ReactCodeAgent
-    from msh.harness import RecoveryHook
+    from msh.harness import DeploymentHarness, RecoveryHook
     from msh.students import student
 
     backend = os.environ.get("MSH_STUDENT", "api")
     pol, cm = student()
+    resolver = None
+    if harness_dict is not None:
+        h = DeploymentHarness.from_dict(harness_dict)
+
+        def resolver(task_id_: str, instruction: str):
+            spec = h.hook_spec(task_id_, instruction)
+            return h.prompt_suffix(task_id_, instruction), (RecoveryHook(spec) if spec else None)
+
     obs_hook = RecoveryHook(hook_spec) if hook_spec else None
     t0 = time.perf_counter()
     try:
         tr = ReactCodeAgent(max_steps=max_steps, harness_suffix=harness_suffix,
-                            obs_hook=obs_hook).run_episode(
+                            obs_hook=obs_hook, harness_resolver=resolver).run_episode(
             task_id, pol, student_name=f"{backend}", seed=seed)
     except Exception as e:  # keep the batch going; record the failure
         return {"task_id": task_id, "error": repr(e)[:500]}
@@ -95,9 +103,11 @@ def main() -> None:
         os.environ["MSH_VLLM_MODEL_NAME"] = a.vllm_model_name
     harness_suffix = ""
     hook_spec = []
+    harness_dict = None
     if a.harness_json:
         from msh.harness import DeploymentHarness
         h = DeploymentHarness.load(a.harness_json)
+        harness_dict = h.to_dict()
         harness_suffix = h.prompt_suffix()
         hook_spec = h.hook_spec()
     if a.task_ids:
@@ -111,7 +121,8 @@ def main() -> None:
     todo = [t for t in ids if not (out / f"{t}.json").exists()]
     rows = []
     with ProcessPoolExecutor(a.workers, max_tasks_per_child=1) as ex:
-        futs = [ex.submit(_one, t, str(out), a.max_steps, a.seed, harness_suffix, hook_spec) for t in todo]
+        futs = [ex.submit(_one, t, str(out), a.max_steps, a.seed, harness_suffix, hook_spec,
+                          harness_dict) for t in todo]
         for f in as_completed(futs):
             r = f.result()
             rows.append(r)

@@ -209,7 +209,7 @@ class DeploymentHarness:
         with open(path) as f:
             return cls.from_dict(json.load(f))
 
-    def hook_spec(self, task_id: str | None = None) -> list[dict]:
+    def hook_spec(self, task_id: str | None = None, instruction: str = "") -> list[dict]:
         """Rules for the dynamic recovery hook (state-local components)."""
         out = []
         for c in self.active():
@@ -218,11 +218,18 @@ class DeploymentHarness:
                 continue
             if task_id is not None and not c.scope.matches(task_id):
                 continue
+            # task_features triggers need the instruction; without it a
+            # state-local component silently never fires.
+            if c.trigger.task_features and not c.trigger.matches_task(task_id, instruction):
+                continue
             out.append({
                 "id": c.id,
                 "pattern": pattern,
                 "note": c.text,
                 "after": int(c.trigger.after or c.meta.get("after", 1)),
+                # 0 = unlimited.  Dropping this field made every component fire
+                # without bound inside a single episode.
+                "max_fires": int(c.trigger.max_fires or c.meta.get("max_fires", 0)),
             })
         return out
 

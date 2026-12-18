@@ -9,6 +9,7 @@ without changing the method logic.
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from typing import Callable
@@ -80,17 +81,31 @@ class MSHPipeline(RoundPipeline):
             failures = failures[:max_failures]
         records: list[RepairEvidence] = []
         repairs: list[dict] = []
+        # One crashed repair must not destroy hours of finished work: catch per
+        # failure and checkpoint after every state.
+        partial_path = os.environ.get("MSH_REPAIRS_PARTIAL", "")
+        infra_errors = 0
         for t in failures:
-            r = self.b.repair(t)
-            d = r.to_json() if hasattr(r, "to_json") else dict(r)
+            try:
+                r = self.b.repair(t)
+                d = r.to_json() if hasattr(r, "to_json") else dict(r)
+            except Exception as e:  # keep the panel going
+                infra_errors += 1
+                d = {"task_id": t.task_id, "status": "error", "error": repr(e)[:300]}
             d.setdefault("task_id", t.task_id)
             repairs.append(d)
             records.append(RepairEvidence.from_repair_json(d, t.task_id))
+            if partial_path:
+                from pathlib import Path
+                p = Path(partial_path)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps(repairs, ensure_ascii=False))
         catalog = build_catalog(records, n_min=cfg.n_min, similarity_threshold=cfg.similarity_threshold)
         profile = catalog.to_profile(cfg.kappa_max)
         meter = getattr(self.b.teacher, "meter", None) if self.b.teacher is not None else None
         cost = {"env_steps": sum(len(t.steps) for t in trajs),
                 "rollouts": len(trajs), "n_failures_total": n_failures_total,
+                "n_repair_errors": infra_errors,
                 "teacher": meter.as_dict() if meter is not None else {}}
         return Diagnosis(catalog=catalog, profile=profile, failures=failures, repairs=repairs, cost=cost)
 
@@ -158,7 +173,7 @@ class MSHPipeline(RoundPipeline):
         harness = DeploymentHarness.from_dict(state.harness.to_dict())
         events: list[dict] = []
         if state.catalog is None:
-            return HarnessUpdate(harness, True, events)
+            return HarnessUpdate(harness, True, events, reason="no_catalog")
         for cluster, route in routing.items():
             if route != "externalize":
                 continue
@@ -203,7 +218,14 @@ class MSHPipeline(RoundPipeline):
                     events.append({"component": comp.id, "pruned": True, "reason": why})
                 else:
                     events.append({"component": comp.id, "pruned": False, "reason": why})
-        return HarnessUpdate(harness, True, events)
+        # The update is accepted only when every candidate that was proposed was
+        # actually evaluated.  A candidate that could not be measured must not
+        # be reported as a harness change of this round.
+        unverified = [e for e in events
+                      if e.get("accepted") is False and e.get("reason") == "no_eval_backend"]
+        accepted = not unverified
+        reason = "" if accepted else f"{len(unverified)} candidate(s) could not be evaluated"
+        return HarnessUpdate(harness, accepted, events, reason=reason)
 
     # ------------------------------------------------------------------
     def update_teaching(self, state: RoundState, diagnosis: Diagnosis,

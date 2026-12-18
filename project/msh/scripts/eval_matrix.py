@@ -1,14 +1,26 @@
-"""Evaluate a matrix of (student LoRA alias × deployment harness).
+"""Evaluate a matrix of (student LoRA alias x deployment harness).
 
-Used for the 2×2 cells J(theta_t/H_t), J(theta_t/H0), J(theta_0/H_t),
+Used for the 2x2 cells J(theta_t/H_t), J(theta_t/H0), J(theta_0/H_t),
 J(theta_0/H0), and for component acceptance.  It assumes one vLLM server is
 already serving all aliases (see scripts/eval_matrix.slurm).
+
+Protocol features (2026-12-18):
+  * ``--repeats k`` runs every task k times with distinct seeds and averages
+    per task.  Sampling noise dominates the paired variance, so k is the
+    cheapest power lever (see msh/power.py).
+  * comparisons use a **cluster** bootstrap over scenarios/families, not over
+    tasks, and report the implied minimum detectable effect.
+  * when two aliases and two harnesses are present the full 2x2 is reported,
+    including the interaction term I_t with its CI.
+  * infrastructure errors (crashed episodes) are counted separately and abort
+    the run by default, so they can never be silently scored as failures.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from msh.backends import RolloutBackend
@@ -25,10 +37,19 @@ def main() -> None:
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=100)
+    ap.add_argument("--repeats", type=int, default=1,
+                    help="rollouts per task per cell (>=4 recommended for acceptance tests)")
+    ap.add_argument("--group-by", default="scenario", choices=["scenario", "task"],
+                    help="cluster label for the bootstrap: scenario prefix (default) or task")
+    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--allow-infra-errors", action="store_true",
+                    help="do not exit when an episode crashed for infrastructure reasons")
     a = ap.parse_args()
 
-    from msh.config import PROJECT_ROOT
-    from scripts.evaluate import _metrics
+    from msh.evaluation import (infra_error_count, per_task_success, task_groups,
+                                two_by_two_report)
+    from msh.power import noise_report
+    from msh.search import bootstrap_report
 
     if a.task_ids:
         ids = [x for x in a.task_ids.split(",") if x]
@@ -38,20 +59,77 @@ def main() -> None:
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    matrix = {}
-    for alias in [x.strip() for x in a.aliases.split(",") if x.strip()]:
-        for hspec in [x.strip() for x in a.harnesses.split(",") if x.strip()]:
+    aliases = [x.strip() for x in a.aliases.split(",") if x.strip()]
+    harnesses = [x.strip() for x in a.harnesses.split(",") if x.strip()]
+
+    cells: dict[str, dict] = {}
+    rates: dict[str, dict[str, float]] = {}
+    total_infra = 0
+    for alias in aliases:
+        for hspec in harnesses:
             h = DeploymentHarness(harness_id="H0") if hspec == "H0" else DeploymentHarness.load(hspec)
             hname = hspec if hspec == "H0" else Path(hspec).stem
             rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed, model_name=alias)
-            trajs = rb.rollout(ids, h)
-            records = {t.task_id: t.to_json() for t in trajs}
-            metrics = _metrics(records, ids)
-            cell = {"alias": alias, "harness": hname, "metrics": metrics}
-            matrix[f"{alias}|{hname}"] = cell
-            (out / f"{alias}__{hname}.json").write_text(json.dumps(cell, ensure_ascii=False, indent=1))
-            print(json.dumps({k: v for k, v in cell.items() if k != "metrics"}, ensure_ascii=False))
-    (out / "matrix.json").write_text(json.dumps(matrix, ensure_ascii=False, indent=1))
+            by_task = rb.rollout_repeats(ids, h, repeats=a.repeats, model_name=alias)
+            n_infra = infra_error_count(by_task)
+            total_infra += n_infra
+            per_task = per_task_success(by_task)
+            key = f"{alias}|{hname}"
+            rates[key] = per_task
+            cells[key] = {
+                "alias": alias, "harness": hname, "repeats": a.repeats,
+                "n_tasks_scored": len(per_task), "n_tasks_requested": len(ids),
+                "n_infra_errors": n_infra,
+                "tgc": (sum(per_task.values()) / len(per_task)) if per_task else None,
+                "per_task_success": per_task,
+            }
+            (out / f"{alias}__{hname}.json").write_text(
+                json.dumps(cells[key], ensure_ascii=False, indent=1))
+            print(json.dumps({k: v for k, v in cells[key].items() if k != "per_task_success"},
+                             ensure_ascii=False), flush=True)
+
+    groups = None if a.group_by == "task" else {t: t.rsplit("_", 1)[0] for t in ids}
+
+    # pairwise comparisons against every other cell on the common tasks
+    comparisons = {}
+    keys = sorted(rates)
+    for i, ka in enumerate(keys):
+        for kb in keys[i + 1:]:
+            common = sorted(set(rates[ka]) & set(rates[kb]))
+            if not common:
+                continue
+            xa = [rates[ka][t] for t in common]
+            xb = [rates[kb][t] for t in common]
+            labs = task_groups(common, groups)
+            rep = bootstrap_report(xa, xb, groups=labs if a.group_by != "task" else None,
+                                   n_boot=a.n_boot, seed=a.seed)
+            comparisons[f"{ka} vs {kb}"] = {
+                "delta": rep["delta"], "ci95": rep["ci95"], "se": rep["se"],
+                "p_one_sided": rep["p_one_sided"], "n_tasks": rep["n"],
+                "n_clusters": rep["n_clusters"], "resample_unit": rep["resample_unit"],
+                "noise": noise_report({t: rates[ka][t] for t in common}, groups,
+                                      {t: rates[kb][t] for t in common}),
+            }
+
+    result = {"split": a.split, "repeats": a.repeats, "group_by": a.group_by,
+              "cells": cells, "comparisons": comparisons,
+              "n_infra_errors": total_infra}
+
+    if len(aliases) == 2 and len(harnesses) == 2:
+        try:
+            cell_map = {(c["alias"], c["harness"]): rates[k] for k, c in cells.items()}
+            result["two_by_two"] = two_by_two_report(cell_map, groups=groups,
+                                                     n_boot=a.n_boot, seed=a.seed)
+        except ValueError as e:
+            result["two_by_two_error"] = str(e)
+
+    (out / "matrix.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
+
+    if total_infra and not a.allow_infra_errors:
+        print(f"ERROR: {total_infra} episode(s) crashed for infrastructure reasons; "
+              "they are excluded from the scores but the run is incomplete.",
+              file=sys.stderr)
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

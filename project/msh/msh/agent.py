@@ -85,7 +85,7 @@ class ReactCodeAgent:
 
     def __init__(self, prompt_file: str | Path = PROMPTS_ROOT / "react_code_agent_instructions.txt",
                  max_steps: int = 30, harness_suffix: str = "", reviewer=None, obs_hook=None,
-                 prompt_budget: int | None = None):
+                 prompt_budget: int | None = None, harness_resolver=None):
         setup_appworld_root()
         self.template = Template(Path(prompt_file).read_text().lstrip())
         self.max_steps = max_steps
@@ -99,9 +99,17 @@ class ReactCodeAgent:
         self.reviewer = reviewer
         # Optional post-execution observation hook (deployment middleware).
         self.obs_hook = obs_hook
+        # Optional (task_id, instruction) -> (prompt_suffix, obs_hook).  The
+        # instruction is only known once the world exists, so state-local
+        # components cannot be resolved at construction time.
+        self.harness_resolver = harness_resolver
 
     # ---- context ---------------------------------------------------------
     def initial_messages(self, world) -> list[dict]:
+        if self.harness_resolver is not None:
+            suffix, hook = self.harness_resolver(world.task.id, world.task.instruction)
+            self.harness_suffix = (suffix or "").strip()
+            self.obs_hook = hook
         apps = json.dumps([{"name": k, "description": v} for k, v in world.task.app_descriptions.items()], indent=1)
         text = self.template.render(instruction=world.task.instruction, main_user=world.task.supervisor, app_descriptions=apps)
         msgs = text_to_messages(text + "\n\n")

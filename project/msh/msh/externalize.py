@@ -283,7 +283,7 @@ class Externalizer:
         )
         prov = self._provenance(rec, help_text, round_index)
         cand = ComponentCandidate(
-            id=self._component_id(rec.id, kind),
+            id=self._component_id(rec.id, kind, round_index),
             cluster=rec.id,
             kind=kind,
             text=help_text,
@@ -296,9 +296,12 @@ class Externalizer:
         return [cand][: self.max_candidates]
 
     @staticmethod
-    def _component_id(cluster: str, kind: str) -> str:
+    def _component_id(cluster: str, kind: str, round_index: int | None = None) -> str:
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", cluster).strip("-").lower() or "cluster"
-        return f"ext-{slug}-{kind}"
+        # The round is part of the id: without it a cluster proposed again in a
+        # later round collides with the existing component and
+        # ``DeploymentHarness.add`` raises, killing the whole round.
+        return f"ext-{slug}-{kind}" + (f"-r{round_index}" if round_index is not None else "")
 
     @staticmethod
     def _provenance(rec: ClusterRecord, help_text: str, round_index: int) -> Provenance:

@@ -23,20 +23,76 @@ from msh.budget import CostLedger
 
 
 def paired_bootstrap_ci(a: list[float], b: list[float], n_boot: int = 2000,
-                        seed: int = 20261214) -> tuple[float, list[float]]:
-    """Mean(a-b) and its 95% percentile CI, paired by index."""
+                        seed: int = 20261214,
+                        groups: list[str] | None = None) -> tuple[float, list[float]]:
+    """Mean(a-b) and its 95% percentile CI, paired by index.
+
+    ``groups`` (same length as ``a``) switches the resampling unit from the
+    individual pair to the whole group: all pairs sharing a group label are
+    resampled together.  MSH acceptance tests must pass the scenario/family
+    label here, because tasks from the same scenario are strongly correlated
+    and an index-level bootstrap understates the interval width.
+    """
     if len(a) != len(b) or not a:
         raise ValueError("paired bootstrap needs equal, non-empty lists")
     diffs = [x - y for x, y in zip(a, b)]
     rng = random.Random(seed)
-    n = len(diffs)
-    boot = []
-    for _ in range(n_boot):
-        boot.append(sum(diffs[rng.randrange(n)] for _ in range(n)) / n)
+    if groups is None:
+        n = len(diffs)
+        boot = []
+        for _ in range(n_boot):
+            boot.append(sum(diffs[rng.randrange(n)] for _ in range(n)) / n)
+    else:
+        if len(groups) != len(diffs):
+            raise ValueError("groups must be the same length as the score lists")
+        buckets: dict[str, list[int]] = {}
+        for i, g in enumerate(groups):
+            buckets.setdefault(str(g), []).append(i)
+        keys = sorted(buckets)
+        if len(keys) < 2:
+            raise ValueError("cluster bootstrap needs at least two groups")
+        boot = []
+        for _ in range(n_boot):
+            picked = [keys[rng.randrange(len(keys))] for _ in range(len(keys))]
+            idx = [i for k in picked for i in buckets[k]]
+            boot.append(sum(diffs[i] for i in idx) / len(idx))
     boot.sort()
     lo = boot[int(0.025 * (n_boot - 1))]
     hi = boot[int(0.975 * (n_boot - 1))]
     return mean(diffs), [lo, hi]
+
+
+def bootstrap_report(a: list[float], b: list[float], groups: list[str] | None = None,
+                     n_boot: int = 2000, seed: int = 20261214) -> dict:
+    """Paired delta with CI, bootstrap SE, one-sided p and sample sizes.
+
+    ``p_one_sided`` is the bootstrap probability that the resampled mean
+    difference is <= 0, i.e. the evidence against "no improvement".
+    """
+    delta, ci = paired_bootstrap_ci(a, b, n_boot=n_boot, seed=seed, groups=groups)
+    diffs = [x - y for x, y in zip(a, b)]
+    rng = random.Random(seed)
+    if groups is None:
+        n = len(diffs)
+        draws = [sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot)]
+        n_clusters = n
+    else:
+        buckets: dict[str, list[int]] = {}
+        for i, g in enumerate(groups):
+            buckets.setdefault(str(g), []).append(i)
+        keys = sorted(buckets)
+        draws = []
+        for _ in range(n_boot):
+            picked = [keys[rng.randrange(len(keys))] for _ in range(len(keys))]
+            idx = [i for k in picked for i in buckets[k]]
+            draws.append(sum(diffs[i] for i in idx) / len(idx))
+        n_clusters = len(keys)
+    se = (sum((d - delta) ** 2 for d in draws) / max(len(draws) - 1, 1)) ** 0.5
+    p_one_sided = sum(1 for d in draws if d <= 0.0) / len(draws)
+    return {"delta": delta, "ci95": ci, "se": se, "p_one_sided": p_one_sided,
+            "n": len(diffs), "n_clusters": n_clusters,
+            "resample_unit": "group" if groups is not None else "pair"}
+
 
 
 @dataclass

@@ -1,8 +1,18 @@
-"""Paired dev_sel acceptance for one externalization candidate.
+"""Paired dev_sel acceptance for externalization candidates, and H1 assembly.
 
-Runs H0 and H0+candidate with the same student alias and the same task list,
-then writes an EvalComparison.  This is the only step allowed to accept a
-component; repair-rate evidence from the source cluster is not enough.
+Runs the base harness and base+candidate with the same student alias and the
+same task list, then decides per candidate.  This is the only step allowed to
+accept a component; repair-rate evidence from the source cluster is not enough.
+
+Changes (2026-12-18):
+  * ``--candidate-json`` accepts either one candidate or the list written by
+    ``round_harness_probe`` (``harness_candidates.json``).
+  * ``--repeats k`` runs every task k times (sampling noise dominates the paired
+    variance) and ``compare_outcomes`` clusters the bootstrap by scenario.
+  * ``--max-regression-rate`` replaces "any single regression rejects": with one
+    rollout per task a single binary flip is mostly noise.
+  * accepted candidates are assembled into ``harness.json`` (H1) so the 2x2
+    evaluation can actually run.
 """
 
 from __future__ import annotations
@@ -12,36 +22,102 @@ import json
 from pathlib import Path
 
 from msh.backends import RolloutBackend
-from msh.component_eval import compare_outcomes
-from msh.externalize import ComponentCandidate, EvalComparison, Externalizer
+from msh.component_eval import TaskOutcomes, compare_outcomes
+from msh.evaluation import infra_error_count, per_task_success
+from msh.externalize import ComponentCandidate, Externalizer
 from msh.harness import DeploymentHarness
+
+
+def _load_candidates(path: str) -> list[ComponentCandidate]:
+    data = json.loads(Path(path).read_text())
+    items = data if isinstance(data, list) else [data]
+    return [ComponentCandidate.from_dict(d) for d in items]
+
+
+def _outcomes(rb: RolloutBackend, ids: list[str], harness: DeploymentHarness,
+              repeats: int, alias: str) -> tuple[TaskOutcomes, int]:
+    by_task = rb.rollout_repeats(ids, harness, repeats=repeats, model_name=alias)
+    rates = per_task_success(by_task)
+    kept = [t for t in ids if t in rates]
+    cost = {"rollouts": sum(len(v) for v in by_task.values()),
+            "env_steps": sum(len(t.steps) for v in by_task.values() for t in v)}
+    return TaskOutcomes(kept, [rates[t] for t in kept], cost), infra_error_count(by_task)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--alias", required=True)
-    ap.add_argument("--candidate-json", required=True)
+    ap.add_argument("--candidate-json", required=True,
+                    help="one candidate dict, or the list from round_harness_probe")
     ap.add_argument("--task-ids", required=True, help="comma-separated dev_sel ids")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", required=True, help="result JSON")
+    ap.add_argument("--harness-out", default="", help="write the accepted H1 here")
+    ap.add_argument("--base-harness-json", default="", help="default: empty H0")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--seed", type=int, default=100)
+    ap.add_argument("--repeats", type=int, default=1)
+    ap.add_argument("--min-gain", type=float, default=0.0)
+    ap.add_argument("--max-regression-rate", type=float, default=0.05)
+    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--require-dev-sel", action="store_true",
+                    help="abort when a task id is not in the dev_sel split")
     a = ap.parse_args()
 
-    cand = ComponentCandidate.from_dict(json.loads(Path(a.candidate_json).read_text()))
     ids = [x for x in a.task_ids.split(",") if x]
+    if a.require_dev_sel:
+        from msh.splits import load_splits
+        dev_sel = set(load_splits()["dev_sel"])
+        bad = [t for t in ids if t not in dev_sel]
+        if bad:
+            raise SystemExit(f"{len(bad)} task ids are not in dev_sel (e.g. {bad[:3]})")
+
+    candidates = _load_candidates(a.candidate_json)
+    base_h = DeploymentHarness.load(a.base_harness_json) if a.base_harness_json \
+        else DeploymentHarness(harness_id="H0")
     rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed, model_name=a.alias)
-    h0 = DeploymentHarness(harness_id="H0")
-    h1 = DeploymentHarness.from_dict(h0.to_dict())
-    h1.add(cand.to_component(active=True))
-    base = rb.outcomes(ids, h0)
-    test = rb.outcomes(ids, h1)
-    comp = compare_outcomes(base, test)
-    ok, why = Externalizer.decide(cand, comp)
-    out = {"candidate": cand.to_dict(), "comparison": comp.__dict__, "accepted": ok, "reason": why}
+    groups = {t: t.rsplit("_", 1)[0] for t in ids}
+
+    base_outcomes, base_infra = _outcomes(rb, ids, base_h, a.repeats, a.alias)
+    results, accepted = [], []
+    for cand in candidates:
+        h1 = DeploymentHarness.from_dict(base_h.to_dict())
+        try:
+            h1.add(cand.to_component(active=True))
+        except ValueError as e:
+            results.append({"candidate": cand.id, "accepted": False, "reason": f"add_failed: {e}"})
+            continue
+        cand_outcomes, cand_infra = _outcomes(rb, ids, h1, a.repeats, a.alias)
+        comp = compare_outcomes(base_outcomes, cand_outcomes, groups=groups, n_boot=a.n_boot)
+        max_regression = int(a.max_regression_rate * max(comp.n_tasks, 1))
+        ok, why = Externalizer.decide(cand, comp, min_gain=a.min_gain,
+                                      max_regression=max_regression)
+        results.append({
+            "candidate": cand.id, "cluster": cand.cluster, "kind": cand.kind,
+            "accepted": ok, "reason": why,
+            "comparison": {"gain": comp.gain, "ci": comp.ci, "n_tasks": comp.n_tasks,
+                           "regressions": comp.regressions, "notes": comp.notes},
+            "n_infra_errors": cand_infra,
+        })
+        if ok:
+            accepted.append(cand)
+        print(json.dumps({k: v for k, v in results[-1].items() if k != "comparison"},
+                         ensure_ascii=False), flush=True)
+
+    out = {"alias": a.alias, "repeats": a.repeats, "base_harness": base_h.harness_id,
+           "n_candidates": len(candidates), "n_accepted": len(accepted),
+           "base_infra_errors": base_infra, "results": results}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1))
-    print(json.dumps({k: v for k, v in out.items() if k != "candidate"}, ensure_ascii=False))
+
+    if a.harness_out:
+        h1 = DeploymentHarness.from_dict(base_h.to_dict())
+        h1.harness_id = f"{base_h.harness_id}+ext"
+        for cand in accepted:
+            h1.add(cand.to_component(active=True))
+        h1.save(a.harness_out)
+        print(json.dumps({"harness_out": a.harness_out,
+                          "components": [c.id for c in h1.active()]}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

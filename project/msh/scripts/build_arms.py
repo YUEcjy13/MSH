@@ -1,0 +1,75 @@
+"""Materialise the SFT dataset of every arm from one shared repair run.
+
+Typical use after a full-ladder diagnosis:
+
+  python -m scripts.build_arms --repairs runs/<run>/round_000/repairs.json \
+      --warmstart data/sft/b2_warmstart.jsonl --out-dir runs/<run>/arms \
+      --arms warm_only,msh,L0,L1,L2,L3,L4,random,keep_help --equal-budget
+
+Every arm reads the same repair records, so the arms are paired by
+construction; ``--equal-budget`` pads the warm-start portion so that all arms
+carry the same supervised budget (otherwise an arm with more repair data also
+gets more optimizer steps).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repairs", required=True, help="repairs.json from round_diagnose")
+    ap.add_argument("--warmstart", required=True)
+    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--arms", default="warm_only,msh,L0,L1,L2,L3,L4,random,keep_help")
+    ap.add_argument("--tw", type=float, default=1.0)
+    ap.add_argument("--seed", type=int, default=20261218)
+    ap.add_argument("--kappa-max", type=float, default=None)
+    ap.add_argument("--max-steps", type=int, default=40)
+    ap.add_argument("--equal-budget", action="store_true",
+                    help="pad every arm to the largest arm's supervised budget")
+    ap.add_argument("--no-repair-only", action="store_true")
+    a = ap.parse_args()
+
+    from msh.arms import ARMS, build_arm_dataset
+
+    arms = [x.strip() for x in a.arms.split(",") if x.strip()]
+    unknown = [x for x in arms if x not in ARMS]
+    if unknown:
+        raise SystemExit(f"unknown arms: {unknown}; known: {ARMS}")
+
+    repairs = json.loads(Path(a.repairs).read_text())
+    out = Path(a.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    target = None
+    if a.equal_budget:
+        # first pass: measure each arm's natural budget
+        totals = {}
+        for arm in arms:
+            s = build_arm_dataset(arm, repairs, a.warmstart, out / arm / "probe.jsonl",
+                                  tw=a.tw, seed=a.seed, kappa_max=a.kappa_max,
+                                  max_steps=a.max_steps,
+                                  repair_only=not a.no_repair_only)
+            totals[arm] = s["budget"]["supervised_chars_total"]
+            (out / arm / "probe.jsonl").unlink(missing_ok=True)
+            (out / arm / "probe.jsonl.summary.json").unlink(missing_ok=True)
+        target = max(totals.values()) if totals else None
+        print(json.dumps({"equal_budget_target": target, "natural": totals}, ensure_ascii=False))
+
+    summaries = {}
+    for arm in arms:
+        s = build_arm_dataset(arm, repairs, a.warmstart, out / arm / "mix.jsonl",
+                              tw=a.tw, seed=a.seed, kappa_max=a.kappa_max,
+                              target_chars=target, max_steps=a.max_steps,
+                              repair_only=not a.no_repair_only)
+        summaries[arm] = s
+        print(json.dumps({k: v for k, v in s.items() if k != "budget"}, ensure_ascii=False))
+    (out / "arms_summary.json").write_text(json.dumps(summaries, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()

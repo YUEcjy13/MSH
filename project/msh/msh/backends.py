@@ -35,19 +35,24 @@ def _rollout_one(payload: dict) -> dict:
     from msh.agent import ReactCodeAgent
     from msh.students import student
 
+    # Configuration errors (e.g. MSH_STUDENT=api with a vLLM alias) must abort
+    # the batch loudly instead of being turned into "the model failed".
+    pol, cm = student(model_name=model_name)
+
     try:
         h = DeploymentHarness.from_dict(harness_dict)
-        hook = RecoveryHook(h.hook_spec(task_id)) if h.hook_spec(task_id) else None
-        pol, cm = student(model_name=model_name)
-        tr = ReactCodeAgent(
-            max_steps=max_steps,
-            harness_suffix=h.prompt_suffix(task_id),
-            obs_hook=hook,
-        ).run_episode(task_id, pol, student_name="vllm", seed=seed)
+
+        def resolve(task_id: str, instruction: str):
+            spec = h.hook_spec(task_id, instruction)
+            return h.prompt_suffix(task_id, instruction), (RecoveryHook(spec) if spec else None)
+
+        tr = ReactCodeAgent(max_steps=max_steps, harness_resolver=resolve).run_episode(
+            task_id, pol, student_name="vllm", seed=seed)
         tr.meta["student_usage"] = cm.meter.as_dict()
         return tr.to_json()
     except Exception as e:  # keep the batch going; record a failed trajectory
-        tr = Trajectory(task_id=task_id, harness_id="H0", student="vllm", seed=seed,
+        tr = Trajectory(task_id=task_id, harness_id=str(harness_dict.get("harness_id") or "H0"),
+                        student="vllm", seed=seed,
                         success=False, stop_reason="error", meta={"error": repr(e)[:500]})
         return tr.to_json()
 
@@ -58,17 +63,38 @@ class RolloutBackend:
     seed: int = 100
     workers: int = 4
     model_name: str | None = None
+    repeat_seed_stride: int = 1000
 
     def rollout(self, tasks: list[str], harness: DeploymentHarness,
-                model_name: str | None = None) -> list[Trajectory]:
+                model_name: str | None = None, seed: int | None = None) -> list[Trajectory]:
         payloads = [{"task_id": t, "harness": harness.to_dict(), "max_steps": self.max_steps,
-                     "seed": self.seed, "model_name": model_name or self.model_name} for t in tasks]
+                     "seed": self.seed if seed is None else seed,
+                     "model_name": model_name or self.model_name} for t in tasks]
         out: list[Trajectory] = []
         with ProcessPoolExecutor(max_workers=self.workers, max_tasks_per_child=1) as ex:
             futs = [ex.submit(_rollout_one, p) for p in payloads]
             for f in as_completed(futs):
                 out.append(Trajectory.from_json(f.result()))
-        return out
+        return sorted(out, key=lambda t: t.task_id)
+
+    def rollout_repeats(self, tasks: list[str], harness: DeploymentHarness,
+                        repeats: int = 1, model_name: str | None = None) -> dict[str, list[Trajectory]]:
+        """Run every task ``repeats`` times with distinct seeds.
+
+        Repeating the same tasks is the cheapest way to shrink the paired
+        standard error: on the A-line pilot the discordance between two runs of
+        the *same* model was ~0.37 and almost all of it was sampling noise, so
+        averaging k rollouts per task divides that component by k while adding
+        tasks only helps if new tasks are available.
+        """
+        if repeats < 1:
+            raise ValueError("repeats must be >= 1")
+        by_task: dict[str, list[Trajectory]] = {t: [] for t in tasks}
+        for r in range(repeats):
+            for tr in self.rollout(tasks, harness, model_name=model_name,
+                                   seed=self.seed + r * self.repeat_seed_stride):
+                by_task.setdefault(tr.task_id, []).append(tr)
+        return by_task
 
     def outcomes(self, tasks: list[str], harness: DeploymentHarness) -> TaskOutcomes:
         trajs = self.rollout(tasks, harness)
@@ -91,6 +117,14 @@ class RepairBackend:
     workers: int = 4
     iterative: bool = False
     teaching_version: object | None = None
+    kappa_max: float | None = None
+    selection: str = "kappa"
+    full_ladder: bool = False
+    export_all_levels: bool = False
+    verify_all_levels: bool = False
+    continuation_extra: int = 15
+    harness_suffix: str = ""
+    max_fix: int = 3
 
     def __post_init__(self):
         from msh.repair import Repairer
@@ -104,11 +138,17 @@ class RepairBackend:
             beta=self.beta, m=self.m, n=self.n, max_steps=self.max_steps,
             max_levels_after_first=self.max_levels_after_first, workers=self.workers,
             teaching_version=self.teaching_version, model_name=self.model_name,
+            kappa_max=self.kappa_max, selection=self.selection,
+            full_ladder=self.full_ladder, export_all_levels=self.export_all_levels,
+            verify_all_levels=self.verify_all_levels,
+            continuation_extra=self.continuation_extra,
+            harness_suffix=self.harness_suffix,
+            verify_harness_suffix=self.harness_suffix,
         )
 
     def __call__(self, traj: Trajectory):
         if self.iterative:
-            return self._repairer.repair_iterative(traj)
+            return self._repairer.repair_iterative(traj, max_fix=self.max_fix)
         return self._repairer.repair(traj)
 
 
@@ -166,9 +206,16 @@ class SubprocessTrainingBackend:
         out_dir = Path(self.out_root)
         out_dir.mkdir(parents=True, exist_ok=True)
         data_path = out_dir / "round_mix.jsonl"
-        summary = build_round_data(self.warmstart_path, repairs, self.harness,
-                                   self.cluster_by_task, data_path, tw=self.tw,
-                                   repeat=self.repeat, max_steps=40)
+        try:
+            summary = build_round_data(self.warmstart_path, repairs, self.harness,
+                                       self.cluster_by_task, data_path, tw=self.tw,
+                                       repeat=self.repeat, max_steps=40)
+        except RuntimeError as e:
+            # No usable MSH data: fail loudly instead of training the warm-only
+            # control under an MSH arm name.
+            return ModelUpdate(theta_path=base_theta, accepted=False,
+                               reason=f"data build refused: {e}"[:500],
+                               cost={"train_gpu_seconds": 0.0})
         out_adapter = str(out_dir / "adapter")
         cmd = [self.python, "-m", "scripts.train_sft", "--data", str(data_path),
                "--out", out_adapter, "--epochs", str(self.epochs),

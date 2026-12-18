@@ -20,14 +20,24 @@ from msh.trace import Trajectory
 HELP_REFERENCE = re.compile(r"\b(hint|note|feedback|as (suggested|instructed|noted))\b|提示|根据", re.IGNORECASE)
 
 
-def verify_spliced(traj: Trajectory) -> dict:
-    """Replay every step from the reset state; the result must still be a success and contain no help text."""
-    agent = ReactCodeAgent()
+def verify_spliced(traj: Trajectory, harness_suffix: str = "", obs_hook=None,
+                   max_steps: int | None = None) -> dict:
+    """Replay every step from the reset state; the result must still be a success and contain no help text.
+
+    ``harness_suffix`` / ``obs_hook`` must match the deployment harness the
+    trajectory was produced under.  With the default (empty) harness any
+    trajectory generated under a non-empty H_t reports spurious mismatches.
+    """
+    kwargs = {"harness_suffix": harness_suffix, "obs_hook": obs_hook}
+    if max_steps is not None:
+        kwargs["max_steps"] = max_steps
+    agent = ReactCodeAgent(**kwargs)
     re_ = agent.run_episode(traj.task_id, policy=None, prefix=traj.steps, seed=traj.seed)
     help_texts = [s.help_text for s in traj.steps if s.help_text]
     history = "".join(s.assistant + s.output for s in traj.steps)
     leaked = [h for h in help_texts if h and h.strip() and h.strip()[:60] in history]
-    return {"replay_success": bool(re_.success), "replay_mismatch": re_.meta["replay_mismatch"], "help_in_history": bool(leaked)}
+    return {"replay_success": bool(re_.success), "replay_mismatch": re_.meta["replay_mismatch"],
+            "help_in_history": bool(leaked), "harness_suffix": harness_suffix}
 
 
 def to_sft_record(traj: Trajectory, initial_messages: list[dict], tw: float = 1.0) -> dict:

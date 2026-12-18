@@ -34,6 +34,11 @@ class RoundConfig:
     lam: float = 0.5
     min_accept_gain: float = 0.0
     stop_patience: int = 2
+    # Deployable clusters whose externalization gain has not been measured yet
+    # are routed as *candidates* so that the H stage can propose and then test
+    # them.  Nothing enters H without passing the component acceptance gate, so
+    # this flag controls candidate generation, not acceptance.
+    allow_unmeasured_externalize: bool = True
 
 
 @dataclass
@@ -133,7 +138,10 @@ class RoundRunner:
         self.store.write_round_json(state.run_id, idx, "profile.json", state.profile.table(self.cfg.kappa_max))
         self._apply_cost(state, diagnosis.cost, "diagnose", "diagnose")
 
-        routing = state.profile.route(self.cfg.kappa_max)
+        routing = state.profile.route(
+            self.cfg.kappa_max,
+            allow_unmeasured_externalize=self.cfg.allow_unmeasured_externalize,
+        )
         self.store.write_round_json(state.run_id, idx, "routing.json", routing)
         for name, route in routing.items():
             if name in state.profile.clusters:
@@ -142,20 +150,24 @@ class RoundRunner:
         model = pipeline.update_model(state, diagnosis, routing, self.cfg)
         self._apply_cost(state, model.cost, "model", "sft")
         self.store.write_round_json(state.run_id, idx, "model_update.json", asdict(model))
-        if model.theta_path:
+        # A rejected candidate must not advance the state: this is the rollback.
+        if model.accepted and model.theta_path:
             state.theta_path = model.theta_path
 
         harness = pipeline.update_harness(state, diagnosis, routing, model, self.cfg)
         self._apply_cost(state, harness.cost, "harness", "externalize")
-        state.harness = harness.harness
         self.store.write_round_json(state.run_id, idx, "harness.json", harness.harness.to_dict())
         self.store.write_round_json(state.run_id, idx, "harness_events.json", harness.events)
+        if harness.accepted:
+            state.harness = harness.harness
 
         teaching = pipeline.update_teaching(state, diagnosis, model, self.cfg)
         self._apply_cost(state, teaching.cost, "teaching", "teach")
-        state.teaching = teaching.version
         self.store.write_round_json(state.run_id, idx, "teaching.json", teaching.version.to_dict())
         self.store.write_round_json(state.run_id, idx, "teaching_events.json", teaching.events)
+        # A rejected teaching proposal must not become the next round's G.
+        if teaching.accepted:
+            state.teaching = teaching.version
 
         evaluation = pipeline.evaluate(state, self.cfg)
         self._apply_cost(state, evaluation.cost, "eval", "eval")

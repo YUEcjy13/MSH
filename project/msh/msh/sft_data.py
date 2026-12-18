@@ -39,11 +39,14 @@ def mix_records(base: list[dict], extra: list[dict], repeat: int = 1) -> list[di
 def export_repair_records(repairs: list[dict], harness: DeploymentHarness | None = None,
                           cluster_by_task: dict[str, str] | None = None,
                           tw: float = 1.0, max_steps: int = 40,
-                          clean_components: bool = True) -> tuple[list[dict], dict]:
+                          clean_components: bool = True,
+                          split_map: dict[str, str] | None = None) -> tuple[list[dict], dict]:
     """Convert repaired trajectories to SFT records with optional component cleanup."""
     from scripts.export_sft import _initial_messages
     from msh.config import setup_appworld_root
     setup_appworld_root()
+    if split_map is None:
+        split_map = load_split_map()
 
     rows: list[dict] = []
     errors: list[dict] = []
@@ -58,7 +61,9 @@ def export_repair_records(repairs: list[dict], harness: DeploymentHarness | None
             rec = to_sft_record(tr, init, tw=tw)
             kappa = float(tr.meta.get("msh_kappa_per_token", 0.0) or 0.0)
             rec["weight"] = math.exp(-max(kappa, 0.0) / max(tw, 1e-9))
-            rec["split"] = "train"
+            # Never label a record "train" by assumption: the split decides
+            # whether it may be trained on at all.
+            rec["split"] = split_map.get(tr.task_id, "unknown")
             rec["meta"].update({
                 "msh_level": tr.meta.get("msh_level"),
                 "msh_k_star": tr.meta.get("msh_k_star"),
@@ -81,12 +86,23 @@ def build_round_data(warmstart_path: str | Path, repairs: list[dict],
                      harness: DeploymentHarness | None,
                      cluster_by_task: dict[str, str] | None,
                      out_path: str | Path, tw: float = 1.0,
-                     repeat: int = 1, max_steps: int = 40) -> dict:
+                     repeat: int = 1, max_steps: int = 40,
+                     allow_empty: bool = False) -> dict:
     base = read_jsonl(warmstart_path)
+    split_map = load_split_map()
     clean, filter_summary = select_clean_repairs(
-        repairs, split_map=load_split_map(), allowed_splits={"train"},
+        repairs, split_map=split_map, allowed_splits={"train"},
     )
-    extra, summary = export_repair_records(clean, harness, cluster_by_task, tw, max_steps)
+    if not clean and not allow_empty:
+        # Training only the warm-start data would silently turn this round into
+        # the warm-only control arm while still being reported as an MSH round.
+        raise RuntimeError(
+            "no replay-clean train-split repair survived the filter; refusing to "
+            "train a round that contains no MSH data "
+            f"(filter={filter_summary}). Pass allow_empty=True to override."
+        )
+    extra, summary = export_repair_records(clean, harness, cluster_by_task, tw, max_steps,
+                                           split_map=split_map)
     summary["clean_filter"] = filter_summary
     rows = mix_records(base, extra, repeat=repeat)
     write_jsonl(rows, out_path)

@@ -38,9 +38,26 @@ def main() -> None:
     ap.add_argument("--n-cont", type=int, default=4, dest="n_cont")
     ap.add_argument("--out-root", default=str(PROJECT_ROOT / "runs" / "full"))
     ap.add_argument("--description", default="MSH full round diagnosis")
+    ap.add_argument("--panel", default="", help="panel.json from scripts/select_panel.py")
+    ap.add_argument("--kappa-max", type=float, default=0.5)
+    ap.add_argument("--selection", default="kappa",
+                    choices=["kappa", "dependence", "rarity", "level"])
+    ap.add_argument("--full-ladder", action="store_true",
+                    help="run all five levels (needed when several arms share this run)")
+    ap.add_argument("--export-all-levels", action="store_true",
+                    help="store the spliced trajectory of every accepted level")
+    ap.add_argument("--verify-all-levels", action="store_true",
+                    help="replay-verify every exported level, not just the chosen one")
+    ap.add_argument("--continuation-extra", type=int, default=0,
+                    help="extra steps after the repaired step; 0 = deployment budget")
+    ap.add_argument("--iterative", action="store_true")
+    ap.add_argument("--max-fix", type=int, default=3)
     a = ap.parse_args()
 
-    if a.task_ids:
+    if a.panel:
+        panel = json.loads(Path(a.panel).read_text())
+        ids = list(panel.get("task_ids", []))
+    elif a.task_ids:
         ids = [x for x in a.task_ids.split(",") if x]
     else:
         from msh.splits import load_splits
@@ -67,18 +84,28 @@ def main() -> None:
     scorer = VLLMScorer(model_name=a.alias)
     roll = RolloutBackend(max_steps=a.max_steps, workers=a.workers, model_name=a.alias)
     repair = RepairBackend(teacher, scorer, model_name=a.alias, beta=a.beta, m=a.m, n=a.n_cont,
-                           max_steps=a.max_steps, workers=a.workers)
+                           max_steps=a.max_steps, workers=a.workers,
+                           kappa_max=None, selection=a.selection,
+                           full_ladder=a.full_ladder,
+                           export_all_levels=a.export_all_levels,
+                           verify_all_levels=a.verify_all_levels,
+                           continuation_extra=a.continuation_extra,
+                           iterative=a.iterative, max_fix=a.max_fix)
     be = PipelineBackends(train_tasks=ids, rollout=roll.rollout, repair=repair, teacher=teacher)
-    p = MSHPipeline(be, RoundConfig(kappa_max=0.5, n_min=3))
+    p = MSHPipeline(be, RoundConfig(kappa_max=a.kappa_max, n_min=3))
     diag = p.diagnose(state, p.cfg)
-    routing = diag.profile.route(p.cfg.kappa_max)
+    routing = diag.profile.route(p.cfg.kappa_max,
+                                 allow_unmeasured_externalize=p.cfg.allow_unmeasured_externalize)
+    state_routes = diag.profile.state_routes(diag.repairs, p.cfg.kappa_max)
     store.write_round_json(run_id, a.round, "catalog.json", diag.catalog.to_dict())
     store.write_round_json(run_id, a.round, "profile.json", diag.profile.table(p.cfg.kappa_max))
     store.write_round_json(run_id, a.round, "routing.json", routing)
+    store.write_round_json(run_id, a.round, "state_routes.json", state_routes)
     store.write_round_json(run_id, a.round, "repairs.json", diag.repairs)
     store.write_round_json(run_id, a.round, "diagnosis.json", {
         "run_id": run_id, "round": a.round, "split": a.split, "tasks": ids,
         "n_failures": len(diag.failures), "routing": routing,
+        "n_state_internalize": sum(1 for v in state_routes.values() if v == "internalize"),
         "cost": diag.cost,
     })
     print(json.dumps({"run_id": run_id, "round": a.round, "failures": len(diag.failures),

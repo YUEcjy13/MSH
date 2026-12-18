@@ -36,6 +36,12 @@ class LevelResult:
     q_values: list[float] = field(default_factory=list)
     kappa: dict | None = None
     best_action: str | None = None
+    # --- added for shared-ladder arm construction -----------------------
+    n_sampled_raw: int = 0  # attempts, including generations without code
+    kappa_per_token: float | None = None  # always the kappa of eq. (1)
+    selection_key: float | None = None  # value the arm actually minimises
+    spliced: dict | None = None  # Trajectory json for this level, if exported
+    verify: dict | None = None  # replay check for this level, if requested
 
 
 @dataclass
@@ -65,7 +71,10 @@ class Repairer:
                  random_level: bool = False, random_seed: int = 20261214,
                  selection: str = "kappa", harness_suffix: str = "",
                  teaching_version: TeachingVersion | None = None,
-                 help_teacher=None, model_name: str | None = None):
+                 help_teacher=None, model_name: str | None = None,
+                 full_ladder: bool = False, export_all_levels: bool = False,
+                 verify_all_levels: bool = False, continuation_extra: int = 15,
+                 verify_harness_suffix: str | None = None):
         self.teaching_version = teaching_version or TeachingVersion()
         self.teacher = teacher
         self.help_teacher = help_teacher or teacher
@@ -85,6 +94,19 @@ class Repairer:
         # Continuations must use the same student alias as helped sampling;
         # otherwise Stage C silently verifies theta1 repairs with theta0.
         self.model_name = model_name
+        # Full ladder: never stop early.  Needed whenever several arms (fixed
+        # L0..L4, random, selection-signal ablations) must be built from one
+        # shared repair run, so that the arms are paired by construction.
+        self.full_ladder = full_ladder
+        # Export the spliced trajectory of every accepted level, not just the
+        # chosen one, so arm datasets can be built without re-running repair.
+        self.export_all_levels = export_all_levels
+        self.verify_all_levels = verify_all_levels
+        # Extra steps granted to a continuation after the repaired step.  0
+        # makes the repair budget identical to the deployment budget, which is
+        # what the acceptance criterion should compare against.
+        self.continuation_extra = continuation_extra
+        self.verify_harness_suffix = verify_harness_suffix
 
     def _teacher_usage(self) -> dict:
         out = self.teacher.meter.as_dict()
@@ -142,13 +164,42 @@ class Repairer:
         return kappa_hat(level, lw, lo, n_sampled=m, n_tokens=nt)
 
     # -----------------------------------------------------------------
-    def _budget(self, k: int, extra: int = 15) -> int:
-        """Continuations always get `extra` steps after the repaired step, even if the original run hit max_steps."""
+    def _budget(self, k: int, extra: int | None = None) -> int:
+        """Continuation step budget after the repaired step.
+
+        ``extra`` defaults to ``self.continuation_extra``.  With ``extra=0`` the
+        continuation gets exactly the deployment budget, so a state that only
+        succeeds because the repair run may take more steps than a rollout is
+        not counted as repaired.
+        """
+        extra = self.continuation_extra if extra is None else extra
         return max(self.max_steps, k + 1 + extra)
 
     def _log(self, t0, msg):
         import sys
         print(f"[repair {time.perf_counter() - t0:7.1f}s] {msg}", file=sys.stderr, flush=True)
+
+    def _export_level(self, res: RepairResult, lr: LevelResult, traj: Trajectory, k: int,
+                      level: int, a_star: Step, e_star: QEstimate, category: str,
+                      kv: float) -> None:
+        """Store this level's own spliced trajectory so arms can reuse it.
+
+        The continuation was already produced while estimating Q, so exporting
+        costs no extra rollout; only ``verify_all_levels`` adds a replay.
+        """
+        spliced = first_success(e_star)
+        if spliced is None or not spliced.success:
+            return
+        spliced.steps[k].help_level = level
+        spliced.steps[k].help_text = a_star.help_text
+        spliced.steps[k].source = a_star.source
+        spliced.meta.update({"msh_k_star": k, "msh_level": level,
+                             "msh_kappa_per_token": lr.kappa_per_token,
+                             "msh_selection_key": kv, "msh_category": category})
+        lr.spliced = spliced.to_json()
+        if self.verify_all_levels:
+            lr.verify = verify_spliced(Trajectory.from_json(lr.spliced),
+                                       harness_suffix=self.verify_harness_suffix)
 
     def repair(self, traj: Trajectory, force: bool = False) -> RepairResult:
         """Repair one decisive step.
@@ -208,10 +259,13 @@ class Repairer:
                 levels = list(range(5))
             for level in levels:
                 # L0 repairs -> stop: kappa_l >= kappa_0 for every level (v0.3.1 eq. 1b, §4.6).
-                if first_ok == 0 and level > 0:
-                    break
-                if first_ok is not None and level > first_ok + self.extra_levels:
-                    break
+                # ``full_ladder`` disables both early stops so that every arm can
+                # be built from this single run (and eq. 1b stays testable).
+                if not self.full_ladder:
+                    if first_ok == 0 and level > 0:
+                        break
+                    if first_ok is not None and level > first_ok + self.extra_levels:
+                        break
                 if level == 4:
                     # L4 is the teacher's reference-derived action, not a
                     # hidden help string in the prompt.  It is environment-
@@ -220,6 +274,7 @@ class Repairer:
                     acts, ests = [teacher_step(k, chosen)], [est4]
                     hi = None
                     lr = LevelResult(4, None, True, 1, 0)
+                    lr.n_sampled_raw = 1
                 else:
                     hi = self.G.make_help(level, traj, k, instruction, chosen)
                     lr = LevelResult(level, hi.text, hi.audit_ok, 0, 0)
@@ -228,6 +283,7 @@ class Repairer:
                         continue
                     policy = self.sample_policy_factory()
                     acts, ests = [], []
+                    lr.n_sampled_raw = self.m
                     for _ in range(self.m):
                         po = policy(with_help(msgs, hi.text))
                         st = make_step(k, po.content, source="student", help_level=level, help_text=hi.text)
@@ -236,7 +292,9 @@ class Repairer:
                         acts.append(st)
                         ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool,
                                            model_name=self.model_name))
-                    lr.n_sampled = self.m
+                    # m in eq. (1) is the number of *sampled actions*; a
+                    # generation without a code block is not an action.
+                    lr.n_sampled = len(acts)
                 lr.q_values = [e.q for e in ests]
                 self._log(t0, f"level L{level} q={lr.q_values} audit_ok={lr.audit_ok}")
                 ok = [(a, e) for a, e in zip(acts, ests) if e.n and (e.q >= self.beta or force)]
@@ -246,12 +304,23 @@ class Repairer:
                     # "accepted" action may merely be a partial repair.
                     if not force:
                         first_ok = level if first_ok is None else first_ok
-                    ke = self._kappa(level, msgs, hi.text if hi else None, [a for a, _ in ok], max(lr.n_sampled, 1))
+                    # A scorer failure (over-long context, vLLM 5xx) must not
+                    # kill the whole repair batch: fall back to no kappa.
+                    try:
+                        ke = self._kappa(level, msgs, hi.text if hi else None, [a for a, _ in ok],
+                                         max(lr.n_sampled, 1))
+                    except Exception as e:
+                        self._log(t0, f"kappa scoring failed at L{level}: {e!r}"[:200])
+                        ke = None
                     lr.kappa = asdict(ke) if ke else None
+                    lr.kappa_per_token = ke.kappa_per_token if ke else None
                     # most-likely accepted action under the unaided student (fallback: first)
                     a_best, e_best = ok[0]
                     if self.scorer is not None and len(ok) > 1:
-                        a_best, e_best = max(ok, key=lambda ae: self.scorer.logprob(msgs, ae[0].assistant)[0])
+                        try:
+                            a_best, e_best = max(ok, key=lambda ae: self.scorer.logprob(msgs, ae[0].assistant)[0])
+                        except Exception as e:
+                            self._log(t0, f"logprob ranking failed at L{level}: {e!r}"[:200])
                     lr.best_action = a_best.assistant
                     if ke is None:
                         kv = float(level)  # without scorer fall back to level order
@@ -263,6 +332,10 @@ class Repairer:
                         kv = float(level)
                     else:
                         kv = ke.kappa_per_token
+                    lr.selection_key = kv
+                    if self.export_all_levels:
+                        self._export_level(res, lr, traj, k, level, a_best, e_best,
+                                           chosen.category, kv)
                     if best is None or kv < best[0]:
                         best = (kv, level, a_best, e_best)
                 res.levels.append(lr)
@@ -281,17 +354,29 @@ class Repairer:
             if self.kappa_max is not None and kv > self.kappa_max and spliced.success:
                 res.status = "unrealizable"
                 return res
+            lr_chosen = next((x for x in res.levels if x.level == level), None)
+            kappa_pt = lr_chosen.kappa_per_token if lr_chosen is not None else None
             # the stored step k carries the help metadata, but its assistant text has no help in it
             spliced.steps[k].help_level = level
             spliced.steps[k].help_text = a_star.help_text
             spliced.steps[k].source = a_star.source
-            spliced.meta.update({"msh_k_star": k, "msh_level": level, "msh_kappa_per_token": kv, "msh_category": chosen.category})
-            res.status = "repaired" if spliced.success else ("partial" if force else "repaired")
+            spliced.meta.update({"msh_k_star": k, "msh_level": level,
+                                 "msh_kappa_per_token": kappa_pt,
+                                 "msh_selection_key": kv,
+                                 "msh_category": chosen.category})
+            if spliced.success:
+                res.status = "repaired"
+            elif force:
+                res.status = "partial"
+            else:
+                res.status = "unrealizable"
+                return res
             res.chosen_level, res.spliced = level, spliced.to_json()
             if res.status == "repaired":
                 # Gate formal SFT data on an independent replay, not just the
                 # environment success of the spliced trajectory.
-                res.verify = verify_spliced(Trajectory.from_json(res.spliced))
+                res.verify = verify_spliced(Trajectory.from_json(res.spliced),
+                                            harness_suffix=self.verify_harness_suffix)
             return res
         finally:
             res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage_delta(usage_mark)}

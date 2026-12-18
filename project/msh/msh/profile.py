@@ -77,7 +77,7 @@ class ClusterStats:
 
 
 def deployable_d1(levels: list[int]) -> bool:
-    """D1 information-source rule.
+    """D1 information-source rule (strict version, kept for compatibility).
 
     L1 depends on the counterfactual verdict and L4 is a task-specific action,
     so neither can be deployed. L2 uses only the instruction/API docs and is
@@ -85,6 +85,23 @@ def deployable_d1(levels: list[int]) -> bool:
     after being generalised into a rule (D2), so D1 treats it as not deployable.
     """
     return bool(levels) and all(level == 2 for level in levels)
+
+
+def deployable_d1_ratio(levels: list[int], min_share: float = 0.5,
+                        forbidden: tuple[int, ...] = (1, 3, 4)) -> bool:
+    """D1 with a share threshold instead of a universal quantifier.
+
+    The strict rule rejects a whole cluster as soon as one state was repaired at
+    a non-deployable level, which made externalization impossible in practice
+    (L0 repairs are common and L3 is the usual high-kappa rung).  A cluster is
+    deployable when at least ``min_share`` of its repairs used L2 and none used
+    a forbidden level.
+    """
+    if not levels:
+        return False
+    if any(level in forbidden for level in levels):
+        return False
+    return sum(1 for level in levels if level == 2) / len(levels) >= min_share
 
 
 class HelpProfile:
@@ -113,13 +130,24 @@ class HelpProfile:
         for c in self.clusters.values():
             c.snapshot(self.round, kappa_max)
 
-    def route(self, kappa_max: float, deployability=deployable_d1, ext_gain=None) -> dict[str, str]:
+    def route(self, kappa_max: float, deployability=deployable_d1, ext_gain=None,
+              allow_unmeasured_externalize: bool = False,
+              keep_deployable: bool = False) -> dict[str, str]:
         """Apply §5.2. A cluster is internalized if kappa_bar <= kappa_max;
         otherwise externalized only if deployable and the externalization gain
-        is positive (prefer the lower confidence bound when available)."""
+        is positive (prefer the lower confidence bound when available).
+
+        ``allow_unmeasured_externalize`` must be set explicitly to route a
+        deployable cluster to externalization before its gain has been
+        measured; the default follows §5.2 and defers instead, so that an
+        unmeasured candidate is never presented as an accepted component.
+        ``keep_deployable`` preserves a ``deployable`` value written by a D2-D4
+        audit instead of recomputing D1 over it.
+        """
         out = {}
         for name, c in self.clusters.items():
-            c.deployable = deployability(c.levels)
+            if not keep_deployable or c.deployable is None:
+                c.deployable = deployability(c.levels)
             kb = c.kappa_bar
             gain_known = (c.ext_gain_ci is not None or c.ext_gain is not None
                           or ext_gain is not None)
@@ -132,14 +160,40 @@ class HelpProfile:
                 gain_ok = ext_gain(c) > 0
             if kb is not None and kb <= kappa_max:
                 c.route = "internalize"
-            elif c.deployable and (not gain_known or gain_ok):
-                # Gain is measured by the component-acceptance test.  Before
-                # that measurement, a deployable high-kappa cluster is a
-                # candidate for externalization, not silently deferred.
+            elif c.deployable and gain_ok:
+                c.route = "externalize"
+            elif c.deployable and allow_unmeasured_externalize:
                 c.route = "externalize"
             else:
                 c.route = "defer"
             out[name] = c.route
+        return out
+
+    def state_routes(self, repairs: list[dict], kappa_max: float) -> dict[str, str]:
+        """Per-state internalization decision, independent of the clustering.
+
+        Cluster-level routing needs ``n_min`` states per cluster and averages
+        kappa, which is the right granularity for deciding what a *harness
+        component* should cover but far too coarse for deciding which repaired
+        states may enter SFT: with a 24-state panel spread over ~10 clusters the
+        cluster route leaves almost no training data.  A state is internalizable
+        when its own minimal kappa is at most ``kappa_max``.
+        """
+        out: dict[str, str] = {}
+        for d in repairs:
+            tid = str(d.get("task_id", ""))
+            if d.get("status") != "repaired":
+                out[tid] = "defer"
+                continue
+            level = d.get("chosen_level")
+            lr = next((x for x in d.get("levels", []) or [] if x.get("level") == level), None)
+            kappa = None
+            if lr:
+                kappa = lr.get("kappa_per_token")
+                if kappa is None and lr.get("kappa"):
+                    k = lr["kappa"]
+                    kappa = float(k.get("kappa", 0.0)) / max(float(k.get("mean_tokens", 1.0)), 1.0)
+            out[tid] = "internalize" if (kappa is not None and kappa <= kappa_max) else "defer"
         return out
 
     def table(self, kappa_max: float | None = None) -> list[dict]:

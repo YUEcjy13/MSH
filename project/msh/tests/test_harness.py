@@ -43,7 +43,23 @@ def test_hook_spec_excludes_global_prompt():
     h.add(Component("auth", "check_hook", "Re-login.", meta={"pattern": r"401", "after": 1}))
     assert "Always read docs." in h.prompt_suffix()
     assert "Re-login." not in h.prompt_suffix()
-    assert h.hook_spec() == [{"id": "auth", "pattern": r"401", "note": "Re-login.", "after": 1}]
+    # max_fires is part of the spec: dropping it made every state-local
+    # component fire without bound inside one episode.
+    assert h.hook_spec() == [{"id": "auth", "pattern": r"401", "note": "Re-login.",
+                              "after": 1, "max_fires": 0}]
+
+
+def test_hook_spec_carries_max_fires_and_task_features():
+    from msh.harness import Trigger
+    h = DeploymentHarness()
+    h.add(Component("auth", "check_hook", "Re-login.",
+                    meta={"pattern": r"401"},
+                    trigger=Trigger(error_pattern=r"401", phase="after_observation",
+                                    max_fires=2, task_features={"keyword": "venmo"})))
+    # without the instruction a task_features trigger must not fire
+    assert h.hook_spec("t_1") == []
+    spec = h.hook_spec("t_1", "Pay my venmo roommate")
+    assert spec and spec[0]["max_fires"] == 2
 
 
 def test_recovery_hook_triggers_after_threshold():

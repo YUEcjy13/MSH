@@ -30,11 +30,15 @@ def evaluate_repairs(repairs: list[dict], kappa_max: float | None = None,
     kappas: list[float] = []
     scores: list[float] = []
     covered: list[int] = []
+    per_state_kappa: list[float | None] = []
+    state_ids: list[str] = []
     leak = 0
     for r in repairs:
         k = _kappa_of(r) if r.get("status") == "repaired" else None
         ok = k is not None and (kappa_max is None or k <= kappa_max)
         covered.append(1 if ok else 0)
+        per_state_kappa.append(k if ok else None)
+        state_ids.append(str(r.get("task_id", "")))
         if ok:
             kappas.append(k)
             scores.append(1.0 - lam * k)
@@ -44,4 +48,5 @@ def evaluate_repairs(repairs: list[dict], kappa_max: float | None = None,
     cov = sum(covered) / n if n else 0.0
     kb = mean(kappas) if kappas else None
     return TeachingEval(n_states=n, coverage=cov, kappa_bar=kb, leak=leak,
-                        per_state_scores=scores, per_state_covered=covered)
+                        per_state_scores=scores, per_state_covered=covered,
+                        state_ids=state_ids, per_state_kappa=per_state_kappa)

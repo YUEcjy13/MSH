@@ -28,6 +28,9 @@ class TeachingEval:
     per_state_covered: list[int] = field(default_factory=list)
     cost: dict = field(default_factory=dict)
     notes: str = ""
+    # appended for pairing checks; old positional construction still works
+    state_ids: list[str] = field(default_factory=list)
+    per_state_kappa: list[float | None] = field(default_factory=list)
 
     def objective(self, lam: float = 0.5) -> float:
         kb = 0.0 if self.kappa_bar is None else self.kappa_bar
@@ -100,10 +103,13 @@ class TeachingEvolution:
     """Evaluate and accept one teaching-harness edit at a time."""
 
     def __init__(self, lam: float = 0.5, kappa_max: float | None = None,
-                 min_gain: float = 0.0, seed: int = 20261214):
+                 min_gain: float = 0.0, seed: int = 20261214,
+                 min_states: int = 0, groups: list[str] | None = None):
         self.lam = lam
         self.kappa_max = kappa_max
         self.min_gain = min_gain
+        self.min_states = min_states
+        self.groups = groups
         self.rng = random.Random(seed)
 
     def accept(self, old: TeachingEval, new: TeachingEval, seed: int | None = None) -> tuple[bool, list[float], str]:
@@ -113,11 +119,43 @@ class TeachingEvolution:
             return False, [0.0, 0.0], "different_state_set"
         if len(new.per_state_scores) != len(old.per_state_scores) or not new.per_state_scores:
             return False, [0.0, 0.0], "missing_paired_scores"
+        if old.state_ids and new.state_ids and old.state_ids != new.state_ids:
+            # Pairing by position is only valid when both versions saw the same
+            # states in the same order.
+            return False, [0.0, 0.0], "state_id_mismatch"
+        if self.min_states and old.n_states < self.min_states:
+            # Report "not enough evidence" instead of "the proposal is bad":
+            # a percentile bootstrap on a handful of states can essentially
+            # never produce a strictly positive lower bound.
+            return False, [0.0, 0.0], f"insufficient_states({old.n_states}<{self.min_states})"
+        groups = self.groups
+        if groups is not None and len(groups) != len(new.per_state_scores):
+            groups = None
         _, ci = paired_bootstrap_ci(new.per_state_scores, old.per_state_scores,
-                                    seed=self.rng.randrange(1 << 30) if seed is None else seed)
+                                    seed=self.rng.randrange(1 << 30) if seed is None else seed,
+                                    groups=groups)
         if ci[0] <= self.min_gain:
             return False, ci, "objective_ci_not_positive"
         return True, ci, "accepted"
+
+    def kappa_on_common(self, old: TeachingEval, new: TeachingEval) -> dict:
+        """Compare kappa_bar only on states both versions covered.
+
+        Comparing each version's kappa over its own covered subset rewards a
+        version that merely dropped the hard states; §6.5 requires the common
+        subset.
+        """
+        if not old.per_state_kappa or not new.per_state_kappa:
+            return {"n_common": 0, "old": None, "new": None}
+        pairs = [(a, b) for a, b, ca, cb in zip(old.per_state_kappa, new.per_state_kappa,
+                                                old.per_state_covered or [1] * len(old.per_state_kappa),
+                                                new.per_state_covered or [1] * len(new.per_state_kappa))
+                 if ca and cb and a is not None and b is not None]
+        if not pairs:
+            return {"n_common": 0, "old": None, "new": None}
+        return {"n_common": len(pairs),
+                "old": sum(a for a, _ in pairs) / len(pairs),
+                "new": sum(b for _, b in pairs) / len(pairs)}
 
     def step(self, old_version: TeachingVersion, old_eval: TeachingEval,
              diagnose_fn, propose_fn, evaluate_fn, round_index: int = 0,
