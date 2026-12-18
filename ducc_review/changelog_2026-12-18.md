@@ -165,7 +165,7 @@
 - `collect_psp.py` / `collect_hz.py`：加 `--task-ids`，与 MSH 用同一失败面板。
 - `audit_custom_generators.py`：读 `specs.json` 的运行时题面（现在只比 docstring vs YAML，恒通过）。
 - 成本四轴里的**学生生成 token**与**scorer 前向次数**仍未记录（`VLLMScorer` 无计数器）。
-- `cluster.to_profile` 跨轮合并（ext_gain / components / retention / history）与簇 id 跨轮对齐——这会影响第 2 轮以后的剪枝与重试，目前仍是每轮从零重建。
+- `cluster.to_profile` 跨轮合并：**已在 `round.py` 层补上**（`_carry_profile` 把上一轮的 `history / ext_gain / ext_gain_ci / components / retention` 带进新画像，并在路由后调用 `profile.end_round()`）。**簇 id 跨轮对齐仍未做**——`build_catalog` 每轮从零贪心分组，簇名可能漂移，导致 `comp.cluster` 在下一轮查不到（剪枝与"重试被拒组件"会静默失效）。
 
 ---
 
@@ -187,6 +187,7 @@
 | `scripts/round_diagnose.py` | 新增 `--panel / --kappa-max / --selection / --full-ladder / --export-all-levels / --verify-all-levels / --continuation-extra / --iterative / --max-fix`；写 `state_routes.json`；路由显式传 `allow_unmeasured_externalize` | 让协议 §4 的全阶梯运行可以直接落到脚本上；否则 `route()` 默认改动会让 probe 永远 0 候选 |
 | `scripts/rollout.py` | `_one(..., harness_dict)` + resolver | 与 `RolloutBackend` 口径一致 |
 | `tests/test_harness.py` | 更新 `hook_spec` 断言（多了 `max_fires`），新增 task_features 用例 | 行为是**故意**修的：原实现丢字段 |
+| `msh/round.py`（补） | 新增 `_carry_profile()`，并在路由后调用 `profile.end_round()` | `end_round` 此前**在整个 round 流水线里从未被调用**（只有 `route_compare.py` 和一个单测调过），画像的跨轮 `history` 永远是空的——而关系②的学习曲线、剪枝与"重试被拒组件"都靠 $\bar\kappa^{(1:t)}_c$ 的历史触发 |
 
 ## 9. 仍然没做的（按影响排序）
 

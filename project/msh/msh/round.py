@@ -111,6 +111,32 @@ class RoundPipeline(Protocol):
     def should_stop(self, history: list[dict], cfg: RoundConfig) -> bool: ...
 
 
+def _carry_profile(prev: HelpProfile | None, new: HelpProfile) -> None:
+    """Carry cross-round fields from the previous profile into the new one.
+
+    ``catalog.to_profile`` rebuilds the clusters from this round's repairs, so
+    without this the learning curve, the measured externalization gain and the
+    component/retention bookkeeping would be lost every round - and with them
+    the triggers for pruning and for retrying rejected components.
+    """
+    if prev is None:
+        return
+    new.round = prev.round
+    for name, c in new.clusters.items():
+        old = prev.clusters.get(name)
+        if old is None:
+            continue
+        c.history = list(old.history)
+        if c.ext_gain is None:
+            c.ext_gain = old.ext_gain
+        if c.ext_gain_ci is None:
+            c.ext_gain_ci = old.ext_gain_ci
+        if not c.components:
+            c.components = list(old.components)
+        if c.retention is None:
+            c.retention = old.retention
+
+
 class RoundRunner:
     def __init__(self, store: ArtifactStore, config: RoundConfig | None = None):
         self.store = store
@@ -133,6 +159,7 @@ class RoundRunner:
         self.store.update_manifest(manifest)
 
         diagnosis = pipeline.diagnose(state, self.cfg)
+        _carry_profile(state.profile, diagnosis.profile)
         state.catalog, state.profile = diagnosis.catalog, diagnosis.profile
         self.store.write_round_json(state.run_id, idx, "catalog.json", diagnosis.catalog.to_dict())
         self.store.write_round_json(state.run_id, idx, "profile.json", state.profile.table(self.cfg.kappa_max))
@@ -146,6 +173,8 @@ class RoundRunner:
         for name, route in routing.items():
             if name in state.profile.clusters:
                 state.profile.clusters[name].route = route
+        # Snapshot this round into the cross-round history (kappa curve).
+        state.profile.end_round(self.cfg.kappa_max)
 
         model = pipeline.update_model(state, diagnosis, routing, self.cfg)
         self._apply_cost(state, model.cost, "model", "sft")

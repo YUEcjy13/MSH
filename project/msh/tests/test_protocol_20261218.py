@@ -317,3 +317,26 @@ def test_keep_help_arm_selects_like_msh_and_injects_hint():
     assert out["assistant_loss"][0]["message_index"] == 2
     assert out["meta"]["help_kept_in_context"] is True
     assert rec["messages"][1]["role"] == "assistant"  # original untouched
+
+
+def test_profile_history_is_carried_across_rounds():
+    from msh.profile import HelpProfile
+    from msh.round import _carry_profile
+
+    prev = HelpProfile()
+    prev.add(_repaired(level=2, kappa=0.9))
+    prev.clusters["c"].ext_gain = 0.05
+    prev.clusters["c"].ext_gain_ci = [0.01, 0.09]
+    prev.clusters["c"].components = ["ext-c-check_hook-r0"]
+    prev.clusters["c"].retention = 0.8
+    prev.end_round(0.5)
+
+    new = HelpProfile()
+    new.add(_repaired(level=2, kappa=0.4))
+    _carry_profile(prev, new)
+    c = new.clusters["c"]
+    assert c.ext_gain == 0.05 and c.ext_gain_ci == [0.01, 0.09]
+    assert c.components == ["ext-c-check_hook-r0"] and c.retention == 0.8
+    assert len(c.history) == 1 and new.round == prev.round
+    new.end_round(0.5)
+    assert len(c.history) == 2 and c.history[-1]["round"] == prev.round + 1
