@@ -67,6 +67,9 @@ class MSHPipeline(RoundPipeline):
         if self.b.rollout is None or self.b.repair is None:
             raise RuntimeError("diagnose requires rollout and repair backends")
         trajs = self.b.rollout(list(self.b.train_tasks), state.harness)
+        # RolloutBackend returns as_completed order; sort before taking the
+        # fixed failure panel so the cap is reproducible across runs.
+        trajs = sorted(trajs, key=lambda t: t.task_id)
         failures = [t for t in trajs if not t.success]
         n_failures_total = len(failures)
         # Repairing every failure is too expensive for a full-train round on a
