@@ -64,6 +64,9 @@ def main() -> None:
                                   max_steps=a.max_steps,
                                   repair_only=not a.no_repair_only)
             totals[arm] = s["budget"]["supervised_chars_total"]
+            print(json.dumps({"probe_arm": arm, "natural_chars": totals[arm],
+                              "n_states": s.get("n_states_selected"),
+                              "n_records": s.get("n_records")}, ensure_ascii=False), flush=True)
             (out / arm / "probe.jsonl").unlink(missing_ok=True)
             (out / arm / "probe.jsonl.summary.json").unlink(missing_ok=True)
         target = max(totals.values()) if totals else None
