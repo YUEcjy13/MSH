@@ -463,6 +463,16 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-18（B2 模型侧闭环首次有效 Stage A/B；按用户要求暂停，先定完整协议）
+
+- 修复 `DATA_ROOT` 跟随 `APPWORLD_ROOT`；自定义任务 `compiled_solution.py` 为空时回退 `solution.py`；修后扩展任务参考解可用。
+- 修复正式 SFT 的 clean/replay 过滤：本轮 12 条 repaired 全部 `verify.replay_success=True`；只有 3 条落入 internalize 簇（`missing_search_query`、`unauthorized_no_access_token`、`wrong_file_categorization`）进入 SFT。
+- Stage A：174 条 train rollout，总失败 136；固定 24 个失败面板；12 repaired、10 multi_step、2 no_candidates；教师 44 次调用。
+- Stage B：38 条 warm-start + 3 条修复 = 41 条，训练 loss 0.126，θ1 adapter 已生成。
+- Stage C 启动后按用户要求取消，未产生有效 θ0/θ1 对比结果；不能报告 MSH 效果。
+- 当前问题：24 面板只产生 3 条 internalize 修复，样本过少；B2 尚未接 externalization/teaching，也没有 2×2 H1；B 线结构性多样性/边界 decoy 仍未补。
+- 用户决定：停止逐步试错，先与 external reviewer 定完整实验设计、整体链路和全量协议，再一次性开启正式实验。
+
 ### 2026-12-18（B2 正式 warm-start 完成；全量闭环已提交）
 
 - 在 `root_msh` + `splits_manifest_b2.json` 上完成 B2 warm-start：train 174 条（官方 90 + 扩展 84）。
