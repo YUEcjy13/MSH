@@ -74,7 +74,8 @@ class Repairer:
                  help_teacher=None, model_name: str | None = None,
                  full_ladder: bool = False, export_all_levels: bool = False,
                  verify_all_levels: bool = False, continuation_extra: int = 15,
-                 verify_harness_suffix: str | None = None):
+                 verify_harness_suffix: str | None = None,
+                 hook_spec: list[dict] | None = None):
         self.teaching_version = teaching_version or TeachingVersion()
         self.teacher = teacher
         self.help_teacher = help_teacher or teacher
@@ -107,6 +108,9 @@ class Repairer:
         # what the acceptance criterion should compare against.
         self.continuation_extra = continuation_extra
         self.verify_harness_suffix = verify_harness_suffix
+        # Observation hook of the deployment harness; continuations and the
+        # replay check must use it too (see counterfactual.estimate_q).
+        self.hook_spec = hook_spec or []
 
     def _teacher_usage(self) -> dict:
         out = self.teacher.meter.as_dict()
@@ -179,6 +183,12 @@ class Repairer:
         import sys
         print(f"[repair {time.perf_counter() - t0:7.1f}s] {msg}", file=sys.stderr, flush=True)
 
+    def _verify_hook(self):
+        if not self.hook_spec:
+            return None
+        from msh.harness import RecoveryHook
+        return RecoveryHook(self.hook_spec)
+
     def _export_level(self, res: RepairResult, lr: LevelResult, traj: Trajectory, k: int,
                       level: int, a_star: Step, e_star: QEstimate, category: str,
                       kv: float) -> None:
@@ -199,7 +209,8 @@ class Repairer:
         lr.spliced = spliced.to_json()
         if self.verify_all_levels:
             lr.verify = verify_spliced(Trajectory.from_json(lr.spliced),
-                                       harness_suffix=self.verify_harness_suffix)
+                                       harness_suffix=self.verify_harness_suffix,
+                                       obs_hook=self._verify_hook())
 
     def repair(self, traj: Trajectory, force: bool = False) -> RepairResult:
         """Repair one decisive step.
@@ -232,7 +243,8 @@ class Repairer:
                 if not st.code:
                     continue
                 est = estimate_q(traj, c.step, st, n=self.n, max_steps=self._budget(c.step), pool=pool,
-                           model_name=self.model_name)
+                           model_name=self.model_name, harness_suffix=self.agent.harness_suffix,
+                           hook_spec=self.hook_spec)
                 self._log(t0, f"candidate k={c.step} q={est.q:.2f} n={est.n}")
                 res.candidates_tried.append({"step": c.step, "category": c.category, "error": c.error, "q": est.q, "n": est.n})
                 if force:
@@ -291,7 +303,9 @@ class Repairer:
                             continue
                         acts.append(st)
                         ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool,
-                                           model_name=self.model_name))
+                                           model_name=self.model_name,
+                                           harness_suffix=self.agent.harness_suffix,
+                                           hook_spec=self.hook_spec))
                     # m in eq. (1) is the number of *sampled actions*; a
                     # generation without a code block is not an action.
                     lr.n_sampled = len(acts)
@@ -376,7 +390,8 @@ class Repairer:
                 # Gate formal SFT data on an independent replay, not just the
                 # environment success of the spliced trajectory.
                 res.verify = verify_spliced(Trajectory.from_json(res.spliced),
-                                            harness_suffix=self.verify_harness_suffix)
+                                            harness_suffix=self.verify_harness_suffix,
+                                            obs_hook=self._verify_hook())
             return res
         finally:
             res.cost = {"wall_seconds": round(time.perf_counter() - t0, 1), "teacher": self._teacher_usage_delta(usage_mark)}

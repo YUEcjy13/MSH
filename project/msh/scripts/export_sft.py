@@ -36,15 +36,31 @@ def sanitize_assistant(content: str) -> str:
     return text.strip()
 
 
-def _initial_messages(task_id: str, seed: int | None, max_steps: int = 40, harness_suffix: str = ""):
+def _initial_messages(task_id: str, seed: int | None, max_steps: int = 40, harness_suffix: str = "",
+                      harness=None):
+    """Initial chat messages for a task, under the deployment harness.
+
+    Passing ``harness`` (a DeploymentHarness) resolves the prompt suffix and the
+    observation hook against the real instruction, so training data generated
+    under H_t is not silently rebuilt under H0 (proposal §5.5).
+    """
     from appworld import AppWorld
 
     from msh.agent import ReactCodeAgent
     from msh.config import DATA_ROOT
 
+    resolver = None
+    if harness is not None:
+        def resolver(tid: str, instruction: str):
+            spec = harness.hook_spec(tid, instruction)
+            from msh.harness import RecoveryHook
+            return harness.prompt_suffix(tid, instruction), (RecoveryHook(spec) if spec else None)
+
     exp = f"msh_export/{uuid.uuid4().hex[:12]}"
     with AppWorld(task_id=task_id, experiment_name=exp, random_seed=seed) as world:
-        init = ReactCodeAgent(max_steps=max_steps, harness_suffix=harness_suffix).initial_messages(world)
+        agent = ReactCodeAgent(max_steps=max_steps, harness_suffix=harness_suffix,
+                               harness_resolver=resolver)
+        init = agent.initial_messages(world)
     shutil.rmtree(DATA_ROOT / "experiments" / "outputs" / exp, ignore_errors=True)
     return init
 

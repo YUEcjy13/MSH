@@ -14,6 +14,9 @@ export HOME="$MSH/envs/home" TMPDIR="$MSH/tmp" HF_HOME="$MSH/envs/cache/hf"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 export APPWORLD_ROOT="$MSH/dataset/appworld" APPWORLD_CACHE="$MSH/envs/cache/appworld"
 export MSH_PROXY=""
+export MSH_STUDENT=vllm
+export MSH_VLLM_BASE_URL=${MSH_VLLM_BASE_URL:-http://127.0.0.1:8000/v1}
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 BASE_MODEL=${BASE_MODEL:-$MSH/model/Qwen3-4B-Instruct-2507}
 RUN_ID=${RUN_ID:?set RUN_ID}
 ROUND=${ROUND:-0}

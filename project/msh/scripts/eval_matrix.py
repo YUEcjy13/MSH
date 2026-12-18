@@ -44,12 +44,19 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--allow-infra-errors", action="store_true",
                     help="do not exit when an episode crashed for infrastructure reasons")
+    ap.add_argument("--primary", default="",
+                    help="comparison key that is the pre-registered primary test "
+                         "(e.g. 'theta1|H0 vs theta0|H0'); it is not corrected")
+    ap.add_argument("--alpha", type=float, default=0.05)
+    ap.add_argument("--rollout-dir", default="",
+                    help="persist every episode here and resume from it")
     a = ap.parse_args()
 
     from msh.evaluation import (infra_error_count, per_task_success, task_groups,
                                 two_by_two_report)
     from msh.power import noise_report
     from msh.search import bootstrap_report
+    from msh.stats import adjust_comparisons
 
     if a.task_ids:
         ids = [x for x in a.task_ids.split(",") if x]
@@ -70,7 +77,9 @@ def main() -> None:
             h = DeploymentHarness(harness_id="H0") if hspec == "H0" else DeploymentHarness.load(hspec)
             hname = hspec if hspec == "H0" else Path(hspec).stem
             rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed, model_name=alias)
-            by_task = rb.rollout_repeats(ids, h, repeats=a.repeats, model_name=alias)
+            by_task = rb.rollout_repeats(ids, h, repeats=a.repeats, model_name=alias,
+                                         out_dir=(f"{a.out}/rollouts/{alias}__{hname}"
+                                                  if a.rollout_dir else None))
             n_infra = infra_error_count(by_task)
             total_infra += n_infra
             per_task = per_task_success(by_task)
@@ -111,7 +120,9 @@ def main() -> None:
                                       {t: rates[kb][t] for t in common}),
             }
 
+    comparisons = adjust_comparisons(comparisons, alpha=a.alpha, primary=a.primary or None)
     result = {"split": a.split, "repeats": a.repeats, "group_by": a.group_by,
+              "alpha": a.alpha, "primary": a.primary or None,
               "cells": cells, "comparisons": comparisons,
               "n_infra_errors": total_infra}
 

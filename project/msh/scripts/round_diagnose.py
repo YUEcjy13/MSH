@@ -52,6 +52,10 @@ def main() -> None:
                     help="extra steps after the repaired step; 0 = deployment budget")
     ap.add_argument("--iterative", action="store_true")
     ap.add_argument("--max-fix", type=int, default=3)
+    ap.add_argument("--rollout-dir", default="",
+                    help="persist every rollout episode here (resume + failure dir for baselines)")
+    ap.add_argument("--teaching-json", default="",
+                    help="teaching version produced by round_teach; used for this diagnosis")
     a = ap.parse_args()
 
     if a.panel:
@@ -82,9 +86,17 @@ def main() -> None:
     teacher = ChatModel()
     from msh.kappa import VLLMScorer
     scorer = VLLMScorer(model_name=a.alias)
-    roll = RolloutBackend(max_steps=a.max_steps, workers=a.workers, model_name=a.alias)
+    roll = RolloutBackend(max_steps=a.max_steps, workers=a.workers, model_name=a.alias,
+                          out_dir=a.rollout_dir or None)
+    teaching_version = None
+    if a.teaching_json:
+        from msh.teaching import TeachingVersion
+        teaching_version = TeachingVersion(**json.loads(Path(a.teaching_json).read_text()))
     repair = RepairBackend(teacher, scorer, model_name=a.alias, beta=a.beta, m=a.m, n=a.n_cont,
                            max_steps=a.max_steps, workers=a.workers,
+                           teaching_version=teaching_version,
+                           harness_suffix=harness.prompt_suffix(),
+                           hook_spec=harness.hook_spec(),
                            kappa_max=None, selection=a.selection,
                            full_ladder=a.full_ladder,
                            export_all_levels=a.export_all_levels,

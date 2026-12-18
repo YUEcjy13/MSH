@@ -340,3 +340,74 @@ def test_profile_history_is_carried_across_rounds():
     assert len(c.history) == 1 and new.round == prev.round
     new.end_round(0.5)
     assert len(c.history) == 2 and c.history[-1]["round"] == prev.round + 1
+
+
+# ------------------------------------------------------- multiplicity + io
+def test_holm_bonferroni_matches_reference():
+    from msh.stats import holm_bonferroni
+    p = {"a": 0.01, "b": 0.04, "c": 0.20}
+    out = holm_bonferroni(p, alpha=0.05)
+    # step-down: 3*0.01, max(0.03, 2*0.04), max(0.08, 1*0.20)
+    assert out["a"]["p_adjusted"] == pytest.approx(0.03)
+    assert out["b"]["p_adjusted"] == pytest.approx(0.08)
+    assert out["c"]["p_adjusted"] == pytest.approx(0.20)
+    assert out["a"]["reject"] and not out["c"]["reject"]
+
+
+def test_adjust_comparisons_keeps_primary_unadjusted():
+    from msh.stats import adjust_comparisons
+    comps = {"msh vs warm_only": {"p_one_sided": 0.04},
+             "msh vs L4": {"p_one_sided": 0.04}}
+    out = adjust_comparisons(comps, primary="msh vs warm_only")
+    assert out["msh vs warm_only"]["family"] == "primary"
+    assert out["msh vs warm_only"]["p_adjusted"] == 0.04
+    assert out["msh vs L4"]["family"] == "secondary"
+    assert out["msh vs L4"]["p_adjusted"] == pytest.approx(0.04)  # 1 test in family
+
+
+def test_select_clean_repairs_rejects_help_in_history():
+    pytest.importorskip("msh.sft_data")
+    from msh.sft_data import select_clean_repairs
+    rows = [{"task_id": "a_1", "status": "repaired", "spliced": {"x": 1},
+             "verify": {"replay_success": True, "replay_mismatch": [], "help_in_history": True}}]
+    kept, stats = select_clean_repairs(rows, split_map={"a_1": "train"}, allowed_splits={"train"})
+    assert kept == [] and stats["skipped_help"] == 1
+
+
+def test_reference_solution_falls_back_to_solution_py(tmp_path, monkeypatch):
+    pytest.importorskip("msh.infopolicy")
+    from msh import infopolicy
+    gt = tmp_path / "gt"
+    gt.mkdir()
+    monkeypatch.setattr(infopolicy, "_gt_dir", lambda tid: gt)
+    monkeypatch.setattr(infopolicy, "_reference_ids", lambda: {"t_1"})
+    # only solution.py exists
+    (gt / "solution.py").write_text("# Canary String\nprint('ok')\n")
+    assert "print('ok')" in infopolicy.reference_solution("t_1")
+    # compiled exists but is canary-only
+    (gt / "compiled_solution.py").write_text("# Canary String\n\n")
+    assert "print('ok')" in infopolicy.reference_solution("t_1")
+    # neither exists
+    (gt / "solution.py").unlink()
+    with pytest.raises(FileNotFoundError):
+        infopolicy.reference_solution("t_1")
+
+
+def test_rollout_backend_reloads_persisted_episodes(tmp_path, monkeypatch):
+    pytest.importorskip("msh.backends")
+    import msh.backends as backends
+    from msh.harness import DeploymentHarness
+    from msh.trace import Trajectory
+
+    rb = backends.RolloutBackend(seed=100, model_name="theta0")
+    d = tmp_path / "roll" / "theta0__H0__seed100"
+    d.mkdir(parents=True)
+    Trajectory(task_id="a_1", harness_id="H0", student="vllm", seed=100,
+               success=True, stop_reason="completed").save(d / "a_1.json")
+
+    def boom(payload):  # must not be called: everything is already on disk
+        raise AssertionError("rollout should have been skipped")
+
+    monkeypatch.setattr(backends, "_rollout_one", boom)
+    out = rb.rollout(["a_1"], DeploymentHarness(harness_id="H0"), out_dir=str(tmp_path / "roll"))
+    assert [t.task_id for t in out] == ["a_1"] and out[0].success is True

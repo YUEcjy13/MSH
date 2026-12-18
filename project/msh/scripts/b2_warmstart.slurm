@@ -23,6 +23,7 @@ export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=qwen3-4b-base
 export MSH_PROMPT_BUDGET=32768
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 MODEL=$MSH/model/Qwen3-4B-Instruct-2507
 TRAIN_IDS=$(cat "$MSH/project/msh/manifests/b2_full_train.txt")
 VLLM=$MSH/envs/vllm/bin/vllm
@@ -47,7 +48,7 @@ done
 curl -sf http://127.0.0.1:8000/health >/dev/null
 cd "$MSH/project/msh"
 echo "=== B2 warmstart rollout: $(echo "$TRAIN_IDS" | tr ',' '\n' | wc -l) train tasks ==="
-rm -rf "$OUT_ROLL"
+# rollouts are resumable; do not delete a previous partial run
 $PY -m scripts.rollout --split train --task-ids "$TRAIN_IDS" --workers 4 \
   --max-steps 40 --student vllm --vllm-model-name qwen3-4b-base --out "$OUT_ROLL"
 $PY -m scripts.evaluate --split train --src "$OUT_ROLL" --out "$OUT_ROLL/summary.json"

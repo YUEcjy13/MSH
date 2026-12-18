@@ -22,6 +22,7 @@ export MSH_PROXY=""
 export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=theta0
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 BASE_MODEL=$MSH/model/Qwen3-4B-Instruct-2507
 THETA0=${THETA0:-$MSH/project/msh/runs/full/diag_sft_warm}
 RUN_ID=${RUN_ID:-b2_smoke_$(date +%Y%m%d_%H%M%S)}

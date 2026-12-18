@@ -49,13 +49,21 @@ def reference_solution(task_id: str) -> str:
     if task_id not in _reference_ids():
         raise PermissionError(f"reference solution requested for task {task_id} outside {REFERENCE_SPLITS}")
     gt = _gt_dir(task_id)
-    code = (gt / "compiled_solution.py").read_text()
-    code = "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+
+    def _read(name: str) -> str:
+        try:
+            code = (gt / name).read_text()
+        except FileNotFoundError:
+            return ""
+        return "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+
+    # Custom generators may emit no compiled code at all, or a file that only
+    # holds the canary line; fall back to the public-API solution used during
+    # generation/validation.  A missing compiled file must not turn the whole
+    # state into status="error".
+    code = _read("compiled_solution.py") or _read("solution.py")
     if not code:
-        # Custom generators may not emit compiled code; fall back to the
-        # public-API solution used during generation/validation.
-        code = (gt / "solution.py").read_text()
-        code = "\n".join(l for l in code.splitlines() if "Canary String" not in l).strip()
+        raise FileNotFoundError(f"no reference solution for {task_id} under {gt}")
     return code
 
 

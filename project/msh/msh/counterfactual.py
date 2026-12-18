@@ -45,8 +45,14 @@ WORKER_PY = _os.environ.get("MSH_PYTHON", _sys.executable)
 
 def _continue(task_id: str, prefix: list[Step], max_steps: int, seed: int, temperature: float | None,
               wall_limit: float = 480.0, hard_timeout: float = 720.0,
-              model_name: str | None = None) -> Trajectory | None:
-    """Run one continuation in a subprocess that is killed after `hard_timeout` seconds."""
+              model_name: str | None = None, harness_suffix: str = "",
+              hook_spec: list[dict] | None = None) -> Trajectory | None:
+    """Run one continuation in a subprocess that is killed after `hard_timeout` seconds.
+
+    ``harness_suffix`` / ``hook_spec`` must match the deployment harness the
+    repair is verified under: measuring Q_hat under H0 while the component is
+    deployed under H_t compares two different systems.
+    """
     import json, os, subprocess, tempfile
     from dataclasses import asdict
 
@@ -57,6 +63,7 @@ def _continue(task_id: str, prefix: list[Step], max_steps: int, seed: int, tempe
     os.close(fd)
     job = {"task_id": task_id, "prefix": [asdict(p) for p in prefix], "max_steps": max_steps, "seed": seed,
            "temperature": temperature, "wall_limit": wall_limit, "model_name": model_name,
+           "harness_suffix": harness_suffix, "hook_spec": hook_spec or [],
            "out": out}
     env = dict(os.environ, PYTHONWARNINGS="ignore")
     try:
@@ -84,6 +91,8 @@ def estimate_q(
     temperature: float | None = 1.0,
     pool=None,
     model_name: str | None = None,
+    harness_suffix: str = "",
+    hook_spec: list[dict] | None = None,
 ) -> QEstimate:
     """Replay traj.steps[:k], execute `action` at step k, then n unaided continuations (parallel subprocesses)."""
     from concurrent.futures import ThreadPoolExecutor
@@ -91,7 +100,8 @@ def estimate_q(
     prefix = list(traj.steps[:k]) + [Step(**{**action.__dict__, "index": k})]
     with ThreadPoolExecutor(min(workers, n)) as ex:
         outs = list(ex.map(lambda _: _continue(traj.task_id, prefix, max_steps, traj.seed, temperature,
-                                 model_name=model_name), range(n)))
+                                 model_name=model_name, harness_suffix=harness_suffix,
+                                 hook_spec=hook_spec), range(n)))
     conts = [o for o in outs if o is not None]
     return QEstimate(k=k, n=len(conts), successes=sum(bool(o.success) for o in conts), continuations=conts, errors=n - len(conts))
 

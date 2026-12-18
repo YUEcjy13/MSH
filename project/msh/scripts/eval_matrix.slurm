@@ -20,6 +20,7 @@ export APPWORLD_CACHE="$MSH/envs/cache/appworld"
 export MSH_PROXY=""
 export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 BASE=${EVAL_BASE_MODEL:-$MSH/model/Qwen3-4B-Instruct-2507}
 ALIASES=${EVAL_ALIASES:?set EVAL_ALIASES=alias1,alias2}
 ADAPTERS=${EVAL_ADAPTERS:-}  # alias=path,...

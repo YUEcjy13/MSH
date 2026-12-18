@@ -60,6 +60,7 @@ class VLLMStudent:
         max_tokens: int = 3000,
         timeout: float = 1800.0,
         model_name: str | None = None,
+        seed: int | None = None,
     ):
         from openai import OpenAI
 
@@ -67,6 +68,10 @@ class VLLMStudent:
         self.model = model_name or _setting("MSH_VLLM_MODEL_NAME", VLLM_MODEL_NAME)
         self.temperature = VLLM_TEMPERATURE if temperature is None else temperature
         self.max_tokens = int(os.environ.get("MSH_VLLM_MAX_TOKENS", str(max_tokens)))
+        # Sampling seed: without it "3 seeds" is three unseeded samples and the
+        # paired comparisons carry pure sampling noise.
+        env_seed = os.environ.get("MSH_VLLM_SEED")
+        self.seed = seed if seed is not None else (int(env_seed) if env_seed else None)
         self.meter = UsageMeter()
         self.client = OpenAI(
             api_key=_setting("MSH_VLLM_API_KEY", VLLM_API_KEY),
@@ -89,6 +94,7 @@ class VLLMStudent:
             # thousands of extra tokens. extract_code() handles a missing
             # closing fence via PARTIAL_CODE. Override with MSH_VLLM_STOP.
             stop=_stop_sequences(),
+            **({"seed": self.seed} if self.seed is not None else {}),
         )
         msg = resp.choices[0].message
         usage = resp.usage
@@ -103,9 +109,10 @@ class VLLMStudent:
         )
 
 
-def vllm_student(temperature: float | None = None, model_name: str | None = None):
+def vllm_student(temperature: float | None = None, model_name: str | None = None,
+                 seed: int | None = None):
     """Return ``(policy, client)`` for the local vLLM student."""
-    client = VLLMStudent(temperature=temperature, model_name=model_name)
+    client = VLLMStudent(temperature=temperature, model_name=model_name, seed=seed)
     return client, client
 
 
@@ -123,7 +130,7 @@ def api_student(temperature: float | None = None):
 
 
 def student(backend: str | None = None, temperature: float | None = None,
-            model_name: str | None = None):
+            model_name: str | None = None, seed: int | None = None):
     """Select the student backend (``api`` or ``vllm``).
 
     The environment variable is read at call time so a parent process can set
@@ -136,7 +143,7 @@ def student(backend: str | None = None, temperature: float | None = None,
             "ignore the alias and use the API student"
         )
     if backend == "vllm":
-        return vllm_student(temperature=temperature, model_name=model_name)
+        return vllm_student(temperature=temperature, model_name=model_name, seed=seed)
     if backend == "api":
         return api_student(temperature=temperature)
     raise ValueError(f"unknown student backend: {backend!r}")

@@ -32,6 +32,9 @@ def main() -> None:
     ap.add_argument("--max-length", type=int, default=12288)
     ap.add_argument("--tw", type=float, default=1.0)
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=20261214)
+    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--arm", default="msh", help="label written into model_update.json")
     ap.add_argument("--out-root", default="")
     a = ap.parse_args()
 
@@ -64,10 +67,14 @@ def main() -> None:
         repeat=a.repeat,
         harness=harness,
         cluster_by_task=cluster_by_task,
+        seed=a.seed,
+        lr=a.lr,
+        arm=a.arm,
     )
     update = tb(reps, routing, a.init_adapter)
     store.write_round_json(a.run_id, a.round, "model_update.json", asdict(update))
-    print(json.dumps({"run_id": a.run_id, "round": a.round, "internal_clusters": sorted(internal),
+    print(json.dumps({"run_id": a.run_id, "round": a.round, "arm": a.arm, "seed": a.seed,
+                      "lr": a.lr, "internal_clusters": sorted(internal),
                       "kept_repairs": len(reps), "accepted": update.accepted,
                       "theta_path": update.theta_path, "reason": update.reason}, ensure_ascii=False))
 

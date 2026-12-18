@@ -181,7 +181,8 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                       target_chars: int | None = None, kappa_max: float | None = None,
                       max_steps: int = 40, repair_only: bool = True,
                       split_map: dict[str, str] | None = None,
-                      allowed_splits: set[str] | tuple[str, ...] = ("train",)) -> dict:
+                      allowed_splits: set[str] | tuple[str, ...] = ("train",),
+                      harness=None) -> dict:
     """Materialise one arm's JSONL and its summary.
 
     Requires AppWorld (for the initial chat messages), so this runs on the
@@ -208,7 +209,7 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
             tr = Trajectory.from_json(st["lr"]["spliced"])
             kappa = st["weight_kappa"]
             tr.meta["msh_kappa_per_token"] = kappa
-            init = _initial_messages(tr.task_id, tr.seed, max_steps)
+            init = _initial_messages(tr.task_id, tr.seed, max_steps, harness=harness)
             rec = to_sft_record(tr, init, tw=tw)
             if arm == "unweighted":
                 for seg in rec.get("assistant_loss", []):

@@ -21,6 +21,7 @@ export MSH_PROXY=""
 export MSH_STUDENT=vllm
 export MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=theta0
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 BASE_MODEL=${BASE_MODEL:-$MSH/model/Qwen3-4B-Instruct-2507}
 THETA0=${THETA0:?set THETA0 to the current adapter path}
 RUN_ID=${RUN_ID:?set RUN_ID}

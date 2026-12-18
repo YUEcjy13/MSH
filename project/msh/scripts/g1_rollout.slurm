@@ -29,6 +29,7 @@ export MSH_VLLM_MODEL_NAME=qwen3-4b-msh
 export MSH_VLLM_MAX_MODEL_LEN=40960
 export MSH_VLLM_DTYPE=${MSH_VLLM_DTYPE:-bfloat16}
 export VLLM_ATTENTION_BACKEND=${VLLM_ATTENTION_BACKEND:-FLASH_ATTN}
+export MSH_VLLM_MAX_TOKENS=${MSH_VLLM_MAX_TOKENS:-512}
 
 LOG="$MSH/project/msh/runs/vllm_server_${SLURM_JOB_ID}.log"
 echo "host=$(hostname) gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"

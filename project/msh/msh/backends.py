@@ -37,7 +37,7 @@ def _rollout_one(payload: dict) -> dict:
 
     # Configuration errors (e.g. MSH_STUDENT=api with a vLLM alias) must abort
     # the batch loudly instead of being turned into "the model failed".
-    pol, cm = student(model_name=model_name)
+    pol, cm = student(model_name=model_name, seed=seed)
 
     try:
         h = DeploymentHarness.from_dict(harness_dict)
@@ -64,21 +64,52 @@ class RolloutBackend:
     workers: int = 4
     model_name: str | None = None
     repeat_seed_stride: int = 1000
+    out_dir: str | None = None
 
     def rollout(self, tasks: list[str], harness: DeploymentHarness,
-                model_name: str | None = None, seed: int | None = None) -> list[Trajectory]:
-        payloads = [{"task_id": t, "harness": harness.to_dict(), "max_steps": self.max_steps,
-                     "seed": self.seed if seed is None else seed,
-                     "model_name": model_name or self.model_name} for t in tasks]
+                model_name: str | None = None, seed: int | None = None,
+                out_dir: str | None = None) -> list[Trajectory]:
+        """Roll out ``tasks``; with ``out_dir`` every finished episode is written
+        immediately and already-present tasks are reloaded instead of re-run.
+
+        Persisting per task is what makes a multi-hour stage resumable, and it
+        is also what the external baselines (PSP / Harness-Zero) need: they
+        consume a directory of failure trajectories.
+        """
+        out_dir = out_dir or self.out_dir
         out: list[Trajectory] = []
+        todo = list(tasks)
+        use_seed = self.seed if seed is None else seed
+        alias = model_name or self.model_name or "default"
+        if out_dir:
+            # Namespace by model alias, harness and seed: reusing a file from a
+            # different arm/harness/seed would silently mix systems.
+            d = Path(out_dir) / f"{alias}__{harness.harness_id}__seed{use_seed}"
+            d.mkdir(parents=True, exist_ok=True)
+            todo = []
+            for t in tasks:
+                p = d / f"{t}.json"
+                if p.exists():
+                    try:
+                        out.append(Trajectory.load(p))
+                        continue
+                    except Exception:
+                        p.unlink(missing_ok=True)
+                todo.append(t)
+        payloads = [{"task_id": t, "harness": harness.to_dict(), "max_steps": self.max_steps,
+                     "seed": use_seed, "model_name": model_name or self.model_name} for t in todo]
         with ProcessPoolExecutor(max_workers=self.workers, max_tasks_per_child=1) as ex:
             futs = [ex.submit(_rollout_one, p) for p in payloads]
             for f in as_completed(futs):
-                out.append(Trajectory.from_json(f.result()))
+                tr = Trajectory.from_json(f.result())
+                if out_dir:
+                    tr.save(d / f"{tr.task_id}.json")
+                out.append(tr)
         return sorted(out, key=lambda t: t.task_id)
 
     def rollout_repeats(self, tasks: list[str], harness: DeploymentHarness,
-                        repeats: int = 1, model_name: str | None = None) -> dict[str, list[Trajectory]]:
+                        repeats: int = 1, model_name: str | None = None,
+                        out_dir: str | None = None) -> dict[str, list[Trajectory]]:
         """Run every task ``repeats`` times with distinct seeds.
 
         Repeating the same tasks is the cheapest way to shrink the paired
@@ -91,8 +122,10 @@ class RolloutBackend:
             raise ValueError("repeats must be >= 1")
         by_task: dict[str, list[Trajectory]] = {t: [] for t in tasks}
         for r in range(repeats):
+            # each repeat lands in its own seed namespace inside out_dir
             for tr in self.rollout(tasks, harness, model_name=model_name,
-                                   seed=self.seed + r * self.repeat_seed_stride):
+                                   seed=self.seed + r * self.repeat_seed_stride,
+                                   out_dir=out_dir):
                 by_task.setdefault(tr.task_id, []).append(tr)
         return by_task
 
@@ -124,6 +157,7 @@ class RepairBackend:
     verify_all_levels: bool = False
     continuation_extra: int = 15
     harness_suffix: str = ""
+    hook_spec: list[dict] | None = None
     max_fix: int = 3
 
     def __post_init__(self):
@@ -144,6 +178,7 @@ class RepairBackend:
             continuation_extra=self.continuation_extra,
             harness_suffix=self.harness_suffix,
             verify_harness_suffix=self.harness_suffix,
+            hook_spec=self.hook_spec,
         )
 
     def __call__(self, traj: Trajectory):
@@ -199,6 +234,11 @@ class SubprocessTrainingBackend:
     repeat: int = 1
     harness: DeploymentHarness | None = None
     cluster_by_task: dict[str, str] = field(default_factory=dict)
+    seed: int = 20261214
+    lr: float = 1e-4
+    batch_size: int = 1
+    grad_accum: int = 8
+    arm: str = "msh"
 
     def __call__(self, repairs: list[dict], routing: dict[str, str], base_theta: str) -> ModelUpdate:
         from msh.sft_data import build_round_data
@@ -219,7 +259,9 @@ class SubprocessTrainingBackend:
         out_adapter = str(out_dir / "adapter")
         cmd = [self.python, "-m", "scripts.train_sft", "--data", str(data_path),
                "--out", out_adapter, "--epochs", str(self.epochs),
-               "--max-length", str(self.max_length)]
+               "--max-length", str(self.max_length),
+               "--seed", str(self.seed), "--lr", str(self.lr),
+               "--batch-size", str(self.batch_size), "--grad-accum", str(self.grad_accum)]
         if self.base_model:
             cmd += ["--model", self.base_model]
         if self.init_adapter:
@@ -233,7 +275,8 @@ class SubprocessTrainingBackend:
                                reason=f"train failed: {proc.stderr[-500:]}",
                                cost={"train_gpu_seconds": elapsed})
         return ModelUpdate(theta_path=out_adapter, accepted=True,
-                           metrics={"data": summary, "stdout_tail": proc.stdout[-1000:]},
+                           metrics={"arm": self.arm, "seed": self.seed, "lr": self.lr,
+                                    "data": summary, "stdout_tail": proc.stdout[-1000:]},
                            cost={"train_gpu_seconds": elapsed})
 
 

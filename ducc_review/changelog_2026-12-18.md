@@ -196,3 +196,31 @@
 3. **增量落盘只做了 repairs**：`round_diagnose` 的 rollout 结果、`eval_matrix` 的 per-task 结果仍按 cell 写。
 4. **`round_train.py`** 没有 `--arm/--seed/--lr`；臂的训练建议直接用 `build_arms.py` + `train_sft.py`（配方一致即可）。
 
+
+---
+
+## 10. 第三轮补齐（阻塞级缺口，来自 `raw_pipeline_gaps.md` 全文）
+
+| 文件 | 改动 | 为什么（阻塞了什么） |
+|---|---|---|
+| `msh/infopolicy.py` | `reference_solution` 现在在 `compiled_solution.py` **缺失**时也回退到 `solution.py`（原来只有"文件存在但去 canary 后为空"才回退） | 集群的回退只覆盖了空文件；文件不存在时仍是 `FileNotFoundError` → 该状态整条 `status="error"` |
+| `msh/sft_data.py` | `select_clean_repairs` 现在消费 `verify.help_in_history`（原来算了没人用） | 拼接历史里仍引用被删掉的帮助时，训练会教模型依赖部署时不存在的提示（proposal §4.6"提示残留"） |
+| `msh/counterfactual.py` + `msh/worker.py` + `msh/repair.py` | 续写子进程现在接收 `harness_suffix` / `hook_spec`；`Repairer(hook_spec=…)`；`verify_spliced` 也带 `obs_hook` | 原来 Q̂ 在 H0 下测、部署在 H_t 下跑；一旦有 H1（尤其 hook 组件），重放必然 `replay_mismatch` → 全部修复被判 `skipped_replay` → 静默退化成 warm-only |
+| `scripts/export_sft.py` + `msh/sft_data.py` + `msh/arms.py` | `_initial_messages(..., harness=…)` 用 resolver 按真实 instruction 解析；训练数据在 **H_t** 下构建 | §5.5"在 H_t 下生成数据、删同簇组件文本"此前是空转（`clean_sft_record` 永远 `removed=[]`） |
+| `msh/backends.py` | `RolloutBackend(out_dir=…)`：每完成一题立即落盘、已存在则重载（**按 alias × harness × seed 分目录**，避免不同臂/不同 harness 的轨迹混用）；`rollout_repeats(out_dir=…)` | stage A 原来全内存，6h 作业在 5h 被杀就全丢；而且 **PSP / Harness-Zero 等外部基线需要失败轨迹目录**，B2 目前一个都跑不了 |
+| `msh/students.py` | `VLLMStudent(seed=…)`（默认读 `MSH_VLLM_SEED`）并把 `seed` 传给请求；`student(..., seed=)`；`_rollout_one` 传 AppWorld 的 seed | 原来采样完全不可复现，"3 个 seed"其实是 3 次无种子采样，配对 CI 里混着采样噪声 |
+| `msh/stats.py`（新） | `holm_bonferroni` / `adjust_comparisons`；`eval_matrix` 增加 `--primary` / `--alpha`，次要对比自动校正 | 协议要求预注册一个主对比 + 次要对比做多重比较校正 |
+| `msh/backends.py` + `scripts/round_train.py` | `SubprocessTrainingBackend(seed, lr, batch_size, grad_accum, arm)` 并透传给 `train_sft`；`model_update.json` 里写 arm/seed/lr | 原来所有轮固定 `seed=20261214, lr=1e-4`，训练种子无法从 round 层控制（协议要求训练 seed 与 rollout seed 分离） |
+| `scripts/round_diagnose.py` | `--rollout-dir`（落盘+续跑）、`--teaching-json`（下一轮诊断用上一轮的 G）、把 harness 的 `prompt_suffix/hook_spec` 传给修复后端 | G 的产物此前不会影响下一轮；修复仍在 H0 下跑 |
+| `scripts/eval_matrix.py` | `--rollout-dir`（落盘+续跑） | 同上 |
+| 9 个 `.slurm` | 两个 resume/replay 脚本补 `MSH_STUDENT=vllm` + `MSH_VLLM_MAX_TOKENS=512`；`b2_*`/`eval_matrix`/`round_cycle*`/`g1_rollout`/`smoke_full_chain` 统一 `MSH_VLLM_MAX_TOKENS=512`；`b2_warmstart.slurm` 删掉 `rm -rf "$OUT_ROLL"` | 生成预算不一致会让 θ0 基线与 2×2 的 cell 不可比；`rm -rf` 直接摧毁 resume 能力 |
+| `tests/test_protocol_20261218.py` | +6 项（Holm 校正、primary 豁免、`help_in_history` 过滤、参考解回退、rollout 续跑重载） | 31 项全通过；全量 `96 passed / 13 skipped` |
+
+### 这一轮之后仍然没做的
+
+1. **`pipeline.evaluate` / `should_stop` 仍是两格**（四格与 $I_t$ 由 `scripts/eval_matrix.py` 承担，round runner 未接）。
+2. **簇 id 跨轮对齐**（`build_catalog` 每轮从零贪心分组）。
+3. **`ArtifactStore` 的输入/产物 sha256 与 `stage_*.done`**（我只做了 rollout 与 repairs 的增量落盘）。
+4. **`probe_repair_nll.py` 的 held-out 模式**、**`compare_repairs.py` 的面板一致性与 CI**、**`collect_psp/hz` 的 split 过滤与 replay-clean 门**、**`audit_custom_generators` 读运行时题面**。
+5. **`round_teach.py` 还没传 `min_states=20`**（`TeachingEvolution` 已支持）。
+6. **共享采样版的教学评测**：`TeachingEvaluationBackend` 仍对每个版本重跑完整修复；`full_ladder/export_all_levels` 已经具备"一次采样、多模板复用"的条件，但还没接。

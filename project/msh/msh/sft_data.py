@@ -57,7 +57,7 @@ def export_repair_records(repairs: list[dict], harness: DeploymentHarness | None
             continue
         try:
             tr = Trajectory.from_json(d["spliced"])
-            init = _initial_messages(tr.task_id, tr.seed, max_steps)
+            init = _initial_messages(tr.task_id, tr.seed, max_steps, harness=harness)
             rec = to_sft_record(tr, init, tw=tw)
             kappa = float(tr.meta.get("msh_kappa_per_token", 0.0) or 0.0)
             rec["weight"] = math.exp(-max(kappa, 0.0) / max(tw, 1e-9))
@@ -135,7 +135,7 @@ def select_clean_repairs(repairs: list[dict], require_replay_clean: bool = True,
     as imitation data.
     """
     kept, seen = [], set()
-    skipped_status = skipped_replay = skipped_split = duplicates = 0
+    skipped_status = skipped_replay = skipped_split = skipped_help = duplicates = 0
     for d in repairs:
         if d.get("status") != "repaired" or not d.get("spliced"):
             skipped_status += 1
@@ -144,6 +144,12 @@ def select_clean_repairs(repairs: list[dict], require_replay_clean: bool = True,
             v = d.get("verify") or {}
             if not v.get("replay_success") or v.get("replay_mismatch"):
                 skipped_replay += 1
+                continue
+            if v.get("help_in_history"):
+                # The spliced history still quotes the removed help: training on
+                # it would teach the model to rely on a cue that is absent at
+                # deployment (proposal §4.6 "提示残留").
+                skipped_help += 1
                 continue
         tid = str(d.get("task_id", ""))
         if allowed_splits is not None and split_map is not None:
@@ -156,8 +162,8 @@ def select_clean_repairs(repairs: list[dict], require_replay_clean: bool = True,
         seen.add(tid)
         kept.append(d)
     return kept, {"kept": len(kept), "skipped_status": skipped_status,
-                  "skipped_replay": skipped_replay, "skipped_split": skipped_split,
-                  "duplicates": duplicates}
+                  "skipped_replay": skipped_replay, "skipped_help": skipped_help,
+                  "skipped_split": skipped_split, "duplicates": duplicates}
 
 
 def make_repair_only(record: dict) -> dict:
