@@ -504,6 +504,17 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - `1988197/1988198` 已完成：msh/warm_only 各 3 seed，`msh` train_loss≈0.1435、`warm_only`≈0.1327；截至 13:19 已保存 8/9 adapter，只差 `L4_s102`。评测 `1988206/07/08` 仍等待 `afterok:1988199`。
 - 修正后三个训练作业 `1988197/98/99` 已全部 RUNNING；截至 13:11 已保存 `msh_s100/s101`、`warm_only_s100/s101`，`L4_s100` 正在训练，预计 13:30 前完成 9 个 adapter。
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
+### 2026-12-19（按外部模型 009bb9f 指示开始 P0 诊断）
+
+- 已 `git pull` 外部提交 `009bb9f`；它新增 `ducc_review/analysis_2026-12-19.md`、`allocate_budget()` / `--repair-share`、eval 的 `TASK_IDS_FILE/SPLIT` 开关，并新增 4 个测试（本地 35 项通过）。
+- 诊断结论：S3 空结果主要是剂量（修复信号约 0.9%）、指标错位（dev_sel_ext 与 train 零族重叠）和功效（MDE≈3.6pp）叠加，不应扩面板/进 S4/改写条件结论。
+- 已按指示提交 P0：
+  - panel manifests `b2_panel32` / `b2_panel22_fail` / `b2_panel10_pass`；
+  - `1994720`（msh_s100 + warm_s100）与 `1994721`（theta0 + L4_s100）在 32 面板任务 × k=8 上评测；
+  - `1994719` 跑 17 条 repair-only 的 a* NLL probe（θ0/warm/msh/L4）。
+- 三个 P0 作业当前 PENDING（gpuB），预计 21:56/22:26 起跑；未执行 P1 剂量扫描，等 P0 结果按决策树决定。
+- `--repair-share` 已在 17 条 merged repairs 上做 dry-run：share 0.25 实际 0.258，repair_rows 238、base_records 135、总 913595，代码可用。
+
 ### 2026-12-19（κ 可靠性完成：sign 0.8、Pearson 0.896，但只有 4 个共同状态）
 
 - κ 重复 seed302 `1989551` COMPLETED（6h02m）：12 面板任务中 11 个失败，7 repaired + 4 multi_step。
