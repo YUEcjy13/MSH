@@ -492,6 +492,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 - S3 训练 `1988140`（gpuB）已 RUNNING：`msh_s100` 训练中（193 条、25 step、约 14s/step）；eval 三作业 `1988160/61/62` 已用 `--dependency=afterok:1988140` 提交，每 job 三 alias（msh/warm/L4）跑 dev_sel_ext k=8。
+- 9/9 adapter 已完成：`L4_s102` 于 13:25 保存。评测 `1988206` 已 RUNNING（seed100，三 alias），`1988207/08` 排队（预计 14:57、16:05）；每 job dev_sel_ext 54×k=8。
 - `1988197/1988198` 已完成：msh/warm_only 各 3 seed，`msh` train_loss≈0.1435、`warm_only`≈0.1327；截至 13:19 已保存 8/9 adapter，只差 `L4_s102`。评测 `1988206/07/08` 仍等待 `afterok:1988199`。
 - 修正后三个训练作业 `1988197/98/99` 已全部 RUNNING；截至 13:11 已保存 `msh_s100/s101`、`warm_only_s100/s101`，`L4_s100` 正在训练，预计 13:30 前完成 9 个 adapter。
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
