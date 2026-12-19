@@ -1,0 +1,199 @@
+[
+ {
+  "task_id": "22cc237_3",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.4638314849475904,
+  "verify": true
+ },
+ {
+  "task_id": "29caf6f_1",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.3042617202737816,
+  "verify": true
+ },
+ {
+  "task_id": "2a163ab_3",
+  "level": 4,
+  "q_values": [
+   0.6666666666666666
+  ],
+  "q_mean": 0.6666666666666666,
+  "kappa_per_token": 1.1663396927718521,
+  "verify": true
+ },
+ {
+  "task_id": "302c169_2",
+  "level": 1,
+  "q_values": [
+   0.3333333333333333,
+   0.0,
+   0.0,
+   0.6666666666666666
+  ],
+  "q_mean": 0.25,
+  "kappa_per_token": 0.4369968500520432,
+  "verify": true
+ },
+ {
+  "task_id": "5e3a9d2_6",
+  "level": 2,
+  "q_values": [
+   0.0,
+   0.6666666666666666,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.5,
+  "kappa_per_token": 0.1486620340074862,
+  "verify": true
+ },
+ {
+  "task_id": "60d0b5b_2",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.6078790519372999,
+  "verify": true
+ },
+ {
+  "task_id": "60d0b5b_3",
+  "level": 2,
+  "q_values": [
+   0.0,
+   0.6666666666666666,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.16666666666666666,
+  "kappa_per_token": 0.08208471289285472,
+  "verify": true
+ },
+ {
+  "task_id": "692c77d_1",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.4543655307002747,
+  "verify": true
+ },
+ {
+  "task_id": "771d8fc_3",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 0.9089653441968665,
+  "verify": true
+ },
+ {
+  "task_id": "82e2fac_1",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.2188628289220669,
+  "verify": true
+ },
+ {
+  "task_id": "9a1c4e2_3",
+  "level": 2,
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.6666666666666666,
+   0.6666666666666666
+  ],
+  "q_mean": 0.5,
+  "kappa_per_token": 0.31125950125366797,
+  "verify": true
+ },
+ {
+  "task_id": "b0a8eae_1",
+  "level": 2,
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.3333333333333333,
+   0.3333333333333333
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_per_token": 0.15020763378124646,
+  "verify": true
+ },
+ {
+  "task_id": "cf6abd2_1",
+  "level": 0,
+  "q_values": [
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.25,
+  "kappa_per_token": 0.005501168099682105,
+  "verify": true
+ },
+ {
+  "task_id": "f4a7c2d_1",
+  "level": 2,
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.0,
+   0.6666666666666666
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_per_token": 0.09726832333702916,
+  "verify": true
+ },
+ {
+  "task_id": "f8c2e5b_6",
+  "level": 3,
+  "q_values": [
+   0.3333333333333333,
+   0.6666666666666666,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.5833333333333333,
+  "kappa_per_token": 0.27271870683704114,
+  "verify": true
+ },
+ {
+  "task_id": "h1b6e2f_3",
+  "level": 0,
+  "q_values": [
+   0.0,
+   0.0,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_per_token": 0.009973340727481227,
+  "verify": true
+ },
+ {
+  "task_id": "s6d9a3f_5",
+  "level": 4,
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_per_token": 1.2683714966427424,
+  "verify": true
+ }
+]
