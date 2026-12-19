@@ -491,6 +491,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
+### 2026-12-19（S2 两片完成：22 个实际失败、17 repaired、5 multi_step；开始切臂）
+
+- shard a `1985283` COMPLETED，4h17m；12 个失败（4 个面板任务 fresh rollout 直接通过），9 repaired + 3 multi_step。
+- 合并 `a+b`：**22 个实际失败 / 17 repaired / 5 multi_step**；选档 L0=7、L1=1、L2=5、L3=1、L4=8。教师 101 次调用，无 repair error。产物 `runs/full/b2_ladder32_merged/round_000/`。
+- 审查发现 `msh/arms.py` 未过滤 `status != repaired`，会让 multi_step 的中间档进入臂数据，与 `sft_data.select_clean_repairs` 不一致；已修并验证 4 状态 dry-run 从 4 条降到 3 条，正式 17 条 repaired 不受影响。
+- 等预算 target 实测 **915289** 字符；正在用 `--target-chars 915289` 逐臂构建 14 个数据集（后台，3 并行）。
+- S3 计划：主三臂 `msh / warm_only / L4` 各 3 个训练种子；dev_sel_ext 54 题 k=8；同一次 full-ladder 切臂。
+
 ### 2026-12-19（S2 shard b 完成：10 个失败、8 repaired、2 multi_step）
 
 - `1985289` COMPLETED，耗时 **4h56m**（07:37–12:33，A6000）。
