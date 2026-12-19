@@ -49,9 +49,33 @@ ARMS = ("warm_only", "msh", "L0", "L1", "L2", "L3", "L4", "random",
 
 
 # ----------------------------------------------------------------- selection
-def _level_key(lr: dict, arm: str) -> float | None:
+def kappa_total(lr: dict) -> float | None:
+    """Sequence-level kappa (nats) of one level result.
+
+    ``LevelResult.kappa`` is the ``asdict`` of ``KappaEstimate``, whose ``kappa``
+    field is the **sequence-level** divergence of eq. (1); ``kappa_per_token`` is
+    that value divided by the mean action length.  The two are not
+    interchangeable for gating: the probability that the student emits the action
+    verbatim at temperature 1.0 is ``exp(-kappa)``, so a per-token gate of 0.5
+    admits a 500-token action with ``exp(-250)`` emission probability.  E13/S3
+    measured exactly that failure (8 of 17 msh records had per-token kappa
+    0.9-1.6 over 200-550 tokens).
+    """
+    k = lr.get("kappa")
+    if isinstance(k, dict) and k.get("kappa") is not None:
+        return float(k["kappa"])
+    pt = lr.get("kappa_per_token")
+    if pt is None:
+        return None
+    mt = float(k.get("mean_tokens", 0.0) or 0.0) if isinstance(k, dict) else 0.0
+    return float(pt) * mt if mt else None
+
+
+def _level_key(lr: dict, arm: str, kappa_metric: str = "per_token") -> float | None:
     """Value the arm minimises for this level (None if it cannot be computed)."""
     if arm in ("msh", "kappa_shuffled", "unweighted", "keep_help"):
+        if kappa_metric == "total":
+            return kappa_total(lr)
         return lr.get("kappa_per_token")
     if arm in ("dependence", "rarity"):
         k = lr.get("kappa") or {}
@@ -79,15 +103,26 @@ def clean_levels(repair: dict) -> list[dict]:
 
 
 def select_arm_states(repairs: list[dict], arm: str, seed: int = 20261214,
-                      kappa_max: float | None = None) -> list[dict]:
+                      kappa_max: float | None = None,
+                      kappa_metric: str = "per_token",
+                      kappa_total_max: float | None = None) -> list[dict]:
     """Pick one level per repaired state according to ``arm``.
 
-    Returns a list of ``{"task_id", "level", "kappa_per_token", "weight_kappa",
-    "lr"}`` in input order (one entry per state at most), deterministic for a
-    given ``seed``.
+    Returns a list of ``{"task_id", "level", "kappa_per_token", "kappa_total",
+    "weight_kappa", "lr"}`` in input order (one entry per state at most),
+    deterministic for a given ``seed``.
+
+    ``kappa_metric`` selects what the kappa-driven arms minimise: ``per_token``
+    (the historical behaviour) or ``total`` (sequence level, see
+    :func:`kappa_total`).  ``kappa_max`` gates on the per-token value,
+    ``kappa_total_max`` on the sequence-level one; both drop the state entirely
+    rather than falling back to another level, because a state whose *best*
+    action already exceeds the gate must not be internalised.
     """
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}; expected one of {ARMS}")
+    if kappa_metric not in ("per_token", "total"):
+        raise ValueError(f"kappa_metric must be per_token|total, got {kappa_metric!r}")
     if arm == "warm_only":
         return []
     rng = random.Random(seed)
@@ -111,15 +146,19 @@ def select_arm_states(repairs: list[dict], arm: str, seed: int = 20261214,
         elif arm == "random":
             chosen = levels[rng.randrange(len(levels))]
         else:
-            keyed = [(k, lr) for lr in levels if (k := _level_key(lr, arm)) is not None]
+            keyed = [(k, lr) for lr in levels
+                     if (k := _level_key(lr, arm, kappa_metric)) is not None]
             if not keyed:
                 continue
             chosen = min(keyed, key=lambda kl: (kl[0], int(kl[1].get("level", 0))))[1]
         kappa = chosen.get("kappa_per_token")
+        ktotal = kappa_total(chosen)
         if kappa_max is not None and kappa is not None and kappa > kappa_max:
             continue
+        if kappa_total_max is not None and ktotal is not None and ktotal > kappa_total_max:
+            continue
         picked.append({"task_id": rep.get("task_id"), "level": int(chosen.get("level", -1)),
-                       "kappa_per_token": kappa, "lr": chosen})
+                       "kappa_per_token": kappa, "kappa_total": ktotal, "lr": chosen})
     if arm == "kappa_shuffled" and picked:
         kappas = [p["kappa_per_token"] for p in picked]
         rng.shuffle(kappas)
@@ -265,7 +304,10 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                       max_steps: int = 40, repair_only: bool = True,
                       split_map: dict[str, str] | None = None,
                       allowed_splits: set[str] | tuple[str, ...] = ("train",),
-                      harness=None, repair_share: float | None = None) -> dict:
+                      harness=None, repair_share: float | None = None,
+                      kappa_metric: str = "per_token",
+                      kappa_total_max: float | None = None,
+                      view: str = "repair_only") -> dict:
     """Materialise one arm's JSONL and its summary.
 
     Requires AppWorld (for the initial chat messages), so this runs on the
@@ -275,9 +317,22 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
     warm-start set" (``pad_to_budget``) to "fixed total, chosen mix"
     (``allocate_budget``); see that function for why the share is the dose that
     S3 could not vary.
+
+    ``view`` is the training view of a repair record: ``repair_only`` (context
+    up to k*, supervise a* only -- the S3 default), ``repair_suffix`` (initial
+    task + short prefix + a* + the successful continuation, supervising a* and
+    the suffix) or ``full`` (the whole spliced trajectory).  The suffix matters
+    because the panel showed that learning a* alone does not make the student
+    finish the task.
     """
+    if view not in ("repair_only", "repair_suffix", "full"):
+        raise ValueError(f"view must be repair_only|repair_suffix|full, got {view!r}")
+    if not repair_only and view == "repair_only":
+        view = "full"  # legacy --no-repair-only callers
+
     from msh.config import setup_appworld_root
-    from msh.sft_data import make_repair_only, read_jsonl, write_jsonl
+    from msh.sft_data import (make_repair_only, make_repair_suffix, read_jsonl,
+                              write_jsonl)
     from msh.splice import to_sft_record
     from msh.trace import Trajectory
     from scripts.export_sft import _initial_messages
@@ -288,7 +343,9 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
         split_map = load_split_map()
     usable = [r for r in repairs
               if allowed_splits is None or split_map.get(str(r.get("task_id"))) in set(allowed_splits)]
-    states = select_arm_states(usable, arm, seed=seed, kappa_max=kappa_max)
+    states = select_arm_states(usable, arm, seed=seed, kappa_max=kappa_max,
+                               kappa_metric=kappa_metric,
+                               kappa_total_max=kappa_total_max)
 
     extra: list[dict] = []
     skipped = 0
@@ -304,9 +361,12 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                     seg.pop("weight", None)
             rec["meta"].update({"arm": arm, "msh_level": st["level"],
                                 "msh_kappa_per_token": kappa,
+                                "msh_kappa_total": st.get("kappa_total"),
                                 "split": split_map.get(str(st["task_id"]), "unknown")})
-            if repair_only:
+            if view == "repair_only":
                 rec = make_repair_only(rec)
+            elif view == "repair_suffix":
+                rec = make_repair_suffix(rec)
             if arm == "keep_help":
                 k_star = rec.get("meta", {}).get("msh_k_star")
                 help_text = st["lr"].get("help_text") or ""
@@ -325,9 +385,12 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
     summary = {
         "arm": arm, "n_states_selected": len(states), "n_records": len(extra),
         "n_skipped_export": skipped, "tw": tw, "seed": seed, "kappa_max": kappa_max,
-        "repair_only": repair_only, "repair_share": repair_share,
+        "kappa_metric": kappa_metric, "kappa_total_max": kappa_total_max,
+        "view": view, "repair_only": view == "repair_only",
+        "repair_share": repair_share,
         "levels": _level_hist(states),
         "kappa_mean": _mean([s["weight_kappa"] for s in states]),
+        "kappa_total_mean": _mean([s.get("kappa_total") for s in states]),
         "budget": budget, "digest": dataset_digest(rows), "out": str(out_path),
     }
     Path(out_path).with_suffix(Path(out_path).suffix + ".summary.json").write_text(

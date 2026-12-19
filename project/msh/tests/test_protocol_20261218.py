@@ -460,3 +460,53 @@ def test_allocate_budget_rejects_impossible_shares():
     from msh.arms import allocate_budget
     with pytest.raises(ValueError):
         allocate_budget([_rec(10, "b")], [], target=100, repair_share=1.0)
+
+
+# --------------------------------------------- sequence-level kappa (S3/P0 null)
+def _lvl(level, kpt, ktotal, tokens):
+    return {"level": level, "spliced": {"x": 1},
+            "verify": {"replay_success": True, "replay_mismatch": [], "help_in_history": False},
+            "kappa_per_token": kpt,
+            "kappa": {"kappa": ktotal, "dependence": ktotal, "rarity": 0.0,
+                      "mean_tokens": tokens}}
+
+
+def _rep():
+    # L0: cheap per token, cheap in total.  L4: cheap per token is impossible here,
+    # so use the real S3 shape: long teacher action, kappa_total in the hundreds.
+    return {"task_id": "t_1", "status": "repaired", "levels": [
+        _lvl(0, 0.02, 1.2, 60.0),
+        _lvl(4, 1.40, 770.0, 550.0),
+    ]}
+
+
+def test_kappa_total_reads_the_sequence_level_value():
+    from msh.arms import kappa_total
+    assert kappa_total(_lvl(4, 1.4, 770.0, 550.0)) == 770.0
+    # falls back to per-token * mean_tokens when the dict is missing
+    assert kappa_total({"kappa_per_token": 1.4, "kappa": {"mean_tokens": 550.0}}) == 770.0
+    assert kappa_total({"kappa_per_token": 1.4}) is None
+
+
+def test_kappa_metric_selects_and_gates_on_the_sequence_level():
+    from msh.arms import select_arm_states
+    rep = _rep()
+    # per-token metric: L0 wins either way here, but the gate is what differs
+    assert select_arm_states([rep], "msh", kappa_metric="per_token")[0]["level"] == 0
+    st = select_arm_states([rep], "msh", kappa_metric="total")
+    assert st[0]["level"] == 0 and st[0]["kappa_total"] == 1.2
+    # The failure mode S3 hit: a long action whose *per-token* kappa passes the
+    # gate while its sequence-level kappa is in the hundreds, i.e. exp(-kappa)
+    # is zero and the action can never be emitted at temperature 1.0.
+    long_action = {"task_id": "t_2", "status": "repaired",
+                   "levels": [_lvl(4, 0.4, 220.0, 550.0)]}
+    assert select_arm_states([long_action], "msh", kappa_max=0.5)      # per-token gate passes
+    assert select_arm_states([long_action], "msh", kappa_total_max=3.0) == []
+    assert select_arm_states([long_action], "msh", kappa_metric="total",
+                             kappa_total_max=3.0) == []
+
+
+def test_arm_view_rejects_unknown_views():
+    from msh.arms import build_arm_dataset
+    with pytest.raises(ValueError):
+        build_arm_dataset("msh", [], "warm.jsonl", "out.jsonl", view="suffix_only")

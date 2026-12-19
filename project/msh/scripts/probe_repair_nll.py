@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -30,6 +31,11 @@ def main() -> None:
                     help="comma-separated held-out ids; default = all repair-only rows")
     ap.add_argument("--all-rows", action="store_true",
                     help="probe every row instead of only repair-only records")
+    ap.add_argument("--greedy-match", action="store_true",
+                    help="also report the argmax match rate and the first divergence "
+                         "position, i.e. whether greedy decoding would reproduce the "
+                         "action, and p_emit = exp(-nll) (the probability of sampling "
+                         "the action verbatim at temperature 1.0)")
     a = ap.parse_args()
 
     rows = [json.loads(l) for l in open(a.data) if l.strip()]
@@ -71,8 +77,26 @@ def main() -> None:
                     shift_logits.view(-1, shift_logits.size(-1)),
                     shift_labels.view(-1), ignore_index=-100, reduction="sum")
                 n = int(shift_labels.ne(-100).sum())
-                per[r["task_id"]] = {"nll": float(loss), "tokens": n,
-                                     "nll_per_token": float(loss) / max(n, 1)}
+                entry = {"nll": float(loss), "tokens": n,
+                         "nll_per_token": float(loss) / max(n, 1)}
+                # exp(-nll) is the probability of sampling the action verbatim at
+                # temperature 1.0; it underflows for long actions, so keep log10 too.
+                entry["p_emit"] = math.exp(-float(loss)) if float(loss) < 700 else 0.0
+                entry["log10_p_emit"] = -float(loss) / math.log(10.0)
+                if a.greedy_match:
+                    pred = shift_logits.argmax(-1)
+                    mask = shift_labels.ne(-100)
+                    hit = (pred == shift_labels) & mask
+                    miss = ((pred != shift_labels) & mask).nonzero(as_tuple=True)[0]
+                    first_bad = int(miss[0]) if miss.numel() else None
+                    entry.update({
+                        "argmax_match_rate": int(hit.sum()) / max(n, 1),
+                        "first_mismatch": first_bad,
+                        # how many supervised tokens greedy decoding reproduces before
+                        # it diverges (n when it never does)
+                        "prefix_match_tokens": n if first_bad is None else first_bad,
+                    })
+                per[r["task_id"]] = entry
         results[name] = per
         del model
         torch.cuda.empty_cache()

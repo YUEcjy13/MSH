@@ -41,6 +41,19 @@ def main() -> None:
     ap.add_argument("--budget-only", action="store_true",
                     help="run the probe pass, print the equal-budget target, then stop")
     ap.add_argument("--no-repair-only", action="store_true")
+    ap.add_argument("--view", default=None, choices=["repair_only", "repair_suffix", "full"],
+                    help="training view of a repair record (default repair_only). "
+                         "repair_suffix also supervises the successful continuation, which "
+                         "the S3/P0 panel showed is needed to actually finish the task.")
+    ap.add_argument("--kappa-metric", default="per_token", choices=["per_token", "total"],
+                    help="what the kappa-driven arms minimise and gate on. 'total' is the "
+                         "sequence-level kappa of eq. (1): the probability of emitting the "
+                         "action at temperature 1.0 is exp(-kappa_total), so a per-token "
+                         "gate of 0.5 admits 500-token actions that can never be emitted "
+                         "(8 of the 17 S3 msh records were exactly that).")
+    ap.add_argument("--kappa-total-max", type=float, default=None,
+                    help="drop a state whose selected level has sequence-level kappa above "
+                         "this (3.0 ~ 5%% emission probability)")
     ap.add_argument("--repair-share", type=float, default=None,
                     help="fixed-budget mode: repeat the repair records until they cover "
                          "this fraction of the supervised budget and subsample the "
@@ -52,6 +65,7 @@ def main() -> None:
 
     from msh.arms import ARMS, build_arm_dataset
 
+    view = a.view or ("full" if a.no_repair_only else "repair_only")
     arms = [x.strip() for x in a.arms.split(",") if x.strip()]
     unknown = [x for x in arms if x not in ARMS]
     if unknown:
@@ -78,7 +92,9 @@ def main() -> None:
             s = build_arm_dataset(arm, repairs, a.warmstart, out / arm / "probe.jsonl",
                                   tw=a.tw, seed=a.seed, kappa_max=a.kappa_max,
                                   max_steps=a.max_steps,
-                                  repair_only=not a.no_repair_only)
+                                  repair_only=not a.no_repair_only,
+                                  view=view, kappa_metric=a.kappa_metric,
+                                  kappa_total_max=a.kappa_total_max)
             totals[arm] = s["budget"]["supervised_chars_total"]
             print(json.dumps({"probe_arm": arm, "natural_chars": totals[arm],
                               "n_states": s.get("n_states_selected"),
@@ -104,7 +120,9 @@ def main() -> None:
                               tw=a.tw, seed=a.seed, kappa_max=a.kappa_max,
                               target_chars=target, max_steps=a.max_steps,
                               repair_only=not a.no_repair_only,
-                              repair_share=a.repair_share)
+                              repair_share=a.repair_share, view=view,
+                              kappa_metric=a.kappa_metric,
+                              kappa_total_max=a.kappa_total_max)
         summaries[arm] = s
         print(json.dumps({k: v for k, v in s.items() if k != "budget"}, ensure_ascii=False))
     (out / "arms_summary.json").write_text(json.dumps(summaries, ensure_ascii=False, indent=1))
