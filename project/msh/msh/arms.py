@@ -93,6 +93,12 @@ def select_arm_states(repairs: list[dict], arm: str, seed: int = 20261214,
     rng = random.Random(seed)
     picked: list[dict] = []
     for rep in repairs:
+        # A multi_step/partial record can contain an accepted rung from an
+        # intermediate iteration, but the final chain did not repair the task.
+        # ``sft_data.select_clean_repairs`` excludes these, so the arm builder
+        # must use the same eligibility rule.
+        if rep.get("status") != "repaired":
+            continue
         levels = clean_levels(rep)
         if not levels:
             continue
