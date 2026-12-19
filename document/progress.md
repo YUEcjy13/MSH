@@ -492,6 +492,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 - S3 训练 `1988140`（gpuB）已 RUNNING：`msh_s100` 训练中（193 条、25 step、约 14s/step）；eval 三作业 `1988160/61/62` 已用 `--dependency=afterok:1988140` 提交，每 job 三 alias（msh/warm/L4）跑 dev_sel_ext k=8。
+- S3 seed102 warm cell 已落盘：MSH 37.27% vs warm 40.05%，Δ=-2.78pp，95% CI [-6.25, +0.46]，p=0.947，7 wins/12 losses。三 seed 点估计 +0.93/+1.62/-2.78，均值约 -0.08pp；主对比目前没有正向证据，等 L4 与三 seed 汇总/加工 seed 方差报告。
 - S3 seed101 warm cell 已落盘：MSH 39.12% vs warm 37.50%，Δ=+1.62pp，场景聚类 95% CI [-2.78, +6.02]，p=0.261，15 wins/12 losses。两 seed 点估计同向但 CI 均跨零；仍不能判定有效。
 - S3 seed100 的 warm cell 已落盘：MSH 38.89% vs warm_only 37.96%，配对 Δ=+0.93pp，场景聚类 95% CI [-1.85, +4.17]，p_one_sided=0.318；12 wins / 12 losses。**CI 跨零，不能称为有效**；等 seed101/102 与 L4。
 - κ 重复 seed301 `1985294` COMPLETED（8h09m）：12 个面板任务中实际失败 8 个（4 个 fresh rollout 通过），4 repaired（302c→L0、7b2d→L3、s6d9a3f→L4、t3e8b5a→L3）+ 4 multi_step。可用 clean 档位仍可比较（含 multi_step 的中间 clean 档）；seed302 `1989551` 仍在跑，完成后用 `kappa_reliability.py` 计算。
