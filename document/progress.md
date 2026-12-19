@@ -483,7 +483,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - θ0 在 dev_sel_ext 54 条上 k=8 完整评测：54/54、infra_errors=0、TGC **39.12%**；高于协议 15–35% 目标，对内配对仍有效，对外绝对数需注明偏差。
 - 3-seed train rollout：174×3=522，infra_errors=0，TGC **28.35%**；稳定失败（≥2/3）**124 条**。
 - 面板：官方与扩展失败分布极不均衡，`select_panel` 原始只选 4 个官方；改为 **16 official + 16 extension = 32** 的面板 `runs/b2/stage2_panel32.json`。
-- 4 状态 full-ladder 成本校准作业 `1984692` 已提交，预计 07:50 起跑；配置 m=4/n=3、full_ladder、export/verify_all_levels、continuation_extra=0、iterative max_fix=3。
+- 4 状态 full-ladder 成本校准作业 `1984865` 已完成（结果见上一条）；配置 m=4/n=3、full_ladder、export/verify_all_levels、continuation_extra=0、iterative max_fix=3。
 - 修复 AppWorld worker 的 transformers/freezegun 冲突：context budget 不再在 worker 内导入 transformers，43 条 `NameError torch` 轨迹已重跑消除。
 
 ### 2026-12-18（按正式协议完成 5-seed warm-start；θ0 基线排队）
