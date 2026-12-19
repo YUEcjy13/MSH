@@ -500,3 +500,43 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - `round_diagnose` 默认没有逐状态 checkpoint；正式脚本已设 `MSH_REPAIRS_PARTIAL`。
 - `select_panel` 把 official 当单一 stratum，32 面板原始只选 4 个 official；当前手工固定 16 official + 16 extension，代码级修法待外部确认。
 - `probe_repair_nll.py` 的 `rows[221:]` 硬编码已改为 `meta.repair_only` 过滤，并支持 held-out `--task-ids`。
+
+---
+
+## E13 B2 Stage 3：MSH vs warm_only vs 固定 L4（正式主实验）
+
+**目的**：在 B2 扩展面板上检验 MSH 选档数据是否比 warm-only 多训、以及固定 L4 教师动作更强。
+
+**数据与配置**
+
+- S2 合并面板：32 个候选失败状态，fresh rollout 实际失败 22 个；17 repaired、5 multi_step。
+- 修复数据只取 `status=repaired` 且 replay-clean 的档位；`msh` 17 条（L0=2、L1=1、L2=5、L3=1、L4=8），`L4` 17 条，`warm_only` 0 条修复。
+- 等监督预算 target=915289 字符（整条 warm-start 补齐，实际 915289–923360）。
+- 训练：从 θ0 继续 LoRA-SFT，lr=5e-5、1 epoch、batch 1 / grad-accum 8、max_length=12288；三个训练种子 100/101/102。
+- 评测：dev_sel_ext 54 题 × k=8，scenario/family 聚类 bootstrap（9 clusters），0 infra error。
+- 主对比：`msh − warm_only`，单侧 α=0.05；`L4 − warm_only` 为固定档对照。
+
+**逐 seed 结果（TGC）**
+
+| seed | MSH | warm_only | L4 | MSH−warm（95% CI） | L4−warm（95% CI） |
+|---|---:|---:|---:|---|---|
+| 100 | 38.89 | 37.96 | 39.35 | +0.93pp [−1.85,+3.94] | +1.39pp [−1.62,+4.86] |
+| 101 | 39.12 | 37.50 | 34.95 | +1.62pp [−2.78,+5.79] | −2.55pp [−4.40,−0.69] |
+| 102 | 37.27 | 40.05 | 38.89 | −2.78pp [−6.25,+0.46] | −1.16pp [−4.17,+2.08] |
+
+**三 seed 按任务平均后的 pooled 结果**
+
+| 对比 | 均值差 | 95% CI | 单侧 p |
+|---|---:|---|---:|
+| MSH − warm_only | **−0.08pp** | [−1.54, +1.62] | 0.553 |
+| L4 − warm_only | **−0.77pp** | [−2.62, +0.62] | 0.804 |
+
+- 三 seed 点估计方向不一致；pooled CI 全部跨零。
+- seed101 的 L4 vs warm CI 下界为负，但 seed100/102 不显著；不能据此宣称固定 L4 更好或更差。
+
+**结论**
+
+- 在 17 条修复数据、当前 32 状态面板、当前训练配方下，**没有检测到 MSH 相对 warm-only 的正效应**；预注册主对比未通过 Go/No-Go。
+- 不能据此宣称 MSH 无效：有效修复数据量很小（17 条），档位覆盖稀疏，且部分任务 fresh rollout 直接通过，实际面板只有 22 个失败。
+- 按协议 §5.5，当前不应直接进入 S4；可选路径是扩面板/提高 k 后重跑，或把论文改成条件结论。等待外部审查模型决定。
+- 产物：`project/msh/runs/b2/s3/eval_s{100,101,102}/matrix.json`、`runs/b2/s3/aggregate_msh_warm.json`、`runs/b2/s3/aggregate_L4_warm.json`。
