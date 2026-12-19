@@ -477,6 +477,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 14 臂单进程构建在 4 状态 dry-run 中于 L3 后被 SIGKILL（exit 137）；已给 `build_arms.py` 加 `--budget-only` 与 `--target-chars`，正式流程改为先算一次 target，再逐臂构建，固定同一预算。
 - S2 κ 可靠性（协议 §4.3）：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`。`1985294`（seed 301，gpu-A6000）已排队；第二组不单独重跑，直接用**主阶梯这两片在同一 12 状态上的全阶梯结果**作为 group A（主阶梯 `--rollout-seed=100`、vLLM 未固定种子；301 组 `--rollout-seed=301`、`MSH_VLLM_SEED=301`），节省约 6.7 GPU·h。原 `1985335` 因 A6000 队列排到次日 03:30，已取消。若符号一致率 <0.7，再按协议提高 m/n 重测。
 - shard b 首状态 `2a163ab_3` 已完成：`repaired`，选 L4；L0–L3 均无接受动作，L4 的 `spliced` 与 `replay_success` 为真。首状态含 rollout 共约 35 min，按此外推 16 状态约 9–10h，18h 墙钟足够。
+- 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 ### 2026-12-19（θ0/失败集完成；S2 4 状态成本校准排队）
