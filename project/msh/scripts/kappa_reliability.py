@@ -57,6 +57,14 @@ def _load(path: str) -> dict[str, dict[int, float]]:
         tid = str(rep.get("task_id"))
         vals: dict[int, float] = {}
         for lr in rep.get("levels", []) or []:
+            # Only levels with a replay-clean spliced repair are comparable:
+            # force mode also scores levels that never repaired (q=0), and
+            # those kappa values do not describe an accepted help rung.
+            if not lr.get("spliced"):
+                continue
+            v = lr.get("verify") or rep.get("verify") or {}
+            if v and not v.get("replay_success"):
+                continue
             k = lr.get("kappa_per_token")
             if k is None and lr.get("kappa"):
                 kk = lr["kappa"]
