@@ -492,6 +492,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 - S3 训练 `1988140`（gpuB）已 RUNNING：`msh_s100` 训练中（193 条、25 step、约 14s/step）；eval 三作业 `1988160/61/62` 已用 `--dependency=afterok:1988140` 提交，每 job 三 alias（msh/warm/L4）跑 dev_sel_ext k=8。
+- L4 对照 cell：seed100 L4 39.35%（高于 MSH 38.89/warm 37.96），seed101 L4 34.95%（低于 MSH 39.12）；方向不一致。seed102 L4 仍在跑。
 - 三 seed pooled（按任务平均后场景聚类 bootstrap）：MSH 38.43% vs warm 38.50%，Δ=**-0.08pp**，95% CI [-1.54, +1.62]，p=0.546。预注册主对比未通过 Go/No-Go；按协议不应直接进 S4，需决定扩面板/提高 k，或接受“当前设计测不出效应”的条件结论。L4 对照仍在跑。
 - S3 seed102 warm cell 已落盘：MSH 37.27% vs warm 40.05%，Δ=-2.78pp，95% CI [-6.25, +0.46]，p=0.947，7 wins/12 losses。三 seed 点估计 +0.93/+1.62/-2.78，均值约 -0.08pp；主对比目前没有正向证据，等 L4 与三 seed 汇总/加工 seed 方差报告。
 - S3 seed101 warm cell 已落盘：MSH 39.12% vs warm 37.50%，Δ=+1.62pp，场景聚类 95% CI [-2.78, +6.02]，p=0.261，15 wins/12 losses。两 seed 点估计同向但 CI 均跨零；仍不能判定有效。
