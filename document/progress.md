@@ -505,6 +505,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 修正后三个训练作业 `1988197/98/99` 已全部 RUNNING；截至 13:11 已保存 `msh_s100/s101`、`warm_only_s100/s101`，`L4_s100` 正在训练，预计 13:30 前完成 9 个 adapter。
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
+### 2026-12-20（P0 完成：a* NLL 下降，但失败状态任务完成率未提高）
+
+- P0-1 面板 4 个 cell 完成，0 infra error。32 面板 TGC：θ0 16.41、warm 17.19、MSH 19.14、L4 19.53。
+- 22 个实际失败状态：θ0/warm 8.52、MSH/L4 10.80；主对比 MSH−warm **−0.57pp**，95% CI [−5.43,+3.65]。
+- 10 个修复时通过状态：MSH/L4 37.50 vs warm 36.25、θ0 33.75；MSH−warm +7.5pp，CI [−5.0,+21.25]（未见明显遗忘，但样本只有 10）。
+- P0-2 NLL：MSH 0.6662 vs warm 0.7650，Δ=−0.0988，CI [−0.157,−0.059]，17/17 状态下降。
+- 结论：a* 被学进去了，但失败状态的任务成功率没有提高；瓶颈在 a* 之后的续写/任务完成，或剂量仍不足。按外部决策树属于“面板≈、NLL↓”分支；**不做 P1/扩面板/S4 决策，等外部模型指示**。
+- 全部 P0 作业已结束，当前队列为空。
+
 ### 2026-12-19（按外部模型 009bb9f 指示开始 P0 诊断）
 
 - 已 `git pull` 外部提交 `009bb9f`；它新增 `ducc_review/analysis_2026-12-19.md`、`allocate_budget()` / `--repair-share`、eval 的 `TASK_IDS_FILE/SPLIT` 开关，并新增 4 个测试（本地 35 项通过）。
