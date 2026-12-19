@@ -54,8 +54,6 @@ def _load(path: str) -> dict[str, dict[int, float]]:
     repairs = json.loads(Path(path).read_text())
     out: dict[str, dict[int, float]] = {}
     for rep in repairs:
-        if rep.get("status") != "repaired":
-            continue
         tid = str(rep.get("task_id"))
         vals: dict[int, float] = {}
         for lr in rep.get("levels", []) or []:
