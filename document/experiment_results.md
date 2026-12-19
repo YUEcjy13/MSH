@@ -540,3 +540,10 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 不能据此宣称 MSH 无效：有效修复数据量很小（17 条），档位覆盖稀疏，且部分任务 fresh rollout 直接通过，实际面板只有 22 个失败。
 - 按协议 §5.5，当前不应直接进入 S4；可选路径是扩面板/提高 k 后重跑，或把论文改成条件结论。等待外部审查模型决定。
 - 产物：`project/msh/runs/b2/s3/eval_s{100,101,102}/matrix.json`、`runs/b2/s3/aggregate_msh_warm.json`、`runs/b2/s3/aggregate_L4_warm.json`。
+
+**S2 κ 可靠性（12 状态 × 2 组种子）**
+
+- seed301（`1985294`）8h09m：8 个实际失败、4 repaired + 4 multi_step。
+- seed302（`1989551`）6h02m：11 个实际失败、7 repaired + 4 multi_step。
+- 两组共同状态 4 个、8 个 (task,level) 测量：Pearson **0.896**、Spearman **0.881**、相邻档符号一致率 **0.8**（5 pair）、argmin 选档一致率 **1/3**。
+- 符号一致率超过协议 0.7，但共同状态仅 4 个、argmin 一致性低；可靠性只能算“弱支持”，不能据此把 κ 选档当成稳定信号。
