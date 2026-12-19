@@ -1,0 +1,564 @@
+[
+ {
+  "task_id": "22cc237_3",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 5,
+  "category": "premature_failure_completion",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.4638314849475904,
+  "kappa_total": 806.5711482061223,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "29caf6f_1",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 11,
+  "category": "unverified_completion",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.3042617202737816,
+  "kappa_total": 616.9157936894987,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "2a163ab_3",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 7,
+  "category": "missing_coworker_filter",
+  "q_values": [
+   0.6666666666666666
+  ],
+  "q_mean": 0.6666666666666666,
+  "kappa_pt": 1.1663396927718521,
+  "kappa_total": 443.2090832533038,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "302c169_2",
+  "status": "repaired",
+  "chosen_level": 1,
+  "k_star": 1,
+  "category": "missing_authentication",
+  "q_values": [
+   0.3333333333333333,
+   0.0,
+   0.0,
+   0.6666666666666666
+  ],
+  "q_mean": 0.25,
+  "kappa_pt": 0.4369968500520432,
+  "kappa_total": 20.975848802498074,
+  "lower_or_equal_05": [
+   {
+    "level": 1,
+    "kappa_pt": 0.4369968500520432,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "5e3a9d2_6",
+  "status": "repaired",
+  "chosen_level": 2,
+  "k_star": 10,
+  "category": "overwrite_instead_of_append",
+  "q_values": [
+   0.0,
+   0.6666666666666666,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.5,
+  "kappa_pt": 0.1486620340074862,
+  "kappa_total": 40.51040426703999,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.1486620340074862,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.26823264569629085,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "60d0b5b_2",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 11,
+  "category": "wrong_api_endpoint",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.6078790519372999,
+  "kappa_total": 329.61520564714647,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "60d0b5b_3",
+  "status": "repaired",
+  "chosen_level": 2,
+  "k_star": 6,
+  "category": "wrong_action_deny_instead_of_pay",
+  "q_values": [
+   0.0,
+   0.6666666666666666,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.16666666666666666,
+  "kappa_pt": 0.08208471289285472,
+  "kappa_total": 11.327690379213951,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.08208471289285472,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.27414599294132963,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "692c77d_1",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 8,
+  "category": "missing_existing_review_and_update_logic",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.4543655307002747,
+  "kappa_total": 488.6668183152923,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "76f2c72_3",
+  "status": "multi_step",
+  "chosen_level": 0,
+  "k_star": 12,
+  "category": "wrong_response_handling",
+  "q_values": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.0,
+  "kappa_pt": 0.0,
+  "kappa_total": 0.0,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.0,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.35681459258905945,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.4193665961212406,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.07990903555509565,
+    "spliced": false,
+    "replay_success": false
+   }
+  ]
+ },
+ {
+  "task_id": "771d8fc_3",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 5,
+  "category": "wrong_api_parameter",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 0.9089653441968665,
+  "kappa_total": 299.95856358496593,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "82e2fac_1",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 2,
+  "category": "wrong_endpoint_and_missing_token",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.2188628289220669,
+  "kappa_total": 290.08935328345194,
+  "lower_or_equal_05": []
+ },
+ {
+  "task_id": "9a1c4e2_3",
+  "status": "repaired",
+  "chosen_level": 2,
+  "k_star": 1,
+  "category": "missing_authentication",
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.6666666666666666,
+   0.6666666666666666
+  ],
+  "q_mean": 0.5,
+  "kappa_pt": 0.31125950125366797,
+  "kappa_total": 21.06189291816487,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.31125950125366797,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "b0a8eae_1",
+  "status": "repaired",
+  "chosen_level": 2,
+  "k_star": 9,
+  "category": "wrong_spotify_access_token",
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.3333333333333333,
+   0.3333333333333333
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_pt": 0.15020763378124646,
+  "kappa_total": 34.247340502124196,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.15020763378124646,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "c901732_1",
+  "status": "multi_step",
+  "chosen_level": 0,
+  "k_star": 10,
+  "category": "wrong_api_endpoint",
+  "q_values": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.0,
+  "kappa_pt": 0.0,
+  "kappa_total": 0.0,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.0,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.25925664397000914,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.35545858895255406,
+    "spliced": false,
+    "replay_success": false
+   }
+  ]
+ },
+ {
+  "task_id": "ce359b5_1",
+  "status": "multi_step",
+  "chosen_level": 0,
+  "k_star": 4,
+  "category": "incomplete_library_processing",
+  "q_values": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.0,
+  "kappa_pt": 0.0,
+  "kappa_total": 0.0,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.0,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.13339205655191447,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.1379503603960199,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.20209323935872078,
+    "spliced": false,
+    "replay_success": false
+   }
+  ]
+ },
+ {
+  "task_id": "cf6abd2_1",
+  "status": "repaired",
+  "chosen_level": 0,
+  "k_star": 11,
+  "category": "incorrect_update_content",
+  "q_values": [
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.25,
+  "kappa_pt": 0.005501168099682105,
+  "kappa_total": 1.3862943611198906,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.005501168099682105,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.17534749204895733,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.194353957895674,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "f4a7c2d_1",
+  "status": "repaired",
+  "chosen_level": 2,
+  "k_star": 10,
+  "category": "wrong_report_format",
+  "q_values": [
+   0.6666666666666666,
+   0.0,
+   0.0,
+   0.6666666666666666
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_pt": 0.09726832333702916,
+  "kappa_total": 26.45698394767193,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.09726832333702916,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.30982931578955913,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "f8c2e5b_4",
+  "status": "multi_step",
+  "chosen_level": 0,
+  "k_star": 13,
+  "category": "incomplete_manifest",
+  "q_values": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.0,
+  "kappa_pt": 0.0,
+  "kappa_total": 0.0,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.0,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.3928879448530709,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.45946824768782857,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "f8c2e5b_6",
+  "status": "repaired",
+  "chosen_level": 3,
+  "k_star": 15,
+  "category": "incomplete_manifest",
+  "q_values": [
+   0.3333333333333333,
+   0.6666666666666666,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.5833333333333333,
+  "kappa_pt": 0.27271870683704114,
+  "kappa_total": 91.63348549724581,
+  "lower_or_equal_05": [
+   {
+    "level": 2,
+    "kappa_pt": 0.39627308526692284,
+    "spliced": true,
+    "replay_success": true
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.27271870683704114,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "h1b6e2f_3",
+  "status": "repaired",
+  "chosen_level": 0,
+  "k_star": 11,
+  "category": "wrong_response_structure",
+  "q_values": [
+   0.0,
+   0.0,
+   0.3333333333333333,
+   1.0
+  ],
+  "q_mean": 0.3333333333333333,
+  "kappa_pt": 0.009973340727481227,
+  "kappa_total": 1.3862943611198906,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.009973340727481227,
+    "spliced": true,
+    "replay_success": true
+   }
+  ]
+ },
+ {
+  "task_id": "p3c6e9a_4",
+  "status": "multi_step",
+  "chosen_level": 0,
+  "k_star": 9,
+  "category": "missing_pagination",
+  "q_values": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "q_mean": 0.0,
+  "kappa_pt": 0.0,
+  "kappa_total": 0.0,
+  "lower_or_equal_05": [
+   {
+    "level": 0,
+    "kappa_pt": 0.0,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 1,
+    "kappa_pt": 0.0472351784534784,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 2,
+    "kappa_pt": 0.1220694560265739,
+    "spliced": false,
+    "replay_success": false
+   },
+   {
+    "level": 3,
+    "kappa_pt": 0.12877617523333448,
+    "spliced": false,
+    "replay_success": false
+   }
+  ]
+ },
+ {
+  "task_id": "s6d9a3f_5",
+  "status": "repaired",
+  "chosen_level": 4,
+  "k_star": 9,
+  "category": "premature_task_failure",
+  "q_values": [
+   1.0
+  ],
+  "q_mean": 1.0,
+  "kappa_pt": 1.2683714966427424,
+  "kappa_total": 435.0514233484606,
+  "lower_or_equal_05": []
+ }
+]
