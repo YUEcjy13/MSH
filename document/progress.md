@@ -491,6 +491,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
+### 2026-12-19（14 个臂完成；S3 主三臂训练已提交）
+
+- 合并后 arm 构建：`msh` 17 状态、L0=2、L1=2、L2=7、L3=5、L4=17、random=17（`seed=20261219`，默认 seed 下某条 export 导致进程被 SIGKILL）、dependence/rarity/level/kappa_shuffled/unweighted/keep_help 均 17。
+- 等预算 target=915289；`pad_to_budget` 以整条 warm-start 记录补齐，因此实际 supervised chars 为 915289–923360（约 +0.9% 的粒度误差），不是严格逐字符相等；报告时需注明。
+- `msh` 的档位分布：L0=2、L1=1、L2=5、L3=1、L4=8；说明 κ 选档确实覆盖低档，并非全部落到教师动作。
+- S3 主三臂训练作业 `1988140`（gpuB）已提交：`msh / warm_only / L4` 各 seed 100/101/102，共 9 个 adapter；从 θ0 继续 LoRA-SFT，lr=5e-5、1 epoch、max_length=12288。
+
 ### 2026-12-19（S2 两片完成：22 个实际失败、17 repaired、5 multi_step；开始切臂）
 
 - shard a `1985283` COMPLETED，4h17m；12 个失败（4 个面板任务 fresh rollout 直接通过），9 repaired + 3 multi_step。
