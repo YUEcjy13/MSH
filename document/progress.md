@@ -471,11 +471,11 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 教师成本：19 次调用，prompt 51.5k、completion 48.1k、reasoning 44.3k tokens，教师墙钟 389s；教师不是瓶颈，主要成本是学生的 m=4 × n=3 续写与逐档 replay verify。
 - 按实测成本，32 状态约 **17.9 GPU·h**，48 状态约 26.8 GPU·h；2 卡并行分别在 9h / 13.5h 左右。选 **32**，不扩 48。
 - 正式 S2 full-ladder 已按 16+16 分片提交：`1985283`（gpu-L20，shard a）与 `1985289`（gpu-A6000，shard b），各 8 official + 8 extension，m=4/n=3、`--full-ladder --export-all-levels --verify-all-levels --iterative --max-fix 3`、`continuation_extra=0`。
-- 首次提交的 `1985277` 在起跑 41s 后失败：脚本先 `mkdir -p round_000`，而 `create_b2_run` 用 `mkdir(exist_ok=False)` 创建 run 目录，触发 `FileExistsError`。已把 `mkdir` 移到 `create_b2_run` 之后，取消 `1985276` 并重提为 `1985283/1985289`；两片墙钟从 14h 延到 18h（shard b 于 07:37 起跑，shard a 预计 10:57）。
+- 首次提交的 `1985277` 在起跑 41s 后失败：脚本先 `mkdir -p round_000`，而 `create_b2_run` 用 `mkdir(exist_ok=False)` 创建 run 目录，触发 `FileExistsError`。已把 `mkdir` 移到 `create_b2_run` 之后，取消 `1985276` 并重提为 `1985283/1985289`；两片墙钟从 14h 延到 18h（shard b 于 07:37 起跑；shard a 于 08:36 起跑）。
 - 新增 `scripts/b2_ladder32.slurm`；同时给 `round_diagnose` 设置 `MSH_REPAIRS_PARTIAL`，每修完一个状态就落盘，避免 14h 墙钟超时丢全部结果。
 - 代码审查另修两处：`scripts/probe_repair_nll.py` 的 `rows[221:]` 硬编码改为按 `meta.repair_only` 过滤（并支持 `--task-ids` 指定 4 个 held-out）；新增 `scripts/merge_ladder.py`，合并分片 `repairs.json` 并重建 catalog/profile/cost。
 - 14 臂单进程构建在 4 状态 dry-run 中于 L3 后被 SIGKILL（exit 137）；已给 `build_arms.py` 加 `--budget-only` 与 `--target-chars`，正式流程改为先算一次 target，再逐臂构建，固定同一预算。
-- S2 κ 可靠性（协议 §4.3）已提前排队：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`，两次全阶梯 `1985294`（seed 301，gpu-A6000）与 `1985335`（seed 302，gpu-A6000），`--rollout-seed` 与 `MSH_VLLM_SEED` 都设为对应 seed。若某个 panel 任务在两次运行中没有共同可算档位，`kappa_reliability.py` 会自动跳过该对。
+- S2 κ 可靠性（协议 §4.3）：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`。`1985294`（seed 301，gpu-A6000）已排队；第二组不单独重跑，直接用**主阶梯这两片在同一 12 状态上的全阶梯结果**作为 group A（主阶梯 `--rollout-seed=100`、vLLM 未固定种子；301 组 `--rollout-seed=301`、`MSH_VLLM_SEED=301`），节省约 6.7 GPU·h。原 `1985335` 因 A6000 队列排到次日 03:30，已取消。若符号一致率 <0.7，再按协议提高 m/n 重测。
 - shard b 首状态 `2a163ab_3` 已完成：`repaired`，选 L4；L0–L3 均无接受动作，L4 的 `spliced` 与 `replay_success` 为真。首状态含 rollout 共约 35 min，按此外推 16 状态约 9–10h，18h 墙钟足够。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
