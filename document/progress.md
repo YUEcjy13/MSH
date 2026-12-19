@@ -492,6 +492,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
 - S3 训练 `1988140`（gpuB）已 RUNNING：`msh_s100` 训练中（193 条、25 step、约 14s/step）；eval 三作业 `1988160/61/62` 已用 `--dependency=afterok:1988140` 提交，每 job 三 alias（msh/warm/L4）跑 dev_sel_ext k=8。
+- S3 首批 cell（仅 msh alias，尚无 warm/L4 对照）：seed100 msh TGC **38.89%**、seed101 **39.12%**（54 题 k=8，0 infra）；θ0 基线 39.12%。目前看 MSH 单臂没有明显提升，必须等同 seed 的 warm/L4 配对结果，不能下结论。
 - 首批评测 `1988206/07/08` 实测只有约 2.5 rollout/min，3 alias×54×8=1296 次会超过 8h 墙钟；已在跑到约 28 条时取消，并把 `b2_s3_eval_pair.slurm` 墙钟改为 12h，保留 `rollouts/` 续跑，重提为 `1988604/05/06`（seed100/101 已 RUNNING，seed102 预计 14:57）。
 - 9/9 adapter 已完成：`L4_s102` 于 13:25 保存。评测 `1988206` 已 RUNNING（seed100，三 alias），`1988207/08` 排队（预计 14:57、16:05）；每 job dev_sel_ext 54×k=8。
 - `1988197/1988198` 已完成：msh/warm_only 各 3 seed，`msh` train_loss≈0.1435、`warm_only`≈0.1327；截至 13:19 已保存 8/9 adapter，只差 `L4_s102`。评测 `1988206/07/08` 仍等待 `afterok:1988199`。
