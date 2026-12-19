@@ -3,7 +3,7 @@
 #SBATCH -p gpuB
 #SBATCH -N 1 -n 1 -c 8
 #SBATCH --gres=gpu:1
-#SBATCH --time=08:00:00
+#SBATCH --time=12:00:00
 #SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_s3_eval_%j.out
 #SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_s3_eval_%j.err
 # Paired S3 evaluation: one (MSH adapter, warm_only adapter) seed pair on dev_sel_ext k=8.
