@@ -65,6 +65,12 @@ def main() -> None:
     if a.repair_share is not None and target is None and not a.equal_budget:
         raise SystemExit("--repair-share needs --target-chars or --equal-budget "
                          "(the budget must be fixed for the share to mean anything)")
+    if a.repair_share is not None and target is None and "warm_only" not in arms:
+        # The fixed-mix target is the warm-start natural budget.  If warm_only
+        # is not in the arm list there is nothing to measure it from; refusing
+        # is safer than silently falling back to an unbudgeted mixture.
+        raise SystemExit("--repair-share with --equal-budget needs warm_only in --arms; "
+                         "otherwise pass --target-chars explicitly")
     if a.equal_budget and target is None:
         # first pass: measure each arm's natural budget
         totals = {}
