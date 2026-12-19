@@ -506,6 +506,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
 - 代码审查另补一处：`build_arms --repair-share --equal-budget` 在 `--arms` 不含 `warm_only` 时原先会静默退化为 unbudgeted；已改为显式报错，要求传 `--target-chars` 或把 `warm_only` 放进 arms。协议测试 35 项通过。
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
+- P0-3 首批贪心 cell：msh_s100 与 warm_s100 都是 **18.75%**（32 面板、k=1、temperature=0），没有差异；theta0/L4 仍在跑。P0-4 完成：33 个 clean 档中 θ0 总 NLL≤25 的仅 6 个，p_emit≥0.2 的仅 1 个，逐档表 `runs/b2/s3/per_level_ell_table.json`。
 ### 2026-12-20（按外部 fbe80d9 执行 P0-3/P0-4）
 
 - 已 pull 外部提交 `fbe80d9`（序列级 κ 门、`--view`、`p_emit`/greedy-match、P0-3/P0-4 计划），协议测试 38 项通过。
