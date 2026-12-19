@@ -504,6 +504,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - `1988197/1988198` 已完成：msh/warm_only 各 3 seed，`msh` train_loss≈0.1435、`warm_only`≈0.1327；截至 13:19 已保存 8/9 adapter，只差 `L4_s102`。评测 `1988206/07/08` 仍等待 `afterok:1988199`。
 - 修正后三个训练作业 `1988197/98/99` 已全部 RUNNING；截至 13:11 已保存 `msh_s100/s101`、`warm_only_s100/s101`，`L4_s100` 正在训练，预计 13:30 前完成 9 个 adapter。
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
+### 2026-12-19（S3 主实验完成：无 MSH 正效应，主对比未过 Go/No-Go）
+
+- 9 个 cell（3 训练 seed × msh/warm/L4）全部完成，0 infra error。
+- 逐 seed TGC：seed100 38.89/37.96/39.35；seed101 39.12/37.50/34.95；seed102 37.27/40.05/38.89（MSH/warm/L4）。
+- 三 seed pooled：**MSH−warm = −0.08pp，95% CI [−1.54,+1.62]，p=0.553**；L4−warm = −0.77pp，CI [−2.62,+0.62]，p=0.804。主对比未通过 Go/No-Go。
+- 结论：17 条修复数据、22 个实际失败、当前配方下，未检测到 MSH 相对 warm-only 的正效应；不能据此宣称 MSH 无效。按协议不进入 S4。
+- 完整记录见 `document/experiment_results.md` E13；聚合文件 `runs/b2/s3/aggregate_msh_warm.json`、`aggregate_L4_warm.json`。
+- 用户要求：不再擅自决定扩面板/进入 S4；等全部闭环（含 κ 重复）结束后同步 GitHub，交外部模型分析判断。
+
 ### 2026-12-19（14 个臂完成；S3 主三臂训练已提交）
 
 - 合并后 arm 构建：`msh` 17 状态、L0=2、L1=2、L2=7、L3=5、L4=17、random=17（`seed=20261219`，默认 seed 下某条 export 导致进程被 SIGKILL）、dependence/rarity/level/kappa_shuffled/unweighted/keep_help 均 17。
