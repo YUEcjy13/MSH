@@ -475,7 +475,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 新增 `scripts/b2_ladder32.slurm`；同时给 `round_diagnose` 设置 `MSH_REPAIRS_PARTIAL`，每修完一个状态就落盘，避免 14h 墙钟超时丢全部结果。
 - 代码审查另修两处：`scripts/probe_repair_nll.py` 的 `rows[221:]` 硬编码改为按 `meta.repair_only` 过滤（并支持 `--task-ids` 指定 4 个 held-out）；新增 `scripts/merge_ladder.py`，合并分片 `repairs.json` 并重建 catalog/profile/cost。
 - 14 臂单进程构建在 4 状态 dry-run 中于 L3 后被 SIGKILL（exit 137）；已给 `build_arms.py` 加 `--budget-only` 与 `--target-chars`，正式流程改为先算一次 target，再逐臂构建，固定同一预算。
-- S2 κ 可靠性（协议 §4.3）：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`。`1985294`（seed 301，gpu-A6000）已排队；第二组不单独重跑，直接用**主阶梯这两片在同一 12 状态上的全阶梯结果**作为 group A（主阶梯 `--rollout-seed=100`、vLLM 未固定种子；301 组 `--rollout-seed=301`、`MSH_VLLM_SEED=301`），节省约 6.7 GPU·h。原 `1985335` 因 A6000 队列排到次日 03:30，已取消。若符号一致率 <0.7，再按协议提高 m/n 重测。
+- S2 κ 可靠性（协议 §4.3）：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`。曾计划用主阶梯做 group A，但复查发现 `7b2d9f1_2` 等任务在主阶梯 fresh rollout 直接通过、没有对应 repair，无法配对；因此改为**两组专门的 12 状态重复**：`1985294`（seed 301，A6000）与 `1989551`（seed 302，L20，已重新提交）。两组覆盖同一 panel，可靠性统计独立于主阶梯。
 - shard b 首状态 `2a163ab_3` 已完成：`repaired`，选 L4；L0–L3 均无接受动作，L4 的 `spliced` 与 `replay_success` 为真。首状态含 rollout 共约 35 min，按此外推 16 状态约 9–10h，18h 墙钟足够。
 - 至 09:38，a=3/16、b=6/16，全部 repaired；已出现 L1/L2/L4 三种选档（如 `302c169_2`→L1、`60d0b5b_3`/`5e3a9d2_6`→L2），说明 κ 选档不是恒选 L4。
 - 至 11:23，a=8/16（6 repaired + 2 multi_step）、b=8/16（7 repaired + 1 multi_step）；目前整体 repaired 13/16，面板修复率足够支撑 SFT。
@@ -486,7 +486,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 至 11:13，a=7/16、b=8/16；b 出现第一个 `multi_step`（`ce359b5_1`），其余 repaired，选档含 L2/L3/L4。
 - 至 11:04，a=7/16、b=7/16；κ 301 首状态 `22cc237_3` 为 `multi_step`、无 replay-clean 档位（不进入 κ 配对），第二状态 `302c169_2` 已出现 L0/L1 接受。
 - 至 10:34，a=6/16、b=6/16；两片都在推进，当前慢状态主要是 force/多步分支。
-- κ 可靠性 seed 301 作业 `1985294` 已于 09:02 起跑（A6000），12 状态；第二组复用主阶梯结果，节省一组 6.7 GPU·h。
+- κ 可靠性 seed 301 作业 `1985294` 已于 09:02 起跑（A6000），12 状态；seed 302 `1989551` 已重新提交到 L20。
 - 至 08:58，shard a 完成 **1/16**：`22cc237_3` 为 `repaired`、选 L4（该状态在成本校准中是 multi_step，本次首个候选即达到 q=1）。
 - 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
