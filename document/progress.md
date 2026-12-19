@@ -478,7 +478,9 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - S2 κ 可靠性（协议 §4.3）：12 状态（6 official + 6 extension）面板 `runs/b2/kappa12_panel.json`。`1985294`（seed 301，gpu-A6000）已排队；第二组不单独重跑，直接用**主阶梯这两片在同一 12 状态上的全阶梯结果**作为 group A（主阶梯 `--rollout-seed=100`、vLLM 未固定种子；301 组 `--rollout-seed=301`、`MSH_VLLM_SEED=301`），节省约 6.7 GPU·h。原 `1985335` 因 A6000 队列排到次日 03:30，已取消。若符号一致率 <0.7，再按协议提高 m/n 重测。
 - shard b 首状态 `2a163ab_3` 已完成：`repaired`，选 L4；L0–L3 均无接受动作，L4 的 `spliced` 与 `replay_success` 为真。首状态含 rollout 共约 35 min，按此外推 16 状态约 9–10h，18h 墙钟足够。
 - 至 09:38，a=3/16、b=6/16，全部 repaired；已出现 L1/L2/L4 三种选档（如 `302c169_2`→L1、`60d0b5b_3`/`5e3a9d2_6`→L2），说明 κ 选档不是恒选 L4。
+- 至 11:04，a=7/16、b=7/16；κ 301 首状态 `22cc237_3` 为 `multi_step`、无 replay-clean 档位（不进入 κ 配对），第二状态 `302c169_2` 已出现 L0/L1 接受。
 - 至 10:34，a=6/16、b=6/16；两片都在推进，当前慢状态主要是 force/多步分支。
+- 至 11:04，a=7/16、b=7/16；κ 301 首状态 `22cc237_3` 为 `multi_step`、无 replay-clean 档位（不进入 κ 配对），第二状态 `302c169_2` 已出现 L0/L1 接受。
 - 至 10:34，a=6/16、b=6/16；两片都在推进，当前慢状态主要是 force/多步分支。
 - κ 可靠性 seed 301 作业 `1985294` 已于 09:02 起跑（A6000），12 状态；第二组复用主阶梯结果，节省一组 6.7 GPU·h。
 - 至 08:58，shard a 完成 **1/16**：`22cc237_3` 为 `repaired`、选 L4（该状态在成本校准中是 multi_step，本次首个候选即达到 q=1）。
