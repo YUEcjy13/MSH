@@ -491,6 +491,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
+- S3 训练 `1988140`（gpuB）已 RUNNING：`msh_s100` 训练中（193 条、25 step、约 14s/step）；eval 三作业 `1988160/61/62` 已用 `--dependency=afterok:1988140` 提交，每 job 三 alias（msh/warm/L4）跑 dev_sel_ext k=8。
 ### 2026-12-19（14 个臂完成；S3 主三臂训练已提交）
 
 - 合并后 arm 构建：`msh` 17 状态、L0=2、L1=2、L2=7、L3=5、L4=17、random=17（`seed=20261219`，默认 seed 下某条 export 导致进程被 SIGKILL）、dependence/rarity/level/kappa_shuffled/unweighted/keep_help 均 17。
