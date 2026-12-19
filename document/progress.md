@@ -504,6 +504,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - `1988197/1988198` 已完成：msh/warm_only 各 3 seed，`msh` train_loss≈0.1435、`warm_only`≈0.1327；截至 13:19 已保存 8/9 adapter，只差 `L4_s102`。评测 `1988206/07/08` 仍等待 `afterok:1988199`。
 - 修正后三个训练作业 `1988197/98/99` 已全部 RUNNING；截至 13:11 已保存 `msh_s100/s101`、`warm_only_s100/s101`，`L4_s100` 正在训练，预计 13:30 前完成 9 个 adapter。
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
+### 2026-12-19（κ 可靠性完成：sign 0.8、Pearson 0.896，但只有 4 个共同状态）
+
+- κ 重复 seed302 `1989551` COMPLETED（6h02m）：12 面板任务中 11 个失败，7 repaired + 4 multi_step。
+- `kappa_reliability.py` 对比 seed301 vs seed302：**4 个共同状态、8 个 (task,level) 测量**；Pearson **0.896**、Spearman **0.881**、相邻档符号一致率 **0.8**（5 个 pair，超过协议 0.7 门槛）、argmin 选档一致率 **1/3**。
+- 注意：共同状态只有 4 个（部分面板任务 fresh rollout 直接通过，或只在一组中修复），可靠性结论的样本量很小；argmin 一致性低，说明“选哪一档”仍不稳定。完整 JSON：`runs/b2/kappa_reliability_301_302.json`。
+- 全部实验作业已结束，当前队列为空；没有新增实验。
+
 ### 2026-12-19（S3 主实验完成：无 MSH 正效应，主对比未过 Go/No-Go）
 
 - 9 个 cell（3 训练 seed × msh/warm/L4）全部完成，0 infra error。
