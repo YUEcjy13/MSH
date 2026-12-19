@@ -41,9 +41,15 @@ PID=""; cleanup(){ [ -n "$PID" ] && kill -9 "$PID" 2>/dev/null || true; }; trap 
 PID=$!
 for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; kill -0 "$PID" 2>/dev/null || { tail -80 "$LOG"; exit 1; }; sleep 5; done
 cd "$MSH/project/msh"
-IDS=$(cat manifests/b2_full_dev_sel_ext.txt)
 mkdir -p "$OUT"
-$PY -m scripts.eval_matrix --split dev_sel_ext --task-ids "$IDS" \
+# TASK_IDS_FILE/SPLIT let the same job evaluate a panel instead of dev_sel_ext:
+# the S3 null result has to be re-measured on the 22 states the repair data came
+# from, because dev_sel_ext shares no family with train (see
+# ducc_review/analysis_2026-12-19.md).
+TASK_IDS_FILE=${TASK_IDS_FILE:-manifests/b2_full_dev_sel_ext.txt}
+SPLIT=${SPLIT:-dev_sel_ext}
+IDS=$(cat "$TASK_IDS_FILE")
+$PY -m scripts.eval_matrix --split "$SPLIT" --task-ids "$IDS" \
   --aliases "$ALIASES" --harnesses H0 --out "$OUT" \
   --repeats "$REPEATS" --workers 4 --max-steps 40 --group-by scenario \
   --n-boot 2000 --primary "$PRIMARY" --rollout-dir "$OUT/rollouts"

@@ -41,6 +41,13 @@ def main() -> None:
     ap.add_argument("--budget-only", action="store_true",
                     help="run the probe pass, print the equal-budget target, then stop")
     ap.add_argument("--no-repair-only", action="store_true")
+    ap.add_argument("--repair-share", type=float, default=None,
+                    help="fixed-budget mode: repeat the repair records until they cover "
+                         "this fraction of the supervised budget and subsample the "
+                         "warm-start part to fill the rest (msh.arms.allocate_budget). "
+                         "Appending 17 repair-only records is ~1% of the budget, which a "
+                         "1-epoch LoRA cannot act on; the share is the dose. Needs "
+                         "--target-chars or --equal-budget.")
     a = ap.parse_args()
 
     from msh.arms import ARMS, build_arm_dataset
@@ -55,6 +62,9 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     target = a.target_chars or None
+    if a.repair_share is not None and target is None and not a.equal_budget:
+        raise SystemExit("--repair-share needs --target-chars or --equal-budget "
+                         "(the budget must be fixed for the share to mean anything)")
     if a.equal_budget and target is None:
         # first pass: measure each arm's natural budget
         totals = {}
@@ -69,8 +79,14 @@ def main() -> None:
                               "n_records": s.get("n_records")}, ensure_ascii=False), flush=True)
             (out / arm / "probe.jsonl").unlink(missing_ok=True)
             (out / arm / "probe.jsonl.summary.json").unlink(missing_ok=True)
-        target = max(totals.values()) if totals else None
-        print(json.dumps({"equal_budget_target": target, "natural": totals}, ensure_ascii=False))
+        # In fixed-mix mode the budget is the warm-start budget, not the largest
+        # arm's: the repair part has to be *paid for* by dropping warm-start
+        # records, otherwise the share is not a share of anything.
+        target = (totals.get("warm_only") if a.repair_share is not None
+                  else max(totals.values()) if totals else None)
+        print(json.dumps({"equal_budget_target": target, "natural": totals,
+                          "mode": "fixed_mix" if a.repair_share is not None else "pad"},
+                         ensure_ascii=False))
     elif target is not None:
         print(json.dumps({"equal_budget_target": target, "source": "precomputed"}, ensure_ascii=False))
     if a.budget_only:
@@ -81,7 +97,8 @@ def main() -> None:
         s = build_arm_dataset(arm, repairs, a.warmstart, out / arm / "mix.jsonl",
                               tw=a.tw, seed=a.seed, kappa_max=a.kappa_max,
                               target_chars=target, max_steps=a.max_steps,
-                              repair_only=not a.no_repair_only)
+                              repair_only=not a.no_repair_only,
+                              repair_share=a.repair_share)
         summaries[arm] = s
         print(json.dumps({k: v for k, v in s.items() if k != "budget"}, ensure_ascii=False))
     (out / "arms_summary.json").write_text(json.dumps(summaries, ensure_ascii=False, indent=1))

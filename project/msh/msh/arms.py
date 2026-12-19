@@ -174,6 +174,83 @@ def pad_to_budget(base: list[dict], extra: list[dict], target: int | None) -> tu
                   "target": target}
 
 
+def allocate_budget(base: list[dict], extra: list[dict], target: int | None,
+                    repair_share: float = 0.0, max_repeat: int = 64,
+                    seed: int = 20261214) -> tuple[list[dict], dict]:
+    """Fill a *fixed* supervised budget with a chosen share of repair data.
+
+    Why this exists: ``pad_to_budget`` equalises the budget by *adding* warm-start
+    repeats, so every arm keeps the whole warm-start set and the repair records
+    are simply appended.  With 17 ``repair_only`` records (one decisive action
+    each, ~0.5k supervised characters) that makes the repair share ~1% of the
+    supervised budget, which a 1-epoch LoRA cannot act on: S3 measured
+    MSH - warm_only = -0.08pp with 17 such records.  The share, not the record
+    count, is the dose, so it has to be an explicit knob.
+
+    ``allocate_budget`` keeps the total supervised characters fixed and varies
+    the mix instead: repair records are repeated until they cover
+    ``repair_share`` of the budget, and the warm-start part is subsampled
+    (deterministically, given ``seed``) to fill the rest.  Every arm built this
+    way therefore sees the same number of supervised characters and the same
+    number of optimizer steps, and differs only in how much of that budget is
+    repair signal.  ``repair_share=0`` reproduces ``warm_only``.
+
+    The warm-start subsample is a greedy fill of a fixed shuffle, so the record
+    set is deterministic for a given ``seed`` and comparable across shares.  The
+    total lands within one warm-start record of ``target``; the realised share is
+    reported as ``repair_share_actual`` and is the number to report.
+    """
+    if not 0.0 <= repair_share < 1.0:
+        raise ValueError(f"repair_share must be in [0, 1), got {repair_share}")
+    base_chars = [supervised_chars(r) for r in base]
+    extra_chars = [supervised_chars(r) for r in extra]
+    total_base, total_extra = sum(base_chars), sum(extra_chars)
+    if target is None or not base:
+        rows = list(base) + list(extra)
+        return rows, {"mode": "unbudgeted", "base_records": len(base),
+                      "repair_records": len(extra), "repair_rows": len(extra),
+                      "repair_repeats": 1,
+                      "supervised_chars_base": total_base,
+                      "supervised_chars_repair": total_extra,
+                      "supervised_chars_total": total_base + total_extra,
+                      "repair_share_target": repair_share,
+                      "repair_share_actual": (total_extra / (total_base + total_extra)
+                                              if total_base + total_extra else 0.0),
+                      "target": target}
+
+    want_extra = int(target * repair_share)
+    rows_extra: list[dict] = []
+    repeats = 0
+    if extra and want_extra > 0:
+        repeats = min(max_repeat, max(1, math.ceil(want_extra / max(total_extra, 1))))
+        for _ in range(repeats):
+            rows_extra.extend(extra)
+    used_extra = sum(supervised_chars(r) for r in rows_extra)
+    remaining = max(target - used_extra, 0)
+
+    order = list(range(len(base)))
+    random.Random(seed).shuffle(order)
+    rows_base: list[dict] = []
+    acc = 0
+    for i in order:
+        # greedy fill: keep a record when it still fits, always keep at least one
+        if not rows_base or acc + base_chars[i] <= remaining:
+            rows_base.append(base[i])
+            acc += base_chars[i]
+    rows = rows_base + rows_extra
+    total = acc + used_extra
+    return rows, {"mode": "fixed_mix", "base_records": len(rows_base),
+                  "base_records_available": len(base),
+                  "repair_records": len(extra), "repair_rows": len(rows_extra),
+                  "repair_repeats": repeats,
+                  "supervised_chars_base": acc,
+                  "supervised_chars_repair": used_extra,
+                  "supervised_chars_total": total,
+                  "repair_share_target": repair_share,
+                  "repair_share_actual": (used_extra / total if total else 0.0),
+                  "target": target}
+
+
 def dataset_digest(rows: list[dict]) -> str:
     h = hashlib.sha256()
     for r in rows:
@@ -188,11 +265,16 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                       max_steps: int = 40, repair_only: bool = True,
                       split_map: dict[str, str] | None = None,
                       allowed_splits: set[str] | tuple[str, ...] = ("train",),
-                      harness=None) -> dict:
+                      harness=None, repair_share: float | None = None) -> dict:
     """Materialise one arm's JSONL and its summary.
 
     Requires AppWorld (for the initial chat messages), so this runs on the
     cluster; the selection and budgeting logic above is CPU-testable.
+
+    ``repair_share`` switches the budget from "append repairs to the whole
+    warm-start set" (``pad_to_budget``) to "fixed total, chosen mix"
+    (``allocate_budget``); see that function for why the share is the dose that
+    S3 could not vary.
     """
     from msh.config import setup_appworld_root
     from msh.sft_data import make_repair_only, read_jsonl, write_jsonl
@@ -234,11 +316,16 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
         except Exception:
             skipped += 1
     base = read_jsonl(warmstart_path)
-    rows, budget = pad_to_budget(base, extra, target_chars)
+    if repair_share is None:
+        rows, budget = pad_to_budget(base, extra, target_chars)
+    else:
+        rows, budget = allocate_budget(base, extra, target_chars,
+                                       repair_share=repair_share, seed=seed)
     write_jsonl(rows, out_path)
     summary = {
         "arm": arm, "n_states_selected": len(states), "n_records": len(extra),
         "n_skipped_export": skipped, "tw": tw, "seed": seed, "kappa_max": kappa_max,
+        "repair_only": repair_only, "repair_share": repair_share,
         "levels": _level_hist(states),
         "kappa_mean": _mean([s["weight_kappa"] for s in states]),
         "budget": budget, "digest": dataset_digest(rows), "out": str(out_path),

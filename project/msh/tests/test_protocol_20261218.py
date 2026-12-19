@@ -411,3 +411,52 @@ def test_rollout_backend_reloads_persisted_episodes(tmp_path, monkeypatch):
     monkeypatch.setattr(backends, "_rollout_one", boom)
     out = rb.rollout(["a_1"], DeploymentHarness(harness_id="H0"), out_dir=str(tmp_path / "roll"))
     assert [t.task_id for t in out] == ["a_1"] and out[0].success is True
+
+
+# ------------------------------------------------- fixed-mix budget (S3 null)
+def _rec(chars: int, tag: str) -> dict:
+    """A minimal SFT record whose supervised length is exactly ``chars``."""
+    return {"messages": [{"role": "assistant", "content": "x" * chars}],
+            "assistant_loss": [{"message_index": 0, "mode": "full"}],
+            "meta": {"tag": tag}}
+
+
+def test_allocate_budget_hits_the_requested_repair_share():
+    from msh.arms import allocate_budget
+    base = [_rec(5000, f"b{i}") for i in range(100)]      # 500k
+    extra = [_rec(500, f"r{i}") for i in range(17)]       # 8.5k, i.e. 1.7% appended
+    rows, info = allocate_budget(base, extra, target=500_000, repair_share=0.25)
+    assert info["mode"] == "fixed_mix"
+    # the fill lands within one warm-start record of the target
+    assert 0 <= 500_000 - info["supervised_chars_total"] <= 5000
+    assert info["repair_repeats"] == 15                   # 15 * 8.5k = 127.5k ~ 25%
+    assert abs(info["repair_share_actual"] - 0.25) < 0.01
+    assert info["base_records"] < len(base)               # warm-start paid for it
+    assert len(rows) == info["base_records"] + info["repair_rows"]
+
+
+def test_allocate_budget_zero_share_is_warm_only():
+    from msh.arms import allocate_budget
+    base = [_rec(5000, f"b{i}") for i in range(100)]
+    extra = [_rec(500, f"r{i}") for i in range(17)]
+    rows, info = allocate_budget(base, extra, target=500_000, repair_share=0.0)
+    assert info["repair_rows"] == 0 and info["repair_repeats"] == 0
+    assert info["supervised_chars_repair"] == 0
+    assert info["base_records"] == 100                    # whole warm-start set
+
+
+def test_allocate_budget_is_deterministic_and_keeps_rehearsal():
+    from msh.arms import allocate_budget
+    base = [_rec(5000, f"b{i}") for i in range(100)]
+    extra = [_rec(500, f"r{i}") for i in range(17)]
+    a, _ = allocate_budget(base, extra, target=500_000, repair_share=0.5, seed=7)
+    b, _ = allocate_budget(base, extra, target=500_000, repair_share=0.5, seed=7)
+    assert [r["meta"]["tag"] for r in a] == [r["meta"]["tag"] for r in b]
+    # even at a 50% repair share the arm keeps warm-start records
+    assert sum(1 for r in a if r["meta"]["tag"].startswith("b")) >= 1
+
+
+def test_allocate_budget_rejects_impossible_shares():
+    from msh.arms import allocate_budget
+    with pytest.raises(ValueError):
+        allocate_budget([_rec(10, "b")], [], target=100, repair_share=1.0)
