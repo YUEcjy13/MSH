@@ -491,6 +491,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 至 08:48，shard b 已完成 **4/16**，全部 `repaired`：`2a163ab_3`→L4、`302c169_2`→L1、`5e3a9d2_6`→L2、`60d0b5b_2`→L4；说明面板不是只靠 L4，MSH 选档有区分度。shard a 已运行 12 min，尚未产生第一个 partial。
 - 待分片完成后：合并两片 `repairs.json`，用 `build_arms.py` 从同一次全阶梯记录切出所有臂；再做 S2 的 κ 重测（12 状态 × 2 组种子）与 S3 主对比。
 
+### 2026-12-19（S2 shard b 完成：10 个失败、8 repaired、2 multi_step）
+
+- `1985289` COMPLETED，耗时 **4h56m**（07:37–12:33，A6000）。
+- 该片 16 个面板任务中，**6 个在本次 fresh rollout 直接通过**（`7b2d9f1_6, 7d7fbf6_3, aa8502b_2, f6d9b4e_4, h1b6e2f_5, t3e8b5a_4`），因此实际失败 10 个；8 repaired、2 multi_step（`ce359b5_1`、`p3c6e9a_4`）。`n_repair_errors=0`。
+- 修复档位覆盖 L1/L2/L3/L4（如 `302c169_2`→L1、`5e3a9d2_6`/`f8c2e5b_6`→L2/L3/L4、`2a163ab_3`/`60d0b5b_2`/`692c77d_1`/`s6d9a3f_5`→L4）。
+- 教师 44 次调用：prompt 128.4k / completion 112.9k / reasoning 98.9k tokens，1071s；无错误。
+- 需要注意：稳定失败集（3 seed ≥2/3）并不等于每次 fresh rollout 都失败；正式 S2 的失败率应按本次实际失败数报告，不能把 6 个通过项算成修复失败。
+
 ### 2026-12-19（θ0/失败集完成；S2 4 状态成本校准排队）
 
 - θ0 在 dev_sel_ext 54 条上 k=8 完整评测：54/54、infra_errors=0、TGC **39.12%**；高于协议 15–35% 目标，对内配对仍有效，对外绝对数需注明偏差。
