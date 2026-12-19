@@ -506,6 +506,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 首次 S3 训练提交 `1988140` 只训练了 `msh_s100` 就结束：`sbatch --export=ALL,...,ARMS=msh,warm_only,L4,SEEDS=100,101,102` 中的逗号被 sbatch 当作变量分隔符，`ARMS` 只收到 `msh`、`SEEDS` 也被截断。训练作业因此提前 COMPLETED，依赖它的评测 `1988160/61/62` 已取消。已删除半成品 adapter，改用三个独立训练作业 `1988197/98/99`（每个只传 `ARMS=msh|warm_only|L4`，`SEEDS` 用脚本默认的 100/101/102）重跑。
 - 代码审查另补一处：`build_arms --repair-share --equal-budget` 在 `--arms` 不含 `warm_only` 时原先会静默退化为 unbudgeted；已改为显式报错，要求传 `--target-chars` 或把 `warm_only` 放进 arms。协议测试 35 项通过。
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
+### 2026-12-20（按外部 fbe80d9 执行 P0-3/P0-4）
+
+- 已 pull 外部提交 `fbe80d9`（序列级 κ 门、`--view`、`p_emit`/greedy-match、P0-3/P0-4 计划），协议测试 38 项通过。
+- 已按诊断修正 P0 的记账错误：受训 17 状态上 MSH−warm = **−2.21pp**；15 个无修复数据状态 +6.67pp；32 面板 +1.95pp 是两者的加权，不能解读为泛化增益。warm_only 在 17 状态上比 θ0 +5.9pp，MSH 修复数据反而拉低。
+- 已确认序列级 κ 门：17 条中 8 条 L4 动作的 κ_total=292–810、a* 长度 207–553 token，temperature 1.0 下几乎不可发出；这是“动作 NLL 降但任务成功率不升”的机制解释。
+- 已提交 P0-3 贪心面板（`1997204/1997205`，32 面板 × k=1、`MSH_VLLM_TEMPERATURE=0`，msh/warm 与 theta0/L4 两 job）和 P0-4 逐档 ell probe（`1997229`，33 个 clean 档，θ0 adapter，`--greedy-match`）。
+- 未启动 P1/扩面板/S4；等 P0-3/P0-4 结果和外部指示。
+
 ### 2026-12-20（P0 完成：a* NLL 下降，但失败状态任务完成率未提高）
 
 - P0-1 面板 4 个 cell 完成，0 infra error。32 面板 TGC：θ0 16.41、warm 17.19、MSH 19.14、L4 19.53。
