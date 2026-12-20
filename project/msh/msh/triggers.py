@@ -69,7 +69,7 @@ def load_observations(paths: list[str | Path], only_success: bool | None = None)
     texts: list[str] = []
     for p in paths:
         p = Path(p)
-        files = sorted(p.glob("*.json")) if p.is_dir() else [p]
+        files = sorted(p.rglob("*.json")) if p.is_dir() else [p]
         for f in files:
             try:
                 traj = json.loads(f.read_text())
