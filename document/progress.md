@@ -507,6 +507,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 代码审查另补一处：`build_arms --repair-share --equal-budget` 在 `--arms` 不含 `warm_only` 时原先会静默退化为 unbudgeted；已改为显式报错，要求传 `--target-chars` 或把 `warm_only` 放进 arms。协议测试 35 项通过。
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
 - P0-3 首批贪心 cell：msh_s100 与 warm_s100 都是 **18.75%**（32 面板、k=1、temperature=0），没有差异；theta0/L4 仍在跑。P0-4 完成：33 个 clean 档中 θ0 总 NLL≤25 的仅 6 个，p_emit≥0.2 的仅 1 个，逐档表 `runs/b2/s3/per_level_ell_table.json`。
+### 2026-12-20（外部 80a0dce/af31543：按 ℓ 分流；P1 外化探针已提交）
+
+- 已 pull 外部两个提交：新增 `msh/taxonomy.py` 粗类、`msh/preference.py` diff/edit-only、`SFTDataset` spans 支持、`profile.state_routes` 的 sequence-level κ 与外化带；协议测试 43 passed。
+- 用 `scripts/recluster_taxonomy.py` 把现有 22 个失败按粗类重聚类：`premature_completion` 3、`wrong_endpoint_or_param` 3、`auth_or_token` 4、`incomplete_aggregation` 4、`wrong_output_format` 3，其余小簇；无需重跑阶梯。
+- 新建 `runs/full/b2_ext_20261220`：coarse catalog + routing，只把 `premature_completion` 与 `wrong_endpoint_or_param` 路由 externalize；`round_harness_probe --use-synthesizer` 作业 `2007474`（gpu-L20）已提交，等 teacher 生成候选组件。
+- P0-3/P0-4 结果已记录：贪心 17 受训状态 MSH 5.88 vs warm 17.65；33 个 clean 档仅 6 个 θ0 总 NLL≤25、1 个 p_emit≥0.2。未做 P2/P4。
+
 ### 2026-12-20（P0-3/P0-4 完成：贪心也未见 MSH 增益，逐档 ell 极低）
 
 - P0-3 贪心面板（temperature=0，k=1）：32 面板 θ0 15.62、warm 18.75、MSH 18.75、L4 15.62；**17 个受训状态 MSH 5.88 vs warm 17.65（−11.76pp，CI [−29.41,0]，0 wins/2 losses）**；15 个无修复状态 MSH 33.33 vs warm 20，但与修复数据无关。
