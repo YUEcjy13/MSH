@@ -513,6 +513,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P1′ lr 扫描完成（action-only，8 passes）：a* mean NLL/token θ0 0.9667 → 3e-6 0.9124 → 1e-5 0.8708 → 3e-5 0.7828 → 1e-4 0.7011；argmax 83.4%→86.1%；但 `p_emit≥0.2` 仍全为 0。动作级指标单调改善，任务成功率未测。
 - 外化 acceptance 最终 `n_accepted=0`：premature −0.89pp（13 regressions）、endpoint 0.0（14 regressions），H1 为空。
 - 机制门 `2012420` 完成（22 个面板失败状态，k=4）：premature 候选 +2.27pp，CI [−3.26,+7.14]，2 regressions（null≈2.4）；endpoint 候选 −3.41pp，CI [−10.23,+3.26]，6 regressions。均因 CI/regression 被拒，H1 为空；机制门显示 premature 点估计为正但不显著。
+- 发现并修复外化 acceptance 的**缓存碰撞**：`component_accept` 给候选 harness 保留 base id（H0），`RolloutBackend` 按 harness_id 复用 rollout 目录，导致候选直接重载 base 轨迹、gain 恒为 0；首次审计因此错误地“accepted 2”。已给候选 harness 唯一 id `H0__<candidate>`，取消旧 safety gate，重跑 `2013779`（22 状态审计）与 `2013780`（dev_sel 84 审计），并保存 rollout 以计算 RecoveryHook 触发率。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
 - 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
