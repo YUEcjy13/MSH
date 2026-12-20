@@ -70,9 +70,27 @@ def main() -> None:
             for r, rec in zip(extra, ds):
                 ids = rec["input_ids"].unsqueeze(0).to("cuda")
                 labels = rec["labels"].unsqueeze(0).to("cuda")
-                logits = model(input_ids=ids).logits
-                shift_logits = logits[..., :-1, :].contiguous()
-                shift_labels = labels[..., 1:].contiguous()
+                # Repair-only records put the supervised action at the end.  Do
+                # not materialise a [T, vocab] logits tensor for a 12k context:
+                # on a 32GB card that alone is >10GB and OOMs.  Keep only the
+                # positions needed to predict the supervised suffix.
+                sup = labels[0].ne(-100).nonzero(as_tuple=True)[0]
+                T = ids.shape[1]
+                K = int(sup[0]) if sup.numel() else T
+                suffix_ok = K > 0 and bool(labels[0, K:].ne(-100).all())
+                try:
+                    if suffix_ok:
+                        logits = model(input_ids=ids, logits_to_keep=T - K + 1).logits
+                        shift_logits = logits[..., :-1, :].contiguous()
+                        shift_labels = labels[:, K:].contiguous()
+                    else:
+                        logits = model(input_ids=ids).logits
+                        shift_logits = logits[..., :-1, :].contiguous()
+                        shift_labels = labels[..., 1:].contiguous()
+                except TypeError:
+                    logits = model(input_ids=ids).logits
+                    shift_logits = logits[..., :-1, :].contiguous()
+                    shift_labels = labels[..., 1:].contiguous()
                 loss = torch.nn.functional.cross_entropy(
                     shift_logits.view(-1, shift_logits.size(-1)),
                     shift_labels.view(-1), ignore_index=-100, reduction="sum")
