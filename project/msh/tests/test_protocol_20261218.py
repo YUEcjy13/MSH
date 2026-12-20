@@ -600,3 +600,38 @@ def test_sft_spans_supervise_only_the_edit():
     # the two edited characters plus the terminating <|im_end|> span
     assert 4 in supervised and 5 in supervised
     assert not any(0 <= o <= 3 or 7 <= o <= len(content) - 1 for o in supervised)
+
+
+def test_state_routes_splits_by_sequence_level_kappa():
+    """High-kappa_total states must be routable to externalisation, not deferred."""
+    from msh.profile import HelpProfile
+
+    def rep(tid, cat, kpt, ktot, tokens, status="repaired"):
+        return {"task_id": tid, "status": status, "category": cat, "chosen_level": 4,
+                "levels": [{"level": 4, "kappa_per_token": kpt,
+                            "kappa": {"kappa": ktot, "mean_tokens": tokens}}]}
+
+    repairs = [
+        rep("a_1", "missing_authentication", 0.01, 1.4, 60.0),      # internalisable
+        rep("a_2", "missing_authentication", 0.30, 21.0, 70.0),     # borderline
+        rep("a_3", "premature_task_failure", 1.30, 435.0, 345.0),  # un-emittable
+        rep("a_4", "premature_failure_completion", 1.46, 807.0, 553.0),
+        rep("a_5", "unverified_completion", 1.30, 617.0, 446.0),
+        rep("a_6", "lonely_category_xyz", 1.20, 300.0, 250.0),      # coarse class n=1
+        rep("a_7", "premature_task_failure", 0.0, 0.0, 10.0, status="multi_step"),
+    ]
+    p = HelpProfile()
+    # per-token metric (legacy): the 0.5 gate lets a_2 in, nothing is externalised
+    legacy = p.state_routes(repairs, 0.5)
+    assert legacy["a_1"] == "internalize" and legacy["a_2"] == "internalize"
+    assert legacy["a_3"] == "defer" and legacy["a_6"] == "defer"
+    # sequence-level metric with an externalisation band
+    routed = p.state_routes(repairs, 25.0, kappa_metric="total",
+                            externalize_above=100.0, n_min=3)
+    assert routed["a_1"] == "internalize" and routed["a_2"] == "internalize"
+    # the three premature_* states share a coarse class of size 3 -> externalise
+    assert routed["a_3"] == routed["a_4"] == routed["a_5"] == "externalize"
+    # a class with a single state stays deferred (n_min not met)
+    assert routed["a_6"] == "defer"
+    # a multi_step record is never routed
+    assert routed["a_7"] == "defer"

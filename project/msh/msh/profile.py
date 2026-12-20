@@ -169,8 +169,11 @@ class HelpProfile:
             out[name] = c.route
         return out
 
-    def state_routes(self, repairs: list[dict], kappa_max: float) -> dict[str, str]:
-        """Per-state internalization decision, independent of the clustering.
+    def state_routes(self, repairs: list[dict], kappa_max: float,
+                     kappa_metric: str = "per_token",
+                     externalize_above: float | None = None,
+                     n_min: int = 3) -> dict[str, str]:
+        """Per-state routing, independent of the clustering.
 
         Cluster-level routing needs ``n_min`` states per cluster and averages
         kappa, which is the right granularity for deciding what a *harness
@@ -178,7 +181,29 @@ class HelpProfile:
         states may enter SFT: with a 24-state panel spread over ~10 clusters the
         cluster route leaves almost no training data.  A state is internalizable
         when its own minimal kappa is at most ``kappa_max``.
+
+        ``kappa_metric="total"`` uses the **sequence-level** kappa, the quantity
+        that governs whether the student can emit the action at all
+        (``p_emit = exp(-kappa_total)``).  P0-4 measured 8 of 17 msh records with
+        per-token kappa 0.9-1.6 but kappa_total 292-810, i.e. actions that can
+        never be emitted.
+
+        ``externalize_above`` routes the states that cannot be internalised to
+        the harness instead of deferring them, provided their **coarse** class
+        (``msh.taxonomy``) has at least ``n_min`` states -- with the locator's
+        free-form categories no class ever reached ``n_min``, which is why no
+        component was ever proposed.  Small kappa and large kappa are the two
+        sides of the feasible region: small kappa means the student already
+        solves the state (little to gain), large kappa means SFT cannot help but
+        a deployable rule can.
         """
+        from msh.taxonomy import coarse_category
+
+        counts: dict[str, int] = {}
+        for d in repairs:
+            key = coarse_category(d.get("category"))
+            counts[key] = counts.get(key, 0) + 1
+
         out: dict[str, str] = {}
         for d in repairs:
             tid = str(d.get("task_id", ""))
@@ -189,11 +214,24 @@ class HelpProfile:
             lr = next((x for x in d.get("levels", []) or [] if x.get("level") == level), None)
             kappa = None
             if lr:
-                kappa = lr.get("kappa_per_token")
-                if kappa is None and lr.get("kappa"):
-                    k = lr["kappa"]
-                    kappa = float(k.get("kappa", 0.0)) / max(float(k.get("mean_tokens", 1.0)), 1.0)
-            out[tid] = "internalize" if (kappa is not None and kappa <= kappa_max) else "defer"
+                k = lr.get("kappa") if isinstance(lr.get("kappa"), dict) else {}
+                if kappa_metric == "total":
+                    if k.get("kappa") is not None:
+                        kappa = float(k["kappa"])
+                    elif lr.get("kappa_per_token") is not None:
+                        kappa = float(lr["kappa_per_token"]) * float(k.get("mean_tokens", 0.0) or 0.0)
+                else:
+                    kappa = lr.get("kappa_per_token")
+                    if kappa is None and k.get("kappa") is not None:
+                        kappa = float(k["kappa"]) / max(float(k.get("mean_tokens", 1.0)), 1.0)
+            if kappa is not None and kappa <= kappa_max:
+                out[tid] = "internalize"
+            elif (externalize_above is not None and kappa is not None
+                  and kappa > externalize_above
+                  and counts.get(coarse_category(d.get("category")), 0) >= n_min):
+                out[tid] = "externalize"
+            else:
+                out[tid] = "defer"
         return out
 
     def table(self, kappa_max: float | None = None) -> list[dict]:
