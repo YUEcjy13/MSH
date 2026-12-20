@@ -677,3 +677,46 @@ def test_regression_gate_reports_its_noise_floor():
     loose = compare_outcomes(base, cand, groups=groups, n_boot=200,
                              min_regression_delta=0.2)
     assert loose.regressions == [ids[-1]]
+
+
+# ------------------------------------------- trigger specificity (E17 regression)
+def test_trigger_specificity_rejects_a_global_pattern():
+    from msh.triggers import trigger_specificity
+
+    fail = ["Error: 401 unauthorized"] * 6 + ["Traceback (most recent call last)"] * 6
+    succ = ["Output: 3 tasks listed", "Output: note updated", "Output: ok"] * 10
+
+    # a token that is in every observation of both sides is a global rule
+    broad = trigger_specificity("Output|Traceback|Error", fail, succ)
+    assert not broad["ok"] and any("fires_on_successes" in r for r in broad["reasons"])
+
+    # a signature that only appears on the failure side passes
+    narrow = trigger_specificity("401 unauthorized", fail, succ)
+    assert narrow["ok"] and narrow["fire_rate_success"] == 0.0
+    assert narrow["fire_rate_fail"] == 0.5
+
+    # a pattern that never fires on the failures is useless even if it is rare
+    dead = trigger_specificity("zzz-never", fail, succ)
+    assert not dead["ok"] and "never_fires_on_failures" in dead["reasons"]
+
+
+def test_trigger_audit_reads_trajectory_observations(tmp_path):
+    import json
+
+    from msh.triggers import audit_candidates, load_observations, observation_texts
+
+    def traj(task, success, outputs):
+        return {"task_id": task, "success": success,
+                "steps": [{"index": i, "assistant": "x", "code": "y", "output": o}
+                          for i, o in enumerate(outputs)]}
+
+    (tmp_path / "f.json").write_text(json.dumps(traj("a_1", False, ["Error 401", "ok"])))
+    (tmp_path / "s.json").write_text(json.dumps(traj("b_1", True, ["Output: fine"])))
+    assert observation_texts(json.loads((tmp_path / "f.json").read_text())) == ["Error 401", "ok"]
+    assert len(load_observations([tmp_path], only_success=True)) == 1
+    assert len(load_observations([tmp_path], only_success=False)) == 2
+
+    cands = [{"id": "c1", "kind": "prompt_rule", "cluster": "x",
+              "trigger": {"error_pattern": "Output"}}]
+    res = audit_candidates(cands, ["Error 401"], ["Output: fine"])
+    assert res[0]["ok"] is False and res[0]["candidate"] == "c1"

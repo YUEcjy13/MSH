@@ -73,6 +73,15 @@ def main() -> None:
     ap.add_argument("--rollout-dir", default="",
                     help="persist all base/candidate episodes here; each trajectory carries "
                          "hook_counts/hook_fired so the component trigger rate is auditable")
+    ap.add_argument("--retention-task-ids", default="",
+                    help="comma-separated tasks the student already solves.  The component "
+                         "must not cost success there: a prompt rule or an over-broad hook "
+                         "shows up as a retention drop even when the mechanism gate and the "
+                         "dev_sel safety gate both pass (E17: +2.27pp / +1.49pp on the two "
+                         "gates, -5.47pp on the panel).")
+    ap.add_argument("--retention-tolerance", type=float, default=0.02,
+                    help="reject when the paired CI on the retention tasks reaches below "
+                         "-tolerance")
     ap.add_argument("--require-dev-sel", action="store_true",
                     help="abort when a task id is not in the dev_sel split")
     a = ap.parse_args()
@@ -93,6 +102,10 @@ def main() -> None:
     groups = {t: t.rsplit("_", 1)[0] for t in ids}
 
     base_outcomes, base_infra = _outcomes(rb, ids, base_h, a.repeats, a.alias)
+    ret_ids = [x for x in a.retention_task_ids.split(",") if x]
+    ret_base = None
+    if ret_ids:
+        ret_base, _ = _outcomes(rb, ret_ids, base_h, a.repeats, a.alias)
     results, accepted = [], []
     for cand in candidates:
         h1 = DeploymentHarness.from_dict(base_h.to_dict())
@@ -113,6 +126,17 @@ def main() -> None:
         ok, why = Externalizer.decide(cand, comp, min_gain=a.min_gain,
                                       max_regression=max_regression,
                                       harm_tolerance=a.harm_tolerance)
+        ret_comp = None
+        if ok and ret_base is not None:
+            ret_cand, _ = _outcomes(rb, ret_ids, h1, a.repeats, a.alias)
+            ret_comp = compare_outcomes(ret_base, ret_cand,
+                                        groups={t: t.rsplit("_", 1)[0] for t in ret_ids},
+                                        n_boot=a.n_boot,
+                                        min_regression_delta=a.min_regression_delta)
+            if ret_comp.ci and ret_comp.ci[0] < -abs(a.retention_tolerance):
+                ok, why = False, "retention_drop"
+            elif not ret_comp.ci and ret_comp.gain < -abs(a.retention_tolerance):
+                ok, why = False, "retention_drop"
         results.append({
             "candidate": cand.id, "cluster": cand.cluster, "kind": cand.kind,
             "accepted": ok, "reason": why,
@@ -120,6 +144,9 @@ def main() -> None:
                            "regressions": comp.regressions, "notes": comp.notes,
                            "null_regressions": comp.null_regressions,
                            "n_regressions_any": comp.n_regressions_any},
+            "retention": (None if ret_comp is None else
+                          {"gain": ret_comp.gain, "ci": ret_comp.ci,
+                           "n_tasks": ret_comp.n_tasks, "notes": ret_comp.notes}),
             "n_infra_errors": cand_infra,
         })
         if ok:
