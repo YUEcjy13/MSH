@@ -80,8 +80,14 @@ def main() -> None:
                          "dev_sel safety gate both pass (E17: +2.27pp / +1.49pp on the two "
                          "gates, -5.47pp on the panel).")
     ap.add_argument("--retention-tolerance", type=float, default=0.02,
-                    help="reject when the paired CI on the retention tasks reaches below "
-                         "-tolerance")
+                    help="secondary check: reject when the paired CI on the retention tasks "
+                         "reaches below -tolerance")
+    ap.add_argument("--retention-max-hurt", type=int, default=0,
+                    help="primary retention gate: how many already-solved tasks may get worse "
+                         "(GUARD/AutoRefine style).  0 = preservation first, which is the "
+                         "conservative setting for a first component.")
+    ap.add_argument("--retention-min-net", type=float, default=0.0,
+                    help="require sum(gains) - sum(|losses|) >= this on the retention tasks")
     ap.add_argument("--require-dev-sel", action="store_true",
                     help="abort when a task id is not in the dev_sel split")
     a = ap.parse_args()
@@ -127,15 +133,33 @@ def main() -> None:
                                       max_regression=max_regression,
                                       harm_tolerance=a.harm_tolerance)
         ret_comp = None
+        ret_detail = None
         if ok and ret_base is not None:
             ret_cand, _ = _outcomes(rb, ret_ids, h1, a.repeats, a.alias)
             ret_comp = compare_outcomes(ret_base, ret_cand,
                                         groups={t: t.rsplit("_", 1)[0] for t in ret_ids},
                                         n_boot=a.n_boot,
                                         min_regression_delta=a.min_regression_delta)
-            if ret_comp.ci and ret_comp.ci[0] < -abs(a.retention_tolerance):
-                ok, why = False, "retention_drop"
-            elif not ret_comp.ci and ret_comp.gain < -abs(a.retention_tolerance):
+            # Count + per-case gate (GUARD/AutoRefine style) rather than a CI
+            # bound: with ~10 retention tasks one task is ~10pp, so a CI test
+            # has almost no power while a single solved task turning wrong is
+            # exactly the failure E17 showed.
+            rb_map = dict(zip(ret_base.task_ids, ret_base.success))
+            rc_map = dict(zip(ret_cand.task_ids, ret_cand.success))
+            deltas = {t: float(rc_map[t]) - float(rb_map[t])
+                      for t in ret_base.task_ids if t in rc_map}
+            hurt = {t: d for t, d in deltas.items() if d < 0}
+            gain = sum(d for d in deltas.values() if d > 0)
+            hurt_sum = sum(-d for d in deltas.values() if d < 0)
+            ret_detail = {"n_tasks": len(deltas), "n_hurt": len(hurt),
+                          "hurt_tasks": sorted(hurt, key=lambda t: deltas[t]),
+                          "gain_sum": gain, "hurt_sum": hurt_sum,
+                          "net": gain - hurt_sum}
+            if len(hurt) > a.retention_max_hurt:
+                ok, why = False, "retention_hurt_count"
+            elif gain - hurt_sum < a.retention_min_net:
+                ok, why = False, "retention_net_negative"
+            elif ret_comp.ci and ret_comp.ci[0] < -abs(a.retention_tolerance):
                 ok, why = False, "retention_drop"
         results.append({
             "candidate": cand.id, "cluster": cand.cluster, "kind": cand.kind,
@@ -146,7 +170,8 @@ def main() -> None:
                            "n_regressions_any": comp.n_regressions_any},
             "retention": (None if ret_comp is None else
                           {"gain": ret_comp.gain, "ci": ret_comp.ci,
-                           "n_tasks": ret_comp.n_tasks, "notes": ret_comp.notes}),
+                           "n_tasks": ret_comp.n_tasks, "notes": ret_comp.notes,
+                           "detail": ret_detail}),
             "n_infra_errors": cand_infra,
         })
         if ok:
