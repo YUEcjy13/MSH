@@ -517,6 +517,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 修正 harness 缓存碰撞后，机制审计门 `2013779` 完成：两个候选在 22 状态上 gain **+2.27pp**，CI [−3.41,+7.61] / [−3.57,+7.61]，4 improvements / 2 regressions；RecoveryHook 触发计数为每个 22-task seed 14–32 次（fired 同量级），说明组件确实触发。因 `max_regression_rate` 默认 0.05（22 题允许 1 个）仍被拒，但这不是“从未触发”的空结果。
 - 安全门 `2013780` 完成：**endpoint 候选被接受**（gain +1.49pp，CI [−1.79,+5.67]，0 个 >0.5 退化，触发 52–70 次/84×4 seed）；premature 候选被 `harm_ci` 拒绝（+0.60pp，CI [−2.67,+3.89]，1 regression）。H1 含 endpoint 组件，已提交 `2017029` 在 32 面板上评 H0/H1（k=4）。
 - H1 的 32 面板 H0/H1（k=4）完成：H0 18.75%、H1（endpoint prompt_rule）**13.28%**；H0−H1 = +5.47pp，CI [−1.67,+12.5]，H1 触发 21–33 次/32-task seed。即安全门接受的组件在面板上点估计 **有害**，触发率很高；这是外化门与机制门不一致的新证据。
+- 重新合成窄候选后再次审计：premature pattern `successful|Execution` 仍在成功观测命中 42.2%、lift 1.18；endpoint 的精确 pattern 成功命中 3.9%、lift 1.50，仍未过 `success≤10% / lift≥2`。两候选都被触发器审计拒绝，没有进入四门/GPU 接受。按外部 P3，下一步需要结构化触发或更窄的失败签名匹配；未擅自放宽门。
 - 触发器特异性审计（零 GPU，`audit_trigger`）完成：premature pattern 在成功观测命中 11.9%、lift 0.84；endpoint 命中 3.9%、lift 1.50；两者都未过 `success≤10% / lift≥2`，直接从 H1 候选中排除。这解释了 H1 在面板上的负效应。已把 synthesizer 提示改为要求 trigger-specific，并开始重新生成窄候选（normal_test `2020650`）。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
