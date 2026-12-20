@@ -70,6 +70,9 @@ def main() -> None:
                          "paired CI reaches below -tolerance.  Use together with a mechanism "
                          "check on the states the component targets.")
     ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--rollout-dir", default="",
+                    help="persist all base/candidate episodes here; each trajectory carries "
+                         "hook_counts/hook_fired so the component trigger rate is auditable")
     ap.add_argument("--require-dev-sel", action="store_true",
                     help="abort when a task id is not in the dev_sel split")
     a = ap.parse_args()
@@ -85,7 +88,8 @@ def main() -> None:
     candidates = _load_candidates(a.candidate_json)
     base_h = DeploymentHarness.load(a.base_harness_json) if a.base_harness_json \
         else DeploymentHarness(harness_id="H0")
-    rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed, model_name=a.alias)
+    rb = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=a.seed,
+                        model_name=a.alias, out_dir=a.rollout_dir or None)
     groups = {t: t.rsplit("_", 1)[0] for t in ids}
 
     base_outcomes, base_infra = _outcomes(rb, ids, base_h, a.repeats, a.alias)
