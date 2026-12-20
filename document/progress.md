@@ -508,6 +508,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
 - P0-3 首批贪心 cell：msh_s100 与 warm_s100 都是 **18.75%**（32 面板、k=1、temperature=0），没有差异；theta0/L4 仍在跑。P0-4 完成：33 个 clean 档中 θ0 总 NLL≤25 的仅 6 个，p_emit≥0.2 的仅 1 个，逐档表 `runs/b2/s3/per_level_ell_table.json`。
 - P0′ 完成（normal_test，4096 上下文；原 12k 在 V100 注意力 OOM，已改为 `logits_to_keep` 只保留目标后缀）：C 标记不降 NLL（+7.8，3/17 下降）；B help 对 a_fail NLL 平均 +25.4（0/7 下降）；D a* 比 a_fail 低 446 nats（16/17）。结论：标记/反馈两条不成立，a* 比失败动作更接近学生分布，但 token 重合 86%，DPO 价值需外部判断。产物 `runs/b2/s3/p0prime_forward_theta0.json`。
+- 外化 `component_accept` 最终结果：两个候选都 regression 拒绝（premature −0.89pp，CI [−3.33,+1.49]，13 regressions；endpoint 0.0，CI [−2.68,+2.38]，14 regressions），`n_accepted=0`，H1 为空；dev_sel 84×k4、0 infra。
+- P1′ lr 扫描 4 个 job（3e-6/1e-5/3e-5/1e-4）已提交；另提交 `2010805`（dependency afterok）在 17 个 a* 状态上测各 lr 的 NLL/greedy-match，输出 `runs/b2/s3/lr_scan/action_metrics.json`。
 ### 2026-12-20（P0′/外化结果；P1′ lr 扫描起跑）
 
 - P0′ 完成：`<RETHINK>` 标记 mean NLL 273.2→280.9（3/17 下降），help 反馈 a_fail NLL 平均 +25.4（0/7 下降），a* 比 a_fail 平均低 446 nats（16/17）。标记/反馈两条不成立；D 的 DPO 信号需外部判断。
