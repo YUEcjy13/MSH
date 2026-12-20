@@ -510,6 +510,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P0′ 完成（normal_test，4096 上下文；原 12k 在 V100 注意力 OOM，已改为 `logits_to_keep` 只保留目标后缀）：C 标记不降 NLL（+7.8，3/17 下降）；B help 对 a_fail NLL 平均 +25.4（0/7 下降）；D a* 比 a_fail 低 446 nats（16/17）。结论：标记/反馈两条不成立，a* 比失败动作更接近学生分布，但 token 重合 86%，DPO 价值需外部判断。产物 `runs/b2/s3/p0prime_forward_theta0.json`。
 - 外化 `component_accept` 最终结果：两个候选都 regression 拒绝（premature −0.89pp，CI [−3.33,+1.49]，13 regressions；endpoint 0.0，CI [−2.68,+2.38]，14 regressions），`n_accepted=0`，H1 为空；dev_sel 84×k4、0 infra。
 - P1′ lr 扫描 4 个 job（3e-6/1e-5/3e-5/1e-4）已提交；另提交 `2010805`（dependency afterok）在 17 个 a* 状态上测各 lr 的 NLL/greedy-match，输出 `runs/b2/s3/lr_scan/action_metrics.json`。
+- P1′ lr 扫描完成（action-only，8 passes）：a* mean NLL/token θ0 0.9667 → 3e-6 0.9124 → 1e-5 0.8708 → 3e-5 0.7828 → 1e-4 0.7011；argmax 83.4%→86.1%；但 `p_emit≥0.2` 仍全为 0。动作级指标单调改善，任务成功率未测。
+- 外化 acceptance 最终 `n_accepted=0`：premature −0.89pp（13 regressions）、endpoint 0.0（14 regressions），H1 为空。
 ### 2026-12-20（P0′/外化结果；P1′ lr 扫描起跑）
 
 - P0′ 完成：`<RETHINK>` 标记 mean NLL 273.2→280.9（3/17 下降），help 反馈 a_fail NLL 平均 +25.4（0/7 下降），a* 比 a_fail 平均低 446 nats（16/17）。标记/反馈两条不成立；D 的 DPO 信号需外部判断。
