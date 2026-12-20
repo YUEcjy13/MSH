@@ -635,3 +635,19 @@ def test_state_routes_splits_by_sequence_level_kappa():
     assert routed["a_6"] == "defer"
     # a multi_step record is never routed
     assert routed["a_7"] == "defer"
+
+
+def test_action_only_isolates_the_code_block():
+    """The teacher's thought must not be supervised (CoT-Proxy's harmful setting)."""
+    from msh.arms import _action_only
+    rec = {"messages": [
+        {"role": "assistant", "content": "I should authenticate first.\n```python\napis.phone.login()\n```"},
+        {"role": "assistant", "content": "no code fence here"},
+    ], "assistant_loss": [{"message_index": 0, "mode": "full"},
+                         {"message_index": 1, "mode": "full"}],
+        "meta": {}}
+    out = _action_only(rec)
+    assert out["assistant_loss"][0]["mode"] == "code_only"
+    # a segment without a fence keeps full, otherwise it would lose all supervision
+    assert out["assistant_loss"][1]["mode"] == "full"
+    assert out["meta"]["action_only"] is True

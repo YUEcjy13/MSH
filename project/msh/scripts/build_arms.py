@@ -51,6 +51,12 @@ def main() -> None:
                          "action at temperature 1.0 is exp(-kappa_total), so a per-token "
                          "gate of 0.5 admits 500-token actions that can never be emitted "
                          "(8 of the 17 S3 msh records were exactly that).")
+    ap.add_argument("--action-only", action="store_true",
+                    help="supervise only the code block of each repair segment, leaving "
+                         "the teacher's thought text free.  CoT-Proxy (2611.33148, "
+                         "AppWorld + Qwen3-4B) measured that keeping the teacher's visible "
+                         "text drops the action-only variant below the untrained model, "
+                         "while cropping to the parsed action gains ~10pp.")
     ap.add_argument("--kappa-total-max", type=float, default=None,
                     help="drop a state whose selected level has sequence-level kappa above "
                          "this (3.0 ~ 5%% emission probability)")
@@ -94,7 +100,8 @@ def main() -> None:
                                   max_steps=a.max_steps,
                                   repair_only=not a.no_repair_only,
                                   view=view, kappa_metric=a.kappa_metric,
-                                  kappa_total_max=a.kappa_total_max)
+                                  kappa_total_max=a.kappa_total_max,
+                                  action_only=a.action_only)
             totals[arm] = s["budget"]["supervised_chars_total"]
             print(json.dumps({"probe_arm": arm, "natural_chars": totals[arm],
                               "n_states": s.get("n_states_selected"),
@@ -122,7 +129,8 @@ def main() -> None:
                               repair_only=not a.no_repair_only,
                               repair_share=a.repair_share, view=view,
                               kappa_metric=a.kappa_metric,
-                              kappa_total_max=a.kappa_total_max)
+                              kappa_total_max=a.kappa_total_max,
+                              action_only=a.action_only)
         summaries[arm] = s
         print(json.dumps({k: v for k, v in s.items() if k != "budget"}, ensure_ascii=False))
     (out / "arms_summary.json").write_text(json.dumps(summaries, ensure_ascii=False, indent=1))

@@ -148,46 +148,93 @@ MSH 的价值恰恰在于把状态**精确地分到两侧**，而固定档基线
 
 ## 4. 下一步实验（按"能否产生可测差异"排序）
 
-### P1 — 外化首轮（最高优先，~5–8 GPU·h，**唯一有望超过 MDE 的方向**）
+### P0′ — 三个纯前向诊断（**零训练**，~1 GPU·h，最先做）
 
-1. 用 `msh.taxonomy` 重聚类现有 `repairs.json`（CPU，秒级）→ 得到 5 个 ≥3 的簇；
+全部只需要在现有 33 条记录上做前向，不需要任何新数据或新 rollout：
+
+| 诊断 | 做法 | 判据 |
+|---|---|---|
+| **C：重审标记** | 在失败前缀后预填一个 `<RETHINK>` 标记，再测 $a^\star$ 的 NLL / argmax 命中率 | 若 NLL 从 142 nats 掉到几十、命中率 86%→95%+，说明"第 0 token 分叉"是**推理锁定**，标记本身就是解法（ReActOPSD 实测把合适动作率 8.17%→78.85%） |
+| **B：反馈信号** | 算 $\delta=\log\pi_{\theta_0}(a_{\text{fail}}\mid h,f)-\log\pi_{\theta_0}(a_{\text{fail}}\mid h)$，$f$ 用该档的 `help_text` | $\delta$ 普遍为正 → "带反馈的自己"更接近正确动作，方案 B 有信号；$\delta\approx0$ → 直接放弃 |
+| **D：偏好可行性** | 算 $\Delta=\log\pi(a^\star)-\log\pi(a_{\text{fail}})$ 与 CHES（chosen/rejected 隐状态相似度） | 我们的 pair 有 86% token 重合，是 likelihood displacement 高危区；$\Delta$ 若已普遍 >0，DPO 梯度本来就接近零 |
+
+### P1′ — 配方扫描（~4 GPU·h，**用动作级指标，不用任务成功率**）
+
+我们的成功率信号（12.50 vs 14.71，n=17）分辨不了任何配方差异。改用 held-out 动作级指标：
+**warm-start 数据上的 KL 漂移 + 同一批状态上 greedy 动作改变率 + $a^\star$ 的 NLL/argmax 命中率**。
+
+| 维度 | 取值 |
+|---|---|
+| lr | **3e-6 / 1e-5 / 3e-5 / 1e-4**（我们现在的 5e-5+1 epoch 在文献区间之外；AppWorld 配方用 3e-5×8 passes 或 3e-6×15 epochs） |
+| 视图 | 整段 CE（现状）/ **`--action-only`**（只监督代码块）/ **edit-only**（`spans`，只监督分叉 token） |
+| 固定 | LoRA r=16 α=32 全 linear、clip 1.0、wd 0.01、warmup 2 步、8 passes |
+
+**先跑 lr 扫描**（固定数据），否则无法区分"配方无效"和"lr 没调"——这是文献里 4B 级 LoRA 最常见的坑。
+
+### P2 — 外化首轮（最高优先，~5–8 GPU·h，**唯一有望超过 MDE 的方向**）
+
+1. 用 `msh.taxonomy` 重聚类现有 `repairs.json`（CPU，秒级）→ 5 个 ≥3 的簇；
 2. 对 `premature_completion`（3 状态，$\ell>400$）与 `wrong_endpoint_or_param` 先提候选组件；
-3. 放宽 D1 / `max_regression`，跑 `component_accept`（dev_sel 84 × k=4，base vs base+组件，场景聚类 bootstrap）；
+3. 放宽 D1（簇内 L2 占比 ≥ 阈值）与 `max_regression`，跑 `component_accept`（dev_sel 84 × k=4，场景聚类 bootstrap）；
 4. 产出 H1，评 32 面板 + dev_sel 的 H0/H1 两格。
 
-**预期**：若组件被接受，H1 在这 3–9 个状态上应显著高于 H0（它们 θ0 只有 1.4%）。
-这是目前**最可能产生 >3.6pp 可测效应**的实验。
+### P3 — 若 P0′/P1′ 指向"不写 $a^\star$"：HinT-SD 式 token 级反向 KL
 
-### P2 — 内化的机制验证（~4 GPU·h，小而准）
-
-在 **4 个 $\ell\le25$ 的状态**上做三臂对照（1 seed）：
-`warm_only` vs `整段 a* SFT`（现状）vs `edit-only SFT`（只监督差异 token）。
-指标：`p_emit`、`--greedy-match`（argmax 命中率 / 首次失配位置）、这 4 个状态的成功率。
-
-**判据**：edit-only 的 argmax 命中率应显著高于整段 SFT，且首次失配位置后移。
-若成立，说明"只学差异"是对的；若不成立，内化通道应直接降级为论文里的负结果分析。
-
-### P3 — 偏好学习（若 P2 有信号）
-
-用 `build_preference_pairs` 产出的 `(a*, a_own)` 对做 DPO/RPO（配方见 §5）。
-风险：17 对样本、单一 pair 过拟合；需要与 warm-start rehearsal 混训。
+只保留 $k^\star$ 定位，把 L4 的"教师写整段动作"换成"教师写 ≤3 句纠正反馈 $f$"，训练目标改成
+在**学生自己原来那个失败动作的 token** 上最小化 $D_{\mathrm{KL}}(\pi_\theta(\cdot|h,a_{<t})\,\|\,\mathrm{sg}[\pi_\theta(\cdot|h,f,a_{<t})])$。
+这是文献里唯一在 **AppWorld + Qwen3-4B-Instruct + LoRA** 上把 Avg@4 翻倍（9.74→18.46）的配方，
+且**完全绕开"$a^\star$ 发不出来"**（因为根本不用 $a^\star$）。超参：LoRA 仅 q,v、r=32 α=64 dropout 0.05、
+lr 3e-6、15 epochs、每条轨迹 ≤3 个目标步。
 
 ### P4 — 完整轮（内化 + 外化 + 2×2）
 
-只有 P1/P2 至少一个出信号后才做。
+只有 P1′/P2 至少一个出信号后才做。
 
 ### 明确不做
 
 - 不扩面板：机制没修好之前，扩面板只会增加"发不出来的动作"和"没有簇的细类"。
-- 不再跑"整段 $a^\star$ SFT"的任何变体（已两次证明有害）。
+- **不再跑"整段 $a^\star$ + 教师 thought 一起监督"的任何变体**——这是文献里唯一被证明会掉到初始模型以下的写法。
+- **不做单轮小样本 DPO**：Agentic-DPO 的 Prop 1 证明在 $\theta_0$ 处 DPO 梯度与 SFT 梯度**共线**，
+  单轮 17 对 ≈ 单轮 17 条 SFT，换损失形式救不了。
 
 ---
 
-## 5. 训练配方（文献调研）
+## 5. 训练配方（文献调研已完成，详见 `raw_training_recipes.md`）
 
-见 `ducc_review/raw_training_recipes.md`（联网调研：DPO/RPO 在 agent 轨迹上的超参、
-拒绝采样微调配方、最小编辑式模仿、完整专家模仿为何有害的实证与替代做法、LoRA 少样本 SFT 的坑）。
-本节结论待该文件完成后补入；**在拿到它之前，P2 先只跑 edit-only SFT**（不需要新 trainer）。
+**我们观察到的现象在文献里被复现过三次，且都有量化解释：**
+
+| 我们的观察 | 文献对应 | 数字【实测】 |
+|---|---|---|
+| 模仿教师写的纠正动作 → 低于未训练模型 | HINT 2606.11559 的 SD(demo) | τ-bench Retail 27.2→**22.5**、WebShop 21.8→**17.4**；作者："密集自蒸馏本身无害，害处来自上下文里有后面的动作可抄" |
+| 同上 | CoT-Proxy 2611.33148（**AppWorld + Qwen3-4B + LoRA**） | 保留教师可见文本 → action-only **5.0%**，低于初始 7.3%；裁成纯动作 → **17.9%** |
+| loss 被最陌生的 token 主导 | WebKD 2610.19834 的 **perplexity premium** | 学生自己 1.13 / 教师原始改写 1.90 / 教师用学生风格改写 **1.25** nats/token；premium 几乎全在 rationale token 上 |
+| 86% argmax 重合 = 覆盖已经正确的部分 | JudgeMix 2611.16174（AppWorld） | 9B 上最优 **w=0**（做对的步完全不给监督），2B 上 w=0.5 |
+
+**四条直接影响我们配方的结论：**
+
+1. **我们的 $a^\star$ 是 `thought + ```python ... ``` `，且按 `full` 模式监督**——
+   这正是 CoT-Proxy 测出来"会掉到初始模型以下"的那个配置。
+   → **已实现 `--action-only`**（`msh/arms.py::_action_only`，把修复段改成 `code_only` 模式）。
+   这是本轮**最便宜、最有先验**的一个改动。
+2. **"让学生自己重写教师的纠正"被实测为负收益**：WebKD 的 Student Re-style Edit 28.2 **<** 域内 BC 29.4，
+   而"让**教师用学生风格写**"是 **39.8**。→ 我们需要的是**教师风格化改写**（prompt 里放 K=3 条学生自己的风格范例），
+   不是学生重写。这与 §3.1 的 edit-only 不冲突：edit-only 是**监督位置**的改动，风格化是**数据**的改动。
+3. **域内 rehearsal 会把学习抹掉**：CoT-Proxy 把 replay 换成域内数据后，action-only 从 17.9 掉回 **7.3（= 初始）**。
+   我们的 warm-start rehearsal 是**域内 CE**，方向相反——它把模型拉回 warm-start 策略，
+   **这可能正是"受训状态反而更差"的一部分原因**。→ replay 应改成 **15% 域外 + KL-to-init 锚**，
+   并且**所有臂用同一种 replay 形式**（否则对比被混淆）。
+4. **lr 必须先扫**：4B 级 LoRA 的 lr 在文献里跨两个数量级（3e-6 ~ 5e-4），且对 lr 单调敏感直到发散。
+
+**可直接抄的 AppWorld/Qwen3-4B 配方【实测】**：
+
+| 来源 | LoRA | lr | passes | 其他 |
+|---|---|---|---|---|
+| CoT-Proxy | r=16 α=32 全 linear，dropout 0 | **3e-5** 常数，2 步 warmup，clip 1.0 | **8** | 15% **域外** replay 做 KL-to-init 锚 |
+| HinT-SD | **仅 q,v**，r=32 α=64，dropout 0.05 | **3e-6** 线性，warmup 5% | 15 epochs | 4 rollouts/任务，≤3 目标步，token 级反向 KL |
+| BubbleTune | q,k,v,o r=16 α=32 | 1e-4 常数 | 2 | 只对 assistant token 计 loss |
+
+**我们现在的配方**（lr 5e-5、1 epoch、域内 CE rehearsal、整段 $a^\star$ 含教师 thought）
+**恰好把文献里三条"不要这样做"全占了**。
 
 ---
 
@@ -197,8 +244,11 @@ MSH 的价值恰恰在于把状态**精确地分到两侧**，而固定档基线
 |---|---|
 | `msh/taxonomy.py`（新） | 9 个粗类 + 确定性关键词映射 + `coarse_counts`。实测把 22 个状态从"最大簇 2"变成"5 个 ≥3 的簇"。设计成**不需要重跑阶梯**即可重聚类已有记录 |
 | `msh/preference.py`（新） | `diff_spans(chosen, rejected)`（词级 diff，返回 $a^\star$ 中真正不同的字符跨度）、`diff_stats`、`own_action`、`build_preference_pairs`（同上下文的 `(a*, a_own)` 对 + 差异跨度 + 统计） |
+| `msh/arms.py` | `_action_only()` + `build_arm_dataset(action_only=)`：把修复段的监督模式改成 `code_only`，**不再监督教师的 thought 文本**（CoT-Proxy 测出这是唯一会掉到初始模型以下的配置） |
+| `scripts/build_arms.py` | `--action-only` |
+| `msh/profile.py` | `state_routes(kappa_metric="total", externalize_above=, n_min=)`：高 $\kappa_{\text{total}}$ 且粗类簇 ≥ n_min 的状态路由到**外化**而不是 defer |
 | `scripts/train_sft.py` | `SFTDataset` 支持 `assistant_loss[].spans`：只监督指定字符跨度（edit-only SFT），`<|im_end|>` 仍被监督；未给 `spans` 时行为不变 |
-| `tests/test_protocol_20261218.py` | 4 个新测试：粗类把 22 个真实标签聚成 ≥4 个可外化簇、diff 只隔离真正的编辑、偏好对共享上下文并跳过缺失轨迹、edit-only 只监督差异 token（需 torch，本机 skip）。本机 `37 passed / 4 skipped` |
+| `tests/test_protocol_20261218.py` | 7 个新测试：粗类把 22 个真实标签聚成 ≥4 个可外化簇、diff 只隔离真正的编辑、偏好对共享上下文并跳过缺失轨迹、edit-only 只监督差异 token（需 torch，本机 skip）、`state_routes` 按序列级 κ 分流到外化、`_action_only` 只隔离代码块。本机 `39 passed / 4 skipped` |
 
 ---
 

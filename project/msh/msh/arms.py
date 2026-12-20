@@ -290,6 +290,35 @@ def allocate_budget(base: list[dict], extra: list[dict], target: int | None,
                   "target": target}
 
 
+def _action_only(record: dict) -> dict:
+    """Supervise only the code block of every segment, leaving the thought text free.
+
+    A repair action is written by the teacher, so its surrounding thought is the
+    teacher's wording, not the student's.  CoT-Proxy (2611.33148, AppWorld +
+    Qwen3-4B) measured exactly this: keeping the teacher's visible text drops the
+    action-only variant to 5.0% -- **below the untrained 7.3%** -- while cropping
+    the response to the parsed action gives 17.9%.  Our repair records are
+    ``thought + ```python ... ``` `` and are supervised in ``full`` mode, i.e. we
+    are in the configuration that was measured to be actively harmful.
+
+    Segments without a code fence keep ``full`` (there is nothing to isolate).
+    """
+    out = dict(record)
+    msgs = record.get("messages", [])
+    segs = []
+    for seg in record.get("assistant_loss", []):
+        s2 = dict(seg)
+        idx = s2.get("message_index")
+        content = msgs[idx].get("content", "") if idx is not None and idx < len(msgs) else ""
+        if "```python" in content or "```" in content:
+            s2["mode"] = "code_only"
+        segs.append(s2)
+    out["assistant_loss"] = segs
+    out["meta"] = dict(record.get("meta", {}))
+    out["meta"]["action_only"] = True
+    return out
+
+
 def dataset_digest(rows: list[dict]) -> str:
     h = hashlib.sha256()
     for r in rows:
@@ -307,7 +336,8 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                       harness=None, repair_share: float | None = None,
                       kappa_metric: str = "per_token",
                       kappa_total_max: float | None = None,
-                      view: str = "repair_only") -> dict:
+                      view: str = "repair_only",
+                      action_only: bool = False) -> dict:
     """Materialise one arm's JSONL and its summary.
 
     Requires AppWorld (for the initial chat messages), so this runs on the
@@ -324,6 +354,9 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
     the suffix) or ``full`` (the whole spliced trajectory).  The suffix matters
     because the panel showed that learning a* alone does not make the student
     finish the task.
+
+    ``action_only`` supervises only the code block of each repair segment,
+    leaving the teacher's thought text unsupervised (see :func:`_action_only`).
     """
     if view not in ("repair_only", "repair_suffix", "full"):
         raise ValueError(f"view must be repair_only|repair_suffix|full, got {view!r}")
@@ -367,6 +400,8 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
                 rec = make_repair_only(rec)
             elif view == "repair_suffix":
                 rec = make_repair_suffix(rec)
+            if action_only:
+                rec = _action_only(rec)
             if arm == "keep_help":
                 k_star = rec.get("meta", {}).get("msh_k_star")
                 help_text = st["lr"].get("help_text") or ""
@@ -386,7 +421,8 @@ def build_arm_dataset(arm: str, repairs: list[dict], warmstart_path: str | Path,
         "arm": arm, "n_states_selected": len(states), "n_records": len(extra),
         "n_skipped_export": skipped, "tw": tw, "seed": seed, "kappa_max": kappa_max,
         "kappa_metric": kappa_metric, "kappa_total_max": kappa_total_max,
-        "view": view, "repair_only": view == "repair_only",
+        "view": view, "action_only": action_only,
+        "repair_only": view == "repair_only",
         "repair_share": repair_share,
         "levels": _level_hist(states),
         "kappa_mean": _mean([s["weight_kappa"] for s in states]),
