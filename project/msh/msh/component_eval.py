@@ -8,6 +8,7 @@ that paired comparison; the actual rollouts are injected.
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -35,14 +36,57 @@ def _groups_for(task_ids: list[str], groups: dict[str, str] | None) -> list[str]
     return labels if len(set(labels)) >= 2 else None
 
 
+def _infer_repeats(rates: list[float], max_k: int = 16) -> int:
+    """Smallest ``k`` such that every rate is a multiple of ``1/k``."""
+    for k in range(1, max_k + 1):
+        if all(abs(r * k - round(r * k)) < 1e-6 for r in rates):
+            return k
+    return 1
+
+
+def null_regressions(base_rates: list[float], min_regression_delta: float = 0.0,
+                     n_sim: int = 2000, seed: int = 20261214) -> float:
+    """Expected number of "regressions" for a component with **no** effect.
+
+    Both arms are simulated as ``k`` independent Bernoulli draws at the observed
+    base rate, and a task counts when the candidate arm comes out lower by more
+    than ``min_regression_delta``.  This is the noise floor of the regression
+    gate: an acceptance rule that rejects on "any decrease" rejects a no-op
+    component most of the time (for p=0.2, k=4 that is ~32% of the tasks).
+    """
+    if not base_rates:
+        return 0.0
+    k = _infer_repeats(base_rates)
+    rng = random.Random(seed)
+    total = 0
+    for _ in range(n_sim):
+        cnt = 0
+        for p in base_rates:
+            b = sum(1 for _ in range(k) if rng.random() < p) / k
+            c = sum(1 for _ in range(k) if rng.random() < p) / k
+            if b - c > min_regression_delta:
+                cnt += 1
+        total += cnt
+    return total / n_sim
+
+
 def compare_outcomes(base: TaskOutcomes, cand: TaskOutcomes,
                      groups: dict[str, str] | None = None,
-                     n_boot: int = 2000, seed: int = 20261214) -> EvalComparison:
+                     n_boot: int = 2000, seed: int = 20261214,
+                     min_regression_delta: float = 0.0) -> EvalComparison:
     """Pair by task id; positive means the component helped.
 
     The reported ``gain`` is the **paired** mean difference, so its centre
     matches the bootstrap CI (the old marginal difference could disagree with
     the CI whenever the two arms did not score exactly the same tasks).
+
+    ``min_regression_delta`` is the drop (in success rate) a task must show to
+    count as a regression.  With ``k`` repeats per task a single flipped rollout
+    moves the rate by ``1/k``, so "any decrease" is mostly sampling noise: for a
+    component with **no** effect and per-task rate 0.2 at k=4, ~32% of the tasks
+    come out lower by chance.  ``null_regressions`` reports that noise floor
+    (simulated from the base rates), so a report can say whether the observed
+    count is above or below what a no-op would produce.
     """
     bmap = dict(zip(base.task_ids, base.success))
     cmap = dict(zip(cand.task_ids, cand.success))
@@ -55,13 +99,21 @@ def compare_outcomes(base: TaskOutcomes, cand: TaskOutcomes,
     rep = bootstrap_report(c, b, groups=labels, n_boot=n_boot, seed=seed)
     delta = rep["delta"]
     ci = rep["ci95"]
-    regressions = [t for t in common if cmap[t] < bmap[t]]
+    any_drop = [t for t in common if cmap[t] < bmap[t]]
+    regressions = [t for t in common if bmap[t] - cmap[t] > min_regression_delta]
     improvements = [t for t in common if cmap[t] > bmap[t]]
+    null = null_regressions(b, min_regression_delta=min_regression_delta, seed=seed)
     cost = {k: float(cand.cost.get(k, 0.0)) - float(base.cost.get(k, 0.0))
             for k in set(base.cost) | set(cand.cost)}
     return EvalComparison(gain=delta, ci=ci, n_tasks=len(common),
                           regressions=regressions, cost=cost,
-                          notes=(f"improvements={len(improvements)} regressions={len(regressions)} "
+                          null_regressions=null,
+                          n_regressions_any=len(any_drop),
+                          notes=(f"improvements={len(improvements)} "
+                                 f"regressions={len(regressions)} "
+                                 f"(any_drop={len(any_drop)}, "
+                                 f"null_expected={null:.1f}, "
+                                 f"min_delta={min_regression_delta}) "
                                  f"regression_rate={len(regressions) / len(common):.3f} "
                                  f"resample={rep['resample_unit']} n_clusters={rep['n_clusters']} "
                                  f"p_one_sided={rep['p_one_sided']:.4f}"))

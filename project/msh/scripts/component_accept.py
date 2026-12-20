@@ -59,6 +59,16 @@ def main() -> None:
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--min-gain", type=float, default=0.0)
     ap.add_argument("--max-regression-rate", type=float, default=0.05)
+    ap.add_argument("--min-regression-delta", type=float, default=0.0,
+                    help="a task counts as a regression only when its success rate drops by "
+                         "more than this.  With --repeats k a single flipped rollout moves a "
+                         "task by 1/k, so 0 counts sampling noise: at k=4 a component with no "
+                         "effect at all produces ~20%% regressed tasks (the run prints the "
+                         "simulated null expectation).  0.25 or 0.5 makes the gate meaningful.")
+    ap.add_argument("--harm-tolerance", type=float, default=None,
+                    help="safety gate instead of a positive-gain gate: reject only when the "
+                         "paired CI reaches below -tolerance.  Use together with a mechanism "
+                         "check on the states the component targets.")
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--require-dev-sel", action="store_true",
                     help="abort when a task id is not in the dev_sel split")
@@ -88,15 +98,19 @@ def main() -> None:
             results.append({"candidate": cand.id, "accepted": False, "reason": f"add_failed: {e}"})
             continue
         cand_outcomes, cand_infra = _outcomes(rb, ids, h1, a.repeats, a.alias)
-        comp = compare_outcomes(base_outcomes, cand_outcomes, groups=groups, n_boot=a.n_boot)
+        comp = compare_outcomes(base_outcomes, cand_outcomes, groups=groups, n_boot=a.n_boot,
+                                min_regression_delta=a.min_regression_delta)
         max_regression = int(a.max_regression_rate * max(comp.n_tasks, 1))
         ok, why = Externalizer.decide(cand, comp, min_gain=a.min_gain,
-                                      max_regression=max_regression)
+                                      max_regression=max_regression,
+                                      harm_tolerance=a.harm_tolerance)
         results.append({
             "candidate": cand.id, "cluster": cand.cluster, "kind": cand.kind,
             "accepted": ok, "reason": why,
             "comparison": {"gain": comp.gain, "ci": comp.ci, "n_tasks": comp.n_tasks,
-                           "regressions": comp.regressions, "notes": comp.notes},
+                           "regressions": comp.regressions, "notes": comp.notes,
+                           "null_regressions": comp.null_regressions,
+                           "n_regressions_any": comp.n_regressions_any},
             "n_infra_errors": cand_infra,
         })
         if ok:

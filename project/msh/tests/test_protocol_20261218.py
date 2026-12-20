@@ -651,3 +651,29 @@ def test_action_only_isolates_the_code_block():
     # a segment without a fence keeps full, otherwise it would lose all supervision
     assert out["assistant_loss"][1]["mode"] == "full"
     assert out["meta"]["action_only"] is True
+
+
+def test_regression_gate_reports_its_noise_floor():
+    """A no-op component must be visibly above the regression noise floor."""
+    from msh.component_eval import TaskOutcomes, compare_outcomes, null_regressions
+
+    ids = [f"s{i // 3}_{i % 3}" for i in range(60)]
+    base = TaskOutcomes(ids, [0.25] * 60)          # k=4, uniform rate
+    same = TaskOutcomes(ids, [0.25] * 60)
+    comp = compare_outcomes(base, same, groups={t: t.rsplit("_", 1)[0] for t in ids},
+                            n_boot=200, min_regression_delta=0.0)
+    assert comp.n_regressions_any == 0 and comp.gain == 0.0
+    # the null expectation for "any drop" at k=4 is large, so a gate on it is noise
+    null_any = null_regressions([0.25] * 60, min_regression_delta=0.0, n_sim=400)
+    null_big = null_regressions([0.25] * 60, min_regression_delta=0.5, n_sim=400)
+    assert null_any > 5 and null_big < null_any / 3
+    # a 0.25 drop is one flipped rollout at k=4: it is counted as "any drop"
+    # but not as a regression once a magnitude threshold is required
+    cand = TaskOutcomes(ids, [0.25] * 59 + [0.0])
+    groups = {t: t.rsplit("_", 1)[0] for t in ids}
+    strict = compare_outcomes(base, cand, groups=groups, n_boot=200,
+                              min_regression_delta=0.25)
+    assert strict.regressions == [] and strict.n_regressions_any == 1
+    loose = compare_outcomes(base, cand, groups=groups, n_boot=200,
+                             min_regression_delta=0.2)
+    assert loose.regressions == [ids[-1]]

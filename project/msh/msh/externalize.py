@@ -30,6 +30,11 @@ class EvalComparison:
     regressions: list[str] = field(default_factory=list)
     cost: dict = field(default_factory=dict)
     notes: str = ""
+    # noise floor of the regression gate: how many tasks a component with no
+    # effect at all would push below the base arm at this k (see
+    # component_eval.null_regressions)
+    null_regressions: float = 0.0
+    n_regressions_any: int = 0
 
 
 @dataclass
@@ -324,15 +329,31 @@ class Externalizer:
     @staticmethod
     def decide(candidate: ComponentCandidate, comparison: EvalComparison,
                min_gain: float = 0.0, max_regression: int = 0,
-               max_cost: float | None = None) -> tuple[bool, str]:
-        """Acceptance rule: positive paired CI, no regression, audit clean."""
+               max_cost: float | None = None,
+               harm_tolerance: float | None = None) -> tuple[bool, str]:
+        """Acceptance rule: audit clean, regressions within budget, gain positive.
+
+        ``harm_tolerance`` turns the gain check into a **safety** check: the
+        component is rejected only when the paired CI reaches below
+        ``-harm_tolerance``, instead of requiring the lower bound to be positive.
+        A component that fixes a handful of failure modes cannot move the
+        aggregate CI above zero on a task list that mostly does not contain
+        them, so requiring ``ci[0] > 0`` rejects every real component; the
+        mechanism has to be shown on the states the component targets
+        (see ``component_accept --mechanism-task-ids``).
+        """
         if not candidate.audit_ok:
             return False, f"audit: {candidate.audit_reason}"
         if len(comparison.regressions) > max_regression:
             return False, "regression"
-        if comparison.ci and comparison.ci[0] <= min_gain:
+        if harm_tolerance is not None:
+            if comparison.ci and comparison.ci[0] < -abs(harm_tolerance):
+                return False, "harm_ci"
+            if not comparison.ci and comparison.gain < -abs(harm_tolerance):
+                return False, "harm"
+        elif comparison.ci and comparison.ci[0] <= min_gain:
             return False, "gain_ci_not_positive"
-        if not comparison.ci and comparison.gain <= min_gain:
+        elif not comparison.ci and comparison.gain <= min_gain:
             return False, "gain_not_positive"
         if max_cost is not None:
             spent = sum(float(v) for v in comparison.cost.values() if isinstance(v, (int, float)))
