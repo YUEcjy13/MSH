@@ -512,6 +512,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P1′ lr 扫描 4 个 job（3e-6/1e-5/3e-5/1e-4）已提交；另提交 `2010805`（dependency afterok）在 17 个 a* 状态上测各 lr 的 NLL/greedy-match，输出 `runs/b2/s3/lr_scan/action_metrics.json`。
 - P1′ lr 扫描完成（action-only，8 passes）：a* mean NLL/token θ0 0.9667 → 3e-6 0.9124 → 1e-5 0.8708 → 3e-5 0.7828 → 1e-4 0.7011；argmax 83.4%→86.1%；但 `p_emit≥0.2` 仍全为 0。动作级指标单调改善，任务成功率未测。
 - 外化 acceptance 最终 `n_accepted=0`：premature −0.89pp（13 regressions）、endpoint 0.0（14 regressions），H1 为空。
+- 机制门 `2012420` 完成（22 个面板失败状态，k=4）：premature 候选 +2.27pp，CI [−3.26,+7.14]，2 regressions（null≈2.4）；endpoint 候选 −3.41pp，CI [−10.23,+3.26]，6 regressions。均因 CI/regression 被拒，H1 为空；机制门显示 premature 点估计为正但不显著。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
 - 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
