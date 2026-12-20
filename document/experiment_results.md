@@ -646,3 +646,15 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 
 - H0−H1 = +5.47pp，bootstrap CI [−1.67,+12.5]；点估计上 H1 在面板上**有害**，且触发率很高。
 - 安全门（dev_sel 84）接受、机制门（22 状态）方向为正，但 32 面板外部效度为负；外化接受规则仍不能直接用于部署决策，需要外部模型解释/改门。
+
+**触发器特异性审计（零 GPU）**
+
+| 候选 | pattern | fail 命中 | success 命中 | lift | 结论 |
+|---|---|---:|---:|---:|---|
+| premature（原始） | `Execution successful` | 9.99% | 11.94% | 0.84 | 拒绝 |
+| endpoint（原始） | `Unexpected parameter...` | 5.84% | 3.89% | 1.50 | 拒绝 |
+| premature（窄化重合成） | `successful|Execution` | 49.74% | 42.22% | 1.18 | 拒绝 |
+| endpoint（窄化重合成） | 精确 `Unexpected parameter...` pattern | 5.84% | 3.89% | 1.50 | 拒绝 |
+
+- 判据：`fire_rate_success ≤ 0.10` 且 `lift ≥ 2.0`。两轮候选都未通过；premature 的可观测失败签名与成功轨迹不可区分，endpoint 的精确错误 pattern 仍然不够特异。
+- 这解释了 H1 在 32 面板上的负效应；按外部 P3，需要结构化触发（失败签名/复合条件），不再放宽门。
