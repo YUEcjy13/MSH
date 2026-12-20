@@ -214,6 +214,12 @@ class ReactCodeAgent:
             traj.tests = tracker.to_dict(stats_only=True)
         traj.meta["replay_mismatch"] = mismatches
         traj.meta["n_prefix"] = len(prefix)
+        # Deployment-hook firing is needed to interpret a 0.0pp acceptance
+        # result: a component that never fired cannot have helped or hurt.
+        hook = self.obs_hook
+        if hook is not None and hasattr(hook, "counts"):
+            traj.meta["hook_counts"] = dict(getattr(hook, "counts", {}) or {})
+            traj.meta["hook_fired"] = dict(getattr(hook, "fired", {}) or {})
         if not keep_outputs:
             shutil.rmtree(DATA_ROOT / "experiments" / "outputs" / exp, ignore_errors=True)
         return traj
