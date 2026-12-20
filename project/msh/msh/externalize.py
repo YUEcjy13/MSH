@@ -390,7 +390,8 @@ Failure observation signatures:
 
 Design a component that is:
 - generic to this cluster, not tied to one task or one literal value;
-- state-local: provide a regex trigger that matches the relevant failure observation, or explain why a start-of-task rule is unavoidable;
+- state-local: provide a regex trigger that matches a distinctive substring of the failure observation, or explain why a start-of-task rule is unavoidable;
+- trigger-specific: the pattern MUST NOT be a generic token such as "Output", "error", "Traceback", "Execution successful", or a common API name. It must fire on the failure signature and must NOT fire on observations from already-successful trajectories. If no such pattern exists, return an empty pattern;
 - safe: no code blocks, no reference-solution values, no emails/phone numbers/ids/amounts, no test assertions;
 - minimal: at most two sentences.
 
