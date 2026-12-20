@@ -232,7 +232,11 @@ class Externalizer:
         if rec.n_states < self.n_min:
             return []
         help_text = _clean_help(rec.representative_help())
-        if not help_text:
+        # L4-only clusters have no help text, but their failure signatures are
+        # exactly what the teacher needs to design a deployable check.  Do not
+        # discard the cluster before giving the synthesizer a chance; without a
+        # synthesizer there is still no evidence to generalise from.
+        if not help_text and self.synthesizer is None:
             return []
         patterns = rec.trigger_patterns()
         pattern = patterns[0] if patterns else ""
@@ -254,6 +258,8 @@ class Externalizer:
                     synth_reason = str(synth.get("rationale") or "")[:200]
             except Exception as e:
                 synth_reason = f"synthesizer_failed:{e!r}"[:200]
+        if not help_text:
+            return []
         # A state-local component without a trigger signature would become a
         # global rule; refuse it rather than recreate the H0+ failure.  A
         # prompt_rule is only allowed when the caller supplied task features
