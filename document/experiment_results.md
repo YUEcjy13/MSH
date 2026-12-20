@@ -627,3 +627,12 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 产物：`runs/b2/s3/lr_scan/action_metrics.json`。
 
 **外化首轮**：两个候选 cardinality/trigger 正常后被 regression 拒绝（premature −0.89pp，13 regressions；endpoint 0.0，14 regressions），H1 为空。
+
+## E17 外化：修噪声门后的机制/安全门
+
+- 机制门（22 个面板失败状态，k=4）：两个候选均 +2.27pp（4 improvements / 2 regressions），CI [−3.41,+7.61]；RecoveryHook 触发 14–32 次/22-task seed，组件确实触发。
+- 安全门（dev_sel 84，k=4，`--min-regression-delta 0.5 --harm-tolerance 0.02`）：
+  - premature：+0.60pp，CI [−2.67,+3.89]，1 个 >0.5 退化；被 `harm_ci` 拒绝。
+  - **endpoint：+1.49pp，CI [−1.79,+5.67]，0 个 >0.5 退化；accepted**；H1 含 `ext-wrong_endpoint_or_param-prompt_rule-r0`，触发 52–70 次/84-seed。
+- 关键修复：`component_accept` 之前让候选 harness 复用 H0 id，`RolloutBackend` 直接重载 base rollout，导致假的 0 增益；已改为唯一 harness id，并保存 rollout 以报告触发率。
+- H1 的 32 面板 H0/H1 k=4 评测 `2017029` 已提交。
