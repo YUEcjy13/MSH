@@ -17,6 +17,6 @@ IDS=$(cat manifests/b2_p0prime_ids.txt)
   --data runs/b2/s3/p0prime_forward.jsonl \
   --base "$MSH/model/Qwen3-4B-Instruct-2507" \
   --adapters "theta0=$MSH/project/msh/runs/b2/warmstart_adapter_3seed" \
-  --task-ids "$IDS" --greedy-match \
+  --task-ids "$IDS" --greedy-match --max-length 4096 \
   --out runs/b2/s3/p0prime_forward_theta0.json
 echo "=== P0-prime forward done ==="
