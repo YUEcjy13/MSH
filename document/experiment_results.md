@@ -609,3 +609,21 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - B：7 个有 help_text 的状态，a_fail 的 NLL 加 help 后平均 +25.4（0/7 下降；3 个变化 +50~+72，4 个不变）。反馈信号没有让失败动作更接近正确动作。
 - D：a* 与 a_fail 的 NLL 差平均 446 nats（16/17 a* 更低），说明 a* 本身比失败动作更接近学生分布，但 DPO 的 chosen/rejected 仍有 86% token 重合，需要外部模型判断其梯度价值。
 - 产物：`runs/b2/s3/p0prime_forward_theta0.json`。
+
+## E16 P1′ lr 扫描（action-only，1 seed）
+
+- 数据：`runs/b2/arms_action_only/msh/mix.jsonl`，17 条 repair-only 记录只监督代码块 + 175 条 warm-start；8 passes、seed100、LoRA r16 α32。
+- 指标：17 个受训状态的 a* NLL、argmax 命中率；训练后 `p_emit≥0.2` 的档位数。
+
+| adapter | mean NLL/token | argmax 命中率 | p_emit≥0.2 |
+|---|---:|---:|---:|
+| θ0 | 0.9667 | 83.4% | 0 |
+| lr 3e-6 | 0.9124 | 84.2% | 0 |
+| lr 1e-5 | 0.8708 | 84.4% | 0 |
+| lr 3e-5 | 0.7828 | 85.1% | 0 |
+| lr 1e-4 | **0.7011** | **86.1%** | 0 |
+
+- 动作级指标随 lr 单调改善，说明 action-only + 更高 lr 确实在把 a* 写进模型；但 `p_emit≥0.2` 仍为 0，且未测任务成功率（机制指标优先，外部明确要求）。
+- 产物：`runs/b2/s3/lr_scan/action_metrics.json`。
+
+**外化首轮**：两个候选 cardinality/trigger 正常后被 regression 拒绝（premature −0.89pp，13 regressions；endpoint 0.0，14 regressions），H1 为空。
