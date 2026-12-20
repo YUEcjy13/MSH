@@ -98,6 +98,12 @@ class SFTDataset(Dataset):
         modes = {x["message_index"]: x["mode"] for x in rec.get("assistant_loss", [])}
         seg_weights = {x["message_index"]: float(x.get("weight", 1.0))
                        for x in rec.get("assistant_loss", [])}
+        # Optional per-segment character sub-spans (msh.preference.diff_spans):
+        # supervise only the tokens where the repair differs from the student's
+        # own action, instead of the whole action.  Plain SFT on a* pushes the
+        # model towards an arbitrary realisation of the ~80% it already agrees
+        # with, which is what made the S3/P0 trained states worse than warm-only.
+        seg_spans = {x["message_index"]: x.get("spans") for x in rec.get("assistant_loss", [])}
         text = self.tok.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=False, enable_thinking=False
         )
@@ -122,6 +128,7 @@ class SFTDataset(Dataset):
             if mode not in ("full", "code_only"):
                 continue
             content = msg.get("content", "")
+            original = content
             # Qwen3's template treats the part after ``</think>`` as the visible
             # assistant content and moves the prefix into a reasoning block.
             # Align against the visible part, not the raw message.
@@ -153,7 +160,13 @@ class SFTDataset(Dataset):
             # it explicitly; otherwise the model never learns to stop.
             end_token = "<|im_end|>"
             end_span = (end, end + len(end_token)) if text.startswith(end_token, end) else None
-            if mode == "full":
+            sub = seg_spans.get(i)
+            if mode == "full" and sub and content is original:
+                # edit-only supervision: only the tokens that differ from the
+                # student's own action (offsets are relative to the content)
+                spans = [(start + s, start + e) for s, e in sub
+                         if 0 <= s < e <= len(content)]
+            elif mode == "full":
                 spans = [(start, end)]
             else:
                 span = _code_span(content)

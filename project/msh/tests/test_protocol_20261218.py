@@ -510,3 +510,93 @@ def test_arm_view_rejects_unknown_views():
     from msh.arms import build_arm_dataset
     with pytest.raises(ValueError):
         build_arm_dataset("msh", [], "warm.jsonl", "out.jsonl", view="suffix_only")
+
+
+# ------------------------------------- coarse taxonomy + minimal-edit views
+def test_coarse_taxonomy_gives_externalisable_clusters():
+    from msh.taxonomy import COARSE_CLASSES, coarse_category, coarse_counts
+    # the 19 free-form labels the locator produced on the B2 panel
+    fine = ["missing_authentication", "wrong_endpoint_and_missing_token",
+            "missing_authentication", "wrong_spotify_access_token",
+            "incomplete_library_processing", "incomplete_manifest",
+            "incomplete_manifest", "missing_pagination",
+            "premature_failure_completion", "unverified_completion",
+            "premature_task_failure", "overwrite_instead_of_append",
+            "wrong_action_deny_instead_of_pay", "incorrect_update_content",
+            "wrong_api_endpoint", "wrong_api_parameter", "wrong_api_endpoint",
+            "wrong_response_handling", "wrong_report_format",
+            "wrong_response_structure", "missing_coworker_filter",
+            "missing_existing_review_and_update_logic"]
+    assert len(set(fine)) == 19
+    counts = coarse_counts(fine)
+    assert set(counts) <= set(COARSE_CLASSES)
+    # the whole point: n_min=3 becomes reachable, while fine labels never reach it
+    assert max(counts.values()) >= 3
+    assert sum(1 for v in counts.values() if v >= 3) >= 4
+    assert coarse_category("wrong_action_deny_instead_of_pay") == "wrong_action_choice"
+    assert coarse_category("overwrite_instead_of_append") == "wrong_write_semantics"
+    assert coarse_category("unlocated") == "other" and coarse_category(None) == "other"
+
+
+def test_diff_spans_isolates_the_edit():
+    from msh.preference import diff_spans, diff_stats
+    own = "I will pay.\n```python\napis.venmo.pay(amount=10)\n```"
+    rep = "I will pay.\n```python\napis.venmo.pay(amount=12, note='rent')\n```"
+    spans = diff_spans(rep, own)
+    assert spans, "an edited action must produce at least one span"
+    edited = "".join(rep[s:e] for s, e in spans)
+    assert "12" in edited and "note" in edited
+    assert "apis.venmo.pay" not in edited          # the shared code is not supervised
+    st = diff_stats(rep, own)
+    assert 0 < st["edited_share"] < 1
+    # identical actions give no preference signal at all
+    assert diff_spans(own, own) == []
+
+
+def test_preference_pairs_share_the_context_and_skip_missing_trajectories():
+    from msh.preference import build_preference_pairs
+    failed = {"steps": [
+        {"assistant": "step0", "observation": "obs0"},
+        {"assistant": "I pay 10.\n```python\napis.venmo.pay(amount=10)\n```",
+         "observation": "obs1"},
+    ]}
+    repairs = [
+        {"task_id": "t_1", "status": "repaired", "k_star": 1, "chosen_level": 4,
+         "category": "wrong_amount",
+         "spliced": {"steps": [{"assistant": "step0"},
+                               {"assistant": "I pay 12.\n```python\napis.venmo.pay(amount=12)\n```"}]}},
+        {"task_id": "t_2", "status": "repaired", "k_star": 0},   # no trajectory
+        {"task_id": "t_3", "status": "multi_step", "k_star": 0},  # not repaired
+    ]
+    pairs = build_preference_pairs(repairs, {"t_1": failed})
+    assert len(pairs) == 1 and pairs[0]["meta"]["n_skipped"] == 1
+    p = pairs[0]
+    # context is everything before k*, so both sides share the prompt exactly
+    assert [m["role"] for m in p["messages"]] == ["assistant", "user"]
+    assert "10" in p["rejected"] and "12" in p["chosen"]
+    assert p["chosen_spans"] and p["meta"]["edited_share"] < 1
+
+
+def test_sft_spans_supervise_only_the_edit():
+    """``assistant_loss[].spans`` must restrict supervision to the differing tokens."""
+    pytest.importorskip("torch")  # scripts.train_sft imports torch
+    from scripts.train_sft import SFTDataset
+    from tests.test_bugfixes_20261217 import _CharTokenizer
+
+    content = "pay 12 now"
+    record = {
+        "messages": [{"role": "user", "content": "do it"},
+                     {"role": "assistant", "content": content}],
+        # only the "12" (offset 4..6) is the edit; everything else stays masked
+        "assistant_loss": [{"message_index": 1, "mode": "full", "weight": 1.0,
+                            "spans": [(4, 6)]}],
+    }
+    tok = _CharTokenizer()
+    item = SFTDataset([record], tok, max_length=4096)._build(record)
+    labels = item["labels"].tolist()
+    text = tok.apply_chat_template(record["messages"])
+    start = text.rindex(content)
+    supervised = [i - start for i, v in enumerate(labels) if v != -100 and i >= start]
+    # the two edited characters plus the terminating <|im_end|> span
+    assert 4 in supervised and 5 in supervised
+    assert not any(0 <= o <= 3 or 7 <= o <= len(content) - 1 for o in supervised)
