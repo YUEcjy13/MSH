@@ -512,6 +512,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P1′ lr 扫描 4 个 job（3e-6/1e-5/3e-5/1e-4）已提交；另提交 `2010805`（dependency afterok）在 17 个 a* 状态上测各 lr 的 NLL/greedy-match，输出 `runs/b2/s3/lr_scan/action_metrics.json`。
 - P1′ lr 扫描完成（action-only，8 passes）：a* mean NLL/token θ0 0.9667 → 3e-6 0.9124 → 1e-5 0.8708 → 3e-5 0.7828 → 1e-4 0.7011；argmax 83.4%→86.1%；但 `p_emit≥0.2` 仍全为 0。动作级指标单调改善，任务成功率未测。
 - 外化 acceptance 最终 `n_accepted=0`：premature −0.89pp（13 regressions）、endpoint 0.0（14 regressions），H1 为空。
+### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
+
+- 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
+- 按外部判断，之前外化被拒是 k=4 的“任何下降”噪声门，不是组件有害；已记录 `null_regressions`。
+- 在 `agent.py` 把 RecoveryHook 的 `counts/fired` 写回 `traj.meta`，以后可以报告外化组件触发率（之前无法解释 0.0pp）。
+- 重跑两个 gate：`2012420`（22 个面板失败状态，k=4，机制门，min_delta=0，harm_tolerance=0.02）和 `2012421`（dev_sel 84，k=4，安全门，min_delta=0.5，harm_tolerance=0.02）；gpuB 排队中。未做 P3/反馈蒸馏。
+
 ### 2026-12-20（P0′/外化结果；P1′ lr 扫描起跑）
 
 - P0′ 完成：`<RETHINK>` 标记 mean NLL 273.2→280.9（3/17 下降），help 反馈 a_fail NLL 平均 +25.4（0/7 下降），a* 比 a_fail 平均低 446 nats（16/17）。标记/反馈两条不成立；D 的 DPO 信号需外部判断。
