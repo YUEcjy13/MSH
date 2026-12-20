@@ -507,6 +507,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 代码审查另补一处：`build_arms --repair-share --equal-budget` 在 `--arms` 不含 `warm_only` 时原先会静默退化为 unbudgeted；已改为显式报错，要求传 `--target-chars` 或把 `warm_only` 放进 arms。协议测试 35 项通过。
 - P0-2 NLL 已完成（`1994719`，1m07s）：17 个 repaired 状态的 a* token NLL 均值 θ0 0.7608、warm 0.7650、msh **0.6662**、L4 0.6780。msh−warm=−0.0988，族聚类 95% CI [−0.1569,−0.0589]，17/17 个状态下降；L4−warm=−0.0870。说明修复数据确实把 a* 的动作概率学进去了，但 S3 任务成功率没变——需 P0-1 面板评测判断瓶颈在 a* 之后。
 - P0-3 首批贪心 cell：msh_s100 与 warm_s100 都是 **18.75%**（32 面板、k=1、temperature=0），没有差异；theta0/L4 仍在跑。P0-4 完成：33 个 clean 档中 θ0 总 NLL≤25 的仅 6 个，p_emit≥0.2 的仅 1 个，逐档表 `runs/b2/s3/per_level_ell_table.json`。
+- P0′ 完成（normal_test，4096 上下文；原 12k 在 V100 注意力 OOM，已改为 `logits_to_keep` 只保留目标后缀）：C 标记不降 NLL（+7.8，3/17 下降）；B help 对 a_fail NLL 平均 +25.4（0/7 下降）；D a* 比 a_fail 低 446 nats（16/17）。结论：标记/反馈两条不成立，a* 比失败动作更接近学生分布，但 token 重合 86%，DPO 价值需外部判断。产物 `runs/b2/s3/p0prime_forward_theta0.json`。
 ### 2026-12-20（外部 22cdf32：action-only + 文献配方；P0′/外化启动）
 
 - 已 pull 外部 `22cdf32`：新增 `--action-only`（只监督代码块）、`raw_training_recipes.md`、`msh/taxonomy.py`/`preference.py` 等；协议测试 43 passed。外部修正了实验优先级：P0′ 纯前向诊断 → P1′ lr/视图扫描 → P2 外化；不再跑整段 thought+a* SFT，不做单轮小样本 DPO。
