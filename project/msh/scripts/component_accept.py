@@ -96,6 +96,11 @@ def main() -> None:
     results, accepted = [], []
     for cand in candidates:
         h1 = DeploymentHarness.from_dict(base_h.to_dict())
+        # RolloutBackend namespaces its resume directory by harness_id.  If the
+        # candidate keeps the base id (H0), every candidate "rollout" reloads the
+        # cached base episodes and the comparison is identically zero.  Give
+        # each candidate harness a unique id before writing any rollout.
+        h1.harness_id = f"{base_h.harness_id}__{cand.id}"
         try:
             h1.add(cand.to_component(active=True))
         except ValueError as e:
