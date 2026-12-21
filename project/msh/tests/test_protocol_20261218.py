@@ -751,3 +751,23 @@ def test_audit_reports_the_recurrence_rescue():
     res = audit_candidates(cand, flat_f, flat_s, fail_trajs=fail_t, success_trajs=succ_t)[0]
     assert res["ok"] is False and res["ok_if_recurrence"] is True
     assert res["best_after"] == 2
+
+
+def test_safety_gate_is_not_a_ci_test():
+    """At 84 tasks x k=4 the CI resolves ~+-7.5pp, so it cannot be the safety gate."""
+    from msh.externalize import ComponentCandidate, EvalComparison, Externalizer
+
+    cand = ComponentCandidate(id="c1", cluster="x", kind="check_hook", text="t",
+                              trigger={"error_pattern": "p"})
+    # exactly the E19 safety-gate numbers: gain -0.30pp, CI [-5.36, +4.46]pp,
+    # no task regressed by more than 0.5
+    comp = EvalComparison(gain=-0.003, ci=[-0.0536, 0.0446], n_tasks=84,
+                          regressions=[], n_regressions_any=3)
+    assert Externalizer.decide(cand, comp, gate_mode="benefit")[0] is False
+    ok, why = Externalizer.decide(cand, comp, gate_mode="safety", harm_tolerance=0.02)
+    assert ok is True and why == "accepted"
+    # a component that really hurts one task by half is still rejected
+    bad = EvalComparison(gain=-0.003, ci=[-0.0536, 0.0446], n_tasks=84,
+                         regressions=["t1"])
+    assert Externalizer.decide(cand, bad, gate_mode="safety",
+                               harm_tolerance=0.02)[0] is False

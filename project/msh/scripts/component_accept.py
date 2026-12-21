@@ -65,6 +65,13 @@ def main() -> None:
                          "task by 1/k, so 0 counts sampling noise: at k=4 a component with no "
                          "effect at all produces ~20%% regressed tasks (the run prints the "
                          "simulated null expectation).  0.25 or 0.5 makes the gate meaningful.")
+    ap.add_argument("--gate-mode", default="benefit", choices=["benefit", "safety"],
+                    help="benefit: the point estimate must be positive on this set. "
+                         "safety: the point estimate must not be materially negative "
+                         "(--harm-tolerance); the benefit is then judged by the mechanism "
+                         "gate.  The CI is reported either way, not gated on: at 84 tasks "
+                         "with k=4 the bootstrap resolves ~+-7.5pp, so a CI-lower-bound "
+                         "test rejects components whose true effect is +3pp.")
     ap.add_argument("--harm-tolerance", type=float, default=None,
                     help="safety gate instead of a positive-gain gate: reject only when the "
                          "paired CI reaches below -tolerance.  Use together with a mechanism "
@@ -131,7 +138,8 @@ def main() -> None:
         max_regression = int(a.max_regression_rate * max(comp.n_tasks, 1))
         ok, why = Externalizer.decide(cand, comp, min_gain=a.min_gain,
                                       max_regression=max_regression,
-                                      harm_tolerance=a.harm_tolerance)
+                                      harm_tolerance=a.harm_tolerance,
+                                      gate_mode=a.gate_mode)
         ret_comp = None
         ret_detail = None
         if ok and ret_base is not None:
