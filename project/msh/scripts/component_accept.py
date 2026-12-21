@@ -22,7 +22,7 @@ import json
 from pathlib import Path
 
 from msh.backends import RolloutBackend
-from msh.component_eval import TaskOutcomes, compare_outcomes
+from msh.component_eval import TaskOutcomes, compare_outcomes, null_regression_p95
 from msh.evaluation import infra_error_count, per_task_success
 from msh.externalize import ComponentCandidate, Externalizer
 from msh.harness import DeploymentHarness
