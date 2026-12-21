@@ -525,6 +525,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - recurrence endpoint 候选的机制门 `2022299` 完成：**accepted**，22 状态 +2.27pp，CI [0,+5.95]，2 improvements、0 regressions；这是外化候选第一次过机制门。dev_sel+retention 门 `2022300` 仍在跑。
 - feedback KL 训练完成（`2026017`，15 epochs，loss 0.5447→0.4830，q/v 5.9M 参数）；已提交 32 面板 k=8 评测 `2026142`（warm/feedback/theta0 三 alias）；safety-mode endpoint gate `2025673` 仍在跑。
 - 修正 P0′ 失败轨迹的 k* 缺失后，B 诊断重算：help 对 7 个状态的 a_fail NLL +34.57（0/7 下降），17 状态的生成反馈 +33.42（1/17 下降）——反馈强烈抑制失败动作，HinT-SD 信号成立（16/17）。已实现 `train_feedback_kl.py`（token-level reverse KL，q/v，lr3e-6，15 epochs），作业 `2026017` 已提交 gpuB；同时 safety-mode endpoint gate `2025673` 运行中。
+- safety-mode endpoint 四门：dev_sel **安全门通过**（−0.30pp，CI [−3.74,+3.09]，0 个 >0.5 退化）；retention 40 题 **retention_hurt_count 拒绝**：n_hurt=13（含任意单次翻转），其中仅 1 个 >0.5 退化；net +0.5，gain +1.25pp，CI [−5.36,+7.93]。H1 为空。这是首次走到第四门，暴露 retention 计数门把 k=4 噪声当退化。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
 - 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
