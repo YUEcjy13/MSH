@@ -532,6 +532,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - P0 仪器标定完成（`2030051`）：同一 θ0、32 面板、k=1、3 个 rollout seed 的 TGC 15.62/12.50/21.88，mean 16.67、SD **4.77pp**、range 9.38pp；即当前 1-seed 面板的 resolution 远大于 1–2pp 效应，后续必须报告 MDE/seed SD。
 - 已 pull `7aae2b7`（final_round_plan）与 `3349e01`（ℓ prefilter、feedback_sweep、eval groups/MDE）；本地仪器标定 commit 已 rebase。外部计划：先做 R1–R10 彩排（约 5 GPU·h），冻结口径后再跑约 90 GPU·h 全量；决策规则：反馈净效应 <+2pp 或为负则不跑 90 GPU·h 全量。
 - feedback KL 32 面板（k=8）：feedback 16.02 vs warm 19.14（−3.12pp，CI [−9.56,+2.42]），但外部指出这是 feedback 与 rehearsal 的混合对比；feedback−θ0=+1.17pp。已启动三项修正：P0 同 θ0 三 rollout seed 仪器标定 `2030051`；P2 修正 retention 门重跑 `2030061`；P1 从 warm_only adapter 出发的 feedback+rehearsal 臂 `2030062`（近似 2×2）。
+- retention v3（修 `null_regression_p95` import 后）完成：dev_sel 安全门 **+2.98pp，CI [0.69,5.28]，p=0.007，16 improvements/0 regressions**；第一次出现显著正向 dev 信号。retention 40：n_hurt=0（>0.5 幅度）、n_any_drop=13、net **−1.5**、hurt_budget=2 → `retention_net_negative` 拒绝；H1 为空。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
 - 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
