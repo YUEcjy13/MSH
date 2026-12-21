@@ -11,11 +11,11 @@ MSH=/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH
 export HOME="$MSH/envs/home" TMPDIR="$MSH/tmp" HF_HOME="$MSH/envs/cache/hf"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 cd "$MSH/project/msh"
-OUT=$MSH/project/msh/runs/b2/s3/feedback_kl_s100
+OUT=${OUT:-$MSH/project/msh/runs/b2/s3/feedback_kl_s100}
 [ -e "$OUT" ] && { echo "refusing overwrite $OUT"; exit 1; }
 "$MSH/envs/vllm/bin/python" -m scripts.train_feedback_kl \
   --data runs/b2/s3/feedback_kl_records.jsonl \
   --base "$MSH/model/Qwen3-4B-Instruct-2507" \
-  --init-adapter "$MSH/project/msh/runs/b2/warmstart_adapter_3seed" \
+  --init-adapter "${INIT:-$MSH/project/msh/runs/b2/warmstart_adapter_3seed}" \
   --out "$OUT" --epochs 15 --lr 3e-6 --max-length 12288
 echo "=== feedback KL done ==="
