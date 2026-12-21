@@ -159,6 +159,9 @@ class RepairBackend:
     harness_suffix: str = ""
     hook_spec: list[dict] | None = None
     max_fix: int = 3
+    # Two-stage ladder: drop candidate actions with ell = -log pi_theta(a) above
+    # this *before* paying m*n continuations for estimate_q.
+    ell_max: float | None = None
 
     def __post_init__(self):
         from msh.repair import Repairer
@@ -173,6 +176,7 @@ class RepairBackend:
             max_levels_after_first=self.max_levels_after_first, workers=self.workers,
             teaching_version=self.teaching_version, model_name=self.model_name,
             kappa_max=self.kappa_max, selection=self.selection,
+            ell_max=self.ell_max,
             full_ladder=self.full_ladder, export_all_levels=self.export_all_levels,
             verify_all_levels=self.verify_all_levels,
             continuation_extra=self.continuation_extra,

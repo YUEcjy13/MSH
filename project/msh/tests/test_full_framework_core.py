@@ -79,7 +79,11 @@ def test_externalizer_requires_trigger_and_audits():
     assert c.to_component().trigger.error_pattern == "page"
     ok, why = Externalizer.decide(c, EvalComparison(gain=0.05, ci=[0.01, 0.1], n_tasks=30))
     assert ok, why
-    bad, _ = Externalizer.decide(c, EvalComparison(gain=0.01, ci=[-0.02, 0.05], n_tasks=30))
+    # The point estimate is the default gain rule (a CI lower bound at 0 would
+    # reject components whose true effect is +3pp on a set that resolves 7.5pp);
+    # the stricter CI rule stays available for sets that can resolve it.
+    bad, _ = Externalizer.decide(c, EvalComparison(gain=0.01, ci=[-0.02, 0.05], n_tasks=30),
+                                 min_gain_ci=0.0)
     assert not bad
 
 

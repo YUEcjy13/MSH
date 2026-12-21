@@ -39,6 +39,11 @@ def main() -> None:
     ap.add_argument("--description", default="MSH full round diagnosis")
     ap.add_argument("--panel", default="", help="panel.json from scripts/select_panel.py")
     ap.add_argument("--kappa-max", type=float, default=0.5)
+    ap.add_argument("--ell-max", type=float, default=None,
+                    help="two-stage ladder filter: drop candidate actions whose emission score "
+                         "ell = -log pi_theta(a) exceeds this before estimating Q (m*n "
+                         "continuations).  Makes a wide diagnostic panel affordable: an "
+                         "action the student cannot emit is not internalisable anyway.")
     ap.add_argument("--selection", default="kappa",
                     choices=["kappa", "dependence", "rarity", "level"])
     ap.add_argument("--full-ladder", action="store_true",
@@ -98,7 +103,7 @@ def main() -> None:
                            teaching_version=teaching_version,
                            harness_suffix=harness.prompt_suffix(),
                            hook_spec=harness.hook_spec(),
-                           kappa_max=None, selection=a.selection,
+                           kappa_max=None, selection=a.selection, ell_max=a.ell_max,
                            full_ladder=a.full_ladder,
                            export_all_levels=a.export_all_levels,
                            verify_all_levels=a.verify_all_levels,

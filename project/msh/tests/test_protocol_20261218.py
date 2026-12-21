@@ -785,3 +785,68 @@ def test_retention_threshold_is_calibrated_to_the_noise():
     assert p95_big < p95_any
     # and it stays finite / small
     assert p95_big <= 8
+
+
+# ------------------------------------------- two-stage ladder (ell prefilter)
+def test_level_result_carries_the_ell_prefilter_evidence():
+    """The prefilter must be auditable: how many actions were dropped, and at what ell."""
+    from msh.repair import LevelResult
+
+    lr = LevelResult(2, "hint", True, 0, 0)
+    assert lr.n_dropped_ell == 0 and lr.dropped_by_ell == []
+    lr.n_dropped_ell, lr.dropped_by_ell = 2, [310.5, 480.0]
+    d = lr.__dict__
+    assert d["n_dropped_ell"] == 2 and d["dropped_by_ell"] == [310.5, 480.0]
+
+
+def test_repairer_defaults_keep_the_historical_behaviour():
+    """ell_max=None must not change anything: the filter is opt-in."""
+    import inspect
+
+    from msh.repair import Repairer
+
+    sig = inspect.signature(Repairer.__init__)
+    assert sig.parameters["ell_max"].default is None
+    from msh.backends import RepairBackend
+    assert RepairBackend.__dataclass_fields__["ell_max"].default is None
+
+
+# ------------------------------------------------------- feedback sweep (P1)
+def test_feedback_sweep_prefix_matches_the_deployment_context():
+    """The distilled record must show the model exactly what it saw at deployment."""
+    from msh.trace import Step, Trajectory
+    from scripts.feedback_sweep import _prefix_messages
+
+    traj = Trajectory(task_id="t_1", harness_id="H0", student="vllm", seed=100)
+    traj.steps = [
+        Step(0, "first\n```python\nprint(1)\n```", "print(1)", "1"),
+        Step(1, "second\n```python\nprint(2)\n```", "print(2)", "2"),
+    ]
+    init = [{"role": "user", "content": "instruction"}]
+    prefix = _prefix_messages(traj, 1, init)
+    # initial turn + exactly one assistant/observation pair (step 0)
+    assert [m["role"] for m in prefix] == ["user", "assistant", "user"]
+    assert "print(1)" in prefix[1]["content"] and "print(2)" not in prefix[1]["content"]
+    assert "Output:" in prefix[2]["content"]
+
+
+def test_feedback_sweep_visible_context_excludes_the_failing_action():
+    """The leakage audit must only see what the student had already observed."""
+    from msh.trace import Step, Trajectory
+    from scripts.feedback_sweep import _visible_context
+
+    traj = Trajectory(task_id="t_1", harness_id="H0", student="vllm", seed=100)
+    traj.steps = [Step(0, "a", "print('seen')", "out-0"),
+                  Step(1, "b", "print('unseen')", "out-1")]
+    ctx = _visible_context(traj.steps[:1])
+    assert "out-0" in ctx and "print('seen')" in ctx
+    assert "out-1" not in ctx and "unseen" not in ctx
+
+
+def test_feedback_sweep_parses_the_teacher_json():
+    from scripts.feedback_sweep import _parse_json
+
+    got = _parse_json('noise {"step": 3, "error": "e", "feedback": "f"} trailing')
+    assert got["step"] == 3 and got["feedback"] == "f"
+    with pytest.raises(ValueError):
+        _parse_json("no json here")

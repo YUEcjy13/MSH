@@ -35,6 +35,11 @@ def main() -> None:
     ap.add_argument("--random-level", action="store_true",
                     help="baseline: draw one help level uniformly per state (no MSH selection)")
     ap.add_argument("--random-seed", type=int, default=20261214)
+    ap.add_argument("--ell-max", type=float, default=None,
+                    help="two-stage ladder filter: drop candidate actions whose emission "
+                         "score ell = -log pi_theta(a) exceeds this before estimating Q "
+                         "(m*n continuations).  An action the student cannot emit is not "
+                         "internalisable whatever its Q.")
     ap.add_argument("--selection", default="kappa", choices=["kappa", "dependence", "rarity", "level"],
                     help="selection signal among accepted levels; kappa is our method")
     ap.add_argument("--harness-json", default="", help="optional DeploymentHarness JSON")
@@ -85,7 +90,7 @@ def main() -> None:
         teacher, scorer, lambda: student(temperature=1.0)[0],
         beta=a.beta, m=a.m, n=a.nq, max_steps=a.max_steps,
         fixed_level=a.fixed_level, random_level=a.random_level,
-        random_seed=a.random_seed, selection=a.selection,
+        random_seed=a.random_seed, selection=a.selection, ell_max=a.ell_max,
         harness_suffix=harness_suffix, help_teacher=help_teacher,
         model_name=(a.vllm_model_name or None),
     )

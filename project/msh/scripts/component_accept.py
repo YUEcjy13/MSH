@@ -65,6 +65,11 @@ def main() -> None:
                          "task by 1/k, so 0 counts sampling noise: at k=4 a component with no "
                          "effect at all produces ~20%% regressed tasks (the run prints the "
                          "simulated null expectation).  0.25 or 0.5 makes the gate meaningful.")
+    ap.add_argument("--min-gain-ci", type=float, default=None,
+                    help="optional stricter gain rule: the paired CI lower bound must "
+                         "exceed this.  Only use it where the set can resolve it (the "
+                         "22-state mechanism gate); on 84 tasks with k=4 the bootstrap "
+                         "resolves ~+-7.5pp and this rule would reject everything.")
     ap.add_argument("--gate-mode", default="benefit", choices=["benefit", "safety"],
                     help="benefit: the point estimate must be positive on this set. "
                          "safety: the point estimate must not be materially negative "
@@ -139,7 +144,8 @@ def main() -> None:
         ok, why = Externalizer.decide(cand, comp, min_gain=a.min_gain,
                                       max_regression=max_regression,
                                       harm_tolerance=a.harm_tolerance,
-                                      gate_mode=a.gate_mode)
+                                      gate_mode=a.gate_mode,
+                                      min_gain_ci=a.min_gain_ci)
         ret_comp = None
         ret_detail = None
         if ok and ret_base is not None:

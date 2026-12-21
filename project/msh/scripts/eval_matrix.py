@@ -44,6 +44,11 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--allow-infra-errors", action="store_true",
                     help="do not exit when an episode crashed for infrastructure reasons")
+    ap.add_argument("--subgroups-file", default="",
+                    help="JSON file mapping a subgroup name to a list of task ids, or a "
+                         "plain list of ids (one group).  Every comparison is then also "
+                         "reported per subgroup, so the mechanism (trained states) is not "
+                         "hidden by the aggregate.")
     ap.add_argument("--primary", default="",
                     help="comparison key that is the pre-registered primary test "
                          "(e.g. 'theta1|H0 vs theta0|H0'); it is not corrected")
@@ -125,6 +130,46 @@ def main() -> None:
               "alpha": a.alpha, "primary": a.primary or None,
               "cells": cells, "comparisons": comparisons,
               "n_infra_errors": total_infra}
+
+    # Sub-group breakdown: the aggregate can hide the mechanism.  The MSH arm
+    # was the textbook case -- -2.21pp on the 17 states that received repair
+    # data and +6.67pp on the 15 that did not, weighting to exactly the +1.95pp
+    # that was reported.  A subgroup file lets every run report the trained
+    # states, the held-out states and the rest separately.
+    if a.subgroups_file:
+        sub = json.loads(Path(a.subgroups_file).read_text())
+        if isinstance(sub, list):
+            sub = {"group": sub}
+        subgroups = {}
+        for name, members in sub.items():
+            mem = set(members)
+            sel = [t for t in ids if t in mem]
+            if not sel:
+                continue
+            per_cell = {}
+            for key, rate in rates.items():
+                got = [t for t in sel if t in rate]
+                if not got:
+                    continue
+                per_cell[key] = {"n_tasks": len(got),
+                                 "tgc": sum(rate[t] for t in got) / len(got)}
+            subgroups[name] = {"n_tasks": len(sel), "cells": per_cell}
+            for i, ka in enumerate(keys):
+                for kb in keys[i + 1:]:
+                    common = sorted(set(rates[ka]) & set(rates[kb]) & mem)
+                    if not common:
+                        continue
+                    labs = task_groups(common, groups)
+                    rep = bootstrap_report([rates[ka][t] for t in common],
+                                           [rates[kb][t] for t in common],
+                                           groups=labs if a.group_by != "task" else None,
+                                           n_boot=a.n_boot, seed=a.seed)
+                    subgroups[name].setdefault("comparisons", {})[f"{ka} vs {kb}"] = {
+                        "delta": rep["delta"], "ci95": rep["ci95"], "se": rep["se"],
+                        "p_one_sided": rep["p_one_sided"], "n_tasks": rep["n"],
+                        "n_clusters": rep["n_clusters"]}
+        result["subgroups"] = subgroups
+        result["subgroups_file"] = a.subgroups_file
 
     if len(aliases) == 2 and len(harnesses) == 2:
         try:

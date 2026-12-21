@@ -35,6 +35,9 @@ class LevelResult:
     n_accepted: int
     q_values: list[float] = field(default_factory=list)
     kappa: dict | None = None
+    # ell prefilter (two-stage ladder): ell of the actions dropped before Q
+    n_dropped_ell: int = 0
+    dropped_by_ell: list[float] = field(default_factory=list)
     best_action: str | None = None
     # --- added for shared-ladder arm construction -----------------------
     n_sampled_raw: int = 0  # attempts, including generations without code
@@ -69,7 +72,7 @@ class Repairer:
                  m: int = 4, n: int = 4, max_levels_after_first: int = 1, kappa_max: float | None = None,
                  workers: int = 4, max_steps: int = 40, fixed_level: int | None = None,
                  random_level: bool = False, random_seed: int = 20261214,
-                 selection: str = "kappa", harness_suffix: str = "",
+                 ell_max: float | None = None, selection: str = "kappa", harness_suffix: str = "",
                  teaching_version: TeachingVersion | None = None,
                  help_teacher=None, model_name: str | None = None,
                  full_ladder: bool = False, export_all_levels: bool = False,
@@ -85,6 +88,10 @@ class Repairer:
         self.beta, self.m, self.n = beta, m, n
         self.extra_levels = max_levels_after_first
         self.kappa_max = kappa_max
+        # Two-stage ladder filter: drop candidate actions whose emission score
+        # ell = -log pi_theta(a) exceeds this **before** paying m*n continuations
+        # for estimate_q.  None keeps the historical behaviour (filter after).
+        self.ell_max = ell_max
         self.workers = workers
         self.max_steps = max_steps
         self.fixed_level = fixed_level
@@ -296,16 +303,35 @@ class Repairer:
                     policy = self.sample_policy_factory()
                     acts, ests = [], []
                     lr.n_sampled_raw = self.m
+                    dropped = 0
                     for _ in range(self.m):
                         po = policy(with_help(msgs, hi.text))
                         st = make_step(k, po.content, source="student", help_level=level, help_text=hi.text)
                         if not st.code:
                             continue
+                        # Two-stage filter: the emission score ell = -log pi_theta(a)
+                        # costs one forward pass, while estimate_q costs m*n
+                        # continuations.  An action the student cannot emit is not
+                        # internalisable whatever its Q, so it is dropped before the
+                        # expensive stage instead of after (E16: 8 of 17 records had
+                        # ell 292-810 and could never be emitted).
+                        if self.ell_max is not None and self.scorer is not None:
+                            try:
+                                lp, _ = self.scorer.logprob(msgs, st.assistant)
+                            except Exception as e:
+                                self._log(t0, f"ell prefilter failed at L{level}: {e!r}"[:200])
+                            else:
+                                st_ell = -float(lp)
+                                if st_ell > self.ell_max:
+                                    dropped += 1
+                                    lr.dropped_by_ell.append(st_ell)
+                                    continue
                         acts.append(st)
                         ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool,
                                            model_name=self.model_name,
                                            harness_suffix=self.agent.harness_suffix,
                                            hook_spec=self.hook_spec))
+                    lr.n_dropped_ell = dropped
                     # m in eq. (1) is the number of *sampled actions*; a
                     # generation without a code block is not an action.
                     lr.n_sampled = len(acts)

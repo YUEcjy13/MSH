@@ -342,7 +342,8 @@ class Externalizer:
                min_gain: float = 0.0, max_regression: int = 0,
                max_cost: float | None = None,
                harm_tolerance: float | None = None,
-               gate_mode: str = "benefit") -> tuple[bool, str]:
+               gate_mode: str = "benefit",
+               min_gain_ci: float | None = None) -> tuple[bool, str]:
         """Acceptance rule: audit clean, no large regression, gain criterion.
 
         ``gate_mode``:
@@ -375,6 +376,13 @@ class Externalizer:
                 return False, "harm"
         elif comparison.gain <= min_gain:
             return False, "gain_not_positive"
+        elif min_gain_ci is not None and comparison.ci:
+            # Optional stricter form: the CI lower bound must clear a threshold.
+            # Only use it on a task set large enough to resolve it -- at 84 tasks
+            # with k=4 the bootstrap resolves about +-7.5pp, so a CI-lower-bound
+            # test at 0 rejects components whose true effect is +3pp.
+            if comparison.ci[0] <= min_gain_ci:
+                return False, "gain_ci_not_positive"
         if max_cost is not None:
             spent = sum(float(v) for v in comparison.cost.values() if isinstance(v, (int, float)))
             if spent > max_cost:
