@@ -682,3 +682,17 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 
 - feedback−warm = **−3.12pp**，CI [−9.56,+2.42]，p=0.879；feedback−theta0 = +1.17pp，CI [−4.03,+5.47]。
 - 17 条反馈蒸馏数据、1 个 seed 下，没有任务成功率优势；不能继续把“反馈蒸馏已有效”作为结论。需要外部模型判断是否扩 seed/数据，或接受负结果。
+
+**feedback 2×2 面板（32 题 × k=8，1 seed）**
+
+| 臂 | 训练 | TGC |
+|---|---|---:|
+| θ0 | — | 14.84 |
+| warm_only | θ0 + warm rehearsal | 18.36 |
+| feedback | feedback KL（无 rehearsal） | 17.19 |
+| feedback+warm | feedback KL 从 warm_only 出发 | 18.75 |
+
+- feedback−warm = −1.17pp，CI [−5.83,+3.31]；feedback+warm−warm = +0.39pp，CI [−3.93,+5.08]；feedback+warm−feedback = +1.56pp。
+- 反馈净效应没有超过外部决策规则要求的 +2pp；按 `final_round_plan` 不应启动 90 GPU·h 全量实验。
+- θ0/warm 的 seed 间 SD 已测得 4.77pp（k=1 仪器标定），当前 32 题面板无法可靠分辨 1–2pp。
+- retention v3 门在修 `null_regression_p95` 未导入的 NameError 后重跑 `2033174`。
