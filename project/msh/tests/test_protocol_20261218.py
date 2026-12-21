@@ -771,3 +771,17 @@ def test_safety_gate_is_not_a_ci_test():
                          regressions=["t1"])
     assert Externalizer.decide(cand, bad, gate_mode="safety",
                                harm_tolerance=0.02)[0] is False
+
+
+def test_retention_threshold_is_calibrated_to_the_noise():
+    """At k=4 the noise floor dominates a fixed hurt-count budget."""
+    from msh.component_eval import null_regression_p95
+
+    # 40 retention tasks, k=4: a no-op component drops ~17-21 tasks by chance
+    p95_any = null_regression_p95([0.5] * 40, min_regression_delta=0.0)
+    assert p95_any >= 10
+    # with a magnitude filter the noise floor collapses
+    p95_big = null_regression_p95([0.5] * 40, min_regression_delta=0.5)
+    assert p95_big < p95_any
+    # and it stays finite / small
+    assert p95_big <= 8

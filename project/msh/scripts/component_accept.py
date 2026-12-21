@@ -156,14 +156,28 @@ def main() -> None:
             rc_map = dict(zip(ret_cand.task_ids, ret_cand.success))
             deltas = {t: float(rc_map[t]) - float(rb_map[t])
                       for t in ret_base.task_ids if t in rc_map}
-            hurt = {t: d for t, d in deltas.items() if d < 0}
+            # Only a drop larger than the noise counts as harm.  At k=4 one
+            # flipped rollout is 0.25, so counting every decrease makes a
+            # no-op component look harmful on a third of the tasks.
+            thr = max(float(a.min_regression_delta), 0.0)
+            hurt = {t: d for t, d in deltas.items() if d < -thr}
+            any_drop = {t: d for t, d in deltas.items() if d < 0}
             gain = sum(d for d in deltas.values() if d > 0)
             hurt_sum = sum(-d for d in deltas.values() if d < 0)
+            # Calibrate the threshold to the noise instead of using a fixed
+            # count: the null percentile is what a no-op component would
+            # produce on this task set.
+            null_p95 = null_regression_p95([float(x) for x in ret_base.success],
+                                           min_regression_delta=thr)
+            budget = max(int(a.retention_max_hurt), int(null_p95))
             ret_detail = {"n_tasks": len(deltas), "n_hurt": len(hurt),
+                          "n_any_drop": len(any_drop),
                           "hurt_tasks": sorted(hurt, key=lambda t: deltas[t]),
                           "gain_sum": gain, "hurt_sum": hurt_sum,
-                          "net": gain - hurt_sum}
-            if len(hurt) > a.retention_max_hurt:
+                          "net": gain - hurt_sum,
+                          "null_p95": null_p95, "hurt_budget": budget,
+                          "min_regression_delta": thr}
+            if len(hurt) > budget:
                 ok, why = False, "retention_hurt_count"
             elif gain - hurt_sum < a.retention_min_net:
                 ok, why = False, "retention_net_negative"

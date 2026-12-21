@@ -70,6 +70,34 @@ def null_regressions(base_rates: list[float], min_regression_delta: float = 0.0,
     return total / n_sim
 
 
+def null_regression_p95(base_rates: list[float], min_regression_delta: float = 0.0,
+                        n_sim: int = 2000, seed: int = 20261214) -> float:
+    """95th percentile of the "regressions" count for a component with no effect.
+
+    The retention gate needs a threshold that is *calibrated to the noise*: at
+    k=4 a single flipped rollout moves a task by 0.25, so "the task got worse"
+    happens for roughly a third of the tasks by chance.  Rejecting when more
+    tasks got worse than ``h_max=0`` therefore rejects every component,
+    including a perfect no-op.  The null percentile is the smallest count that
+    a no-op would exceed only 5% of the time.
+    """
+    if not base_rates:
+        return 0.0
+    k = _infer_repeats(base_rates)
+    rng = random.Random(seed)
+    counts = []
+    for _ in range(n_sim):
+        cnt = 0
+        for p in base_rates:
+            b = sum(1 for _ in range(k) if rng.random() < p) / k
+            c = sum(1 for _ in range(k) if rng.random() < p) / k
+            if b - c > min_regression_delta:
+                cnt += 1
+        counts.append(cnt)
+    counts.sort()
+    return float(counts[int(0.95 * (len(counts) - 1))])
+
+
 def compare_outcomes(base: TaskOutcomes, cand: TaskOutcomes,
                      groups: dict[str, str] | None = None,
                      n_boot: int = 2000, seed: int = 20261214,
