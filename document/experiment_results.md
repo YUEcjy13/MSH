@@ -671,3 +671,14 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - dev_sel 84（k=4，`gate_mode=safety`，`min_delta=0.5`，`harm_tolerance=0.02`）：gain −0.30pp，CI [−3.74,+3.09]，0 个 >0.5 退化；**安全门通过**。
 - retention 40（10 个面板已解 + 30 个 warm-start 已解，k=4）：gain +1.25pp，CI [−5.36,+7.93]，但 `n_hurt=13`（任意单次翻转），仅 1 个 >0.5 退化；`retention_max_hurt=0` → **retention_hurt_count 拒绝**；net +0.5。
 - H1 仍为空。retention 计数门在 k=4 上把单次翻转当退化；需要外部模型确认是改计数阈值还是使用 `min_regression_delta` 语义。
+
+**feedback KL 的 32 面板评测（1 seed，k=8）**
+
+| adapter | TGC | n | infra |
+|---|---:|---:|---:|
+| warm_only | 19.14 | 32 | 0 |
+| feedback_kl | **16.02** | 32 | 0 |
+| θ0 | 14.84 | 32 | 0 |
+
+- feedback−warm = **−3.12pp**，CI [−9.56,+2.42]，p=0.879；feedback−theta0 = +1.17pp，CI [−4.03,+5.47]。
+- 17 条反馈蒸馏数据、1 个 seed 下，没有任务成功率优势；不能继续把“反馈蒸馏已有效”作为结论。需要外部模型判断是否扩 seed/数据，或接受负结果。
