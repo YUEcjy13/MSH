@@ -696,3 +696,9 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 反馈净效应没有超过外部决策规则要求的 +2pp；按 `final_round_plan` 不应启动 90 GPU·h 全量实验。
 - θ0/warm 的 seed 间 SD 已测得 4.77pp（k=1 仪器标定），当前 32 题面板无法可靠分辨 1–2pp。
 - retention v3 门在修 `null_regression_p95` 未导入的 NameError 后重跑 `2033174`。
+
+**retention v3（修 import 后）**
+
+- dev_sel 84，safety mode：gain **+2.98pp**，CI [0.69,5.28]，p=0.007，16 improvements / 0 个 >0.5 退化 → 安全门显著通过。
+- retention 40：gain −3.75pp，CI [−8.15,+1.25]；`n_hurt=0`（>0.5 幅度），`n_any_drop=13`，`net=−1.5`，`hurt_budget=2` → `retention_net_negative` 拒绝，H1 为空。
+- 这是外化候选第一次在 dev_sel 上出现显著正信号，但 retention 净增益为负；按四门规则不能接受。
