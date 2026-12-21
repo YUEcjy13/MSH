@@ -27,6 +27,10 @@ def main() -> None:
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--round", type=int, default=0)
     ap.add_argument("--n-min", type=int, default=3)
+    ap.add_argument("--trigger-after", type=int, default=1,
+                    help="recurrence trigger: inject the note from the n-th occurrence of "
+                         "the signature inside one trajectory.  Pick n from "
+                         "scripts/audit_trigger (best_after); 1 = fire on every match.")
     ap.add_argument("--out-root", default="")
     ap.add_argument("--use-synthesizer", action="store_true",
                     help="let the teacher generalise the cluster help into a component "
@@ -45,7 +49,8 @@ def main() -> None:
         from msh.externalize import TeacherComponentSynthesizer
         from msh.llm import ChatModel
         synth = TeacherComponentSynthesizer(ChatModel())
-    ext = Externalizer(n_min=a.n_min, synthesizer=synth)
+    ext = Externalizer(n_min=a.n_min, synthesizer=synth,
+                       trigger_after=getattr(a, "trigger_after", 1))
     events = []
     candidates = []
     for cid, rec in catalog.clusters.items():

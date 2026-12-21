@@ -720,3 +720,34 @@ def test_trigger_audit_reads_trajectory_observations(tmp_path):
               "trigger": {"error_pattern": "Output"}}]
     res = audit_candidates(cands, ["Error 401"], ["Output: fine"])
     assert res[0]["ok"] is False and res[0]["candidate"] == "c1"
+
+
+def test_recurrence_trigger_rescues_an_unspecific_signature():
+    """A signature that is not specific on its own can be as a recurrence rule."""
+    from msh.triggers import recurrence_table
+
+    pat = "Unexpected parameter"
+    # failures repeat the signature, successes hit it once and recover
+    fail = [["ok", f"err: {pat}", "ok", f"err: {pat}", "ok"],
+            ["ok", f"err: {pat}", "ok"]]
+    succ = [["ok", f"err: {pat}", "ok"],
+            ["ok", "ok", f"err: {pat}", "ok", "ok", "ok"]]
+    rows = {r["after"]: r for r in recurrence_table(pat, fail, succ)}
+    assert not rows[1]["ok"]                      # fires on successes at after=1
+    assert rows[2]["ok"] and rows[2]["fire_rate_success"] == 0.0
+    assert not rows[3]["ok"]                      # never fires at all -> useless
+
+
+def test_audit_reports_the_recurrence_rescue():
+    from msh.triggers import audit_candidates
+
+    pat = "Unexpected parameter"
+    fail_t = [["ok", f"err: {pat}", "ok", f"err: {pat}", "ok"]]
+    succ_t = [["ok", f"err: {pat}", "ok"]]
+    flat_f = [t for tr in fail_t for t in tr]
+    flat_s = [t for tr in succ_t for t in tr]
+    cand = [{"id": "c1", "kind": "check_hook", "cluster": "endpoint",
+             "trigger": {"error_pattern": pat}}]
+    res = audit_candidates(cand, flat_f, flat_s, fail_trajs=fail_t, success_trajs=succ_t)[0]
+    assert res["ok"] is False and res["ok_if_recurrence"] is True
+    assert res["best_after"] == 2

@@ -67,6 +67,23 @@ def trigger_specificity(pattern: str, fail_texts: list[str], success_texts: list
 def load_observations(paths: list[str | Path], only_success: bool | None = None) -> list[str]:
     """Collect observation texts from trajectory json files or directories."""
     texts: list[str] = []
+    for traj in _iter_trajectories(paths, only_success):
+        texts.extend(observation_texts(traj))
+    return texts
+
+
+def load_trajectory_observations(paths: list[str | Path],
+                                 only_success: bool | None = None) -> list[list[str]]:
+    """Same as :func:`load_observations` but keeps the trajectory boundary.
+
+    Needed for recurrence triggers: ``RecoveryRule.after`` counts matches inside
+    one trajectory, so an audit of ``after > 1`` cannot be computed from a flat
+    bag of observations.
+    """
+    return [observation_texts(t) for t in _iter_trajectories(paths, only_success)]
+
+
+def _iter_trajectories(paths: list[str | Path], only_success: bool | None = None):
     for p in paths:
         p = Path(p)
         files = sorted(p.rglob("*.json")) if p.is_dir() else [p]
@@ -77,13 +94,60 @@ def load_observations(paths: list[str | Path], only_success: bool | None = None)
                 continue
             if only_success is not None and bool(traj.get("success")) is not only_success:
                 continue
-            texts.extend(observation_texts(traj))
-    return texts
+            yield traj
+
+
+def fire_rate_recurrence(pattern: str, trajs: list[list[str]], after: int = 1) -> float:
+    """Fire rate under ``RecoveryRule.after`` semantics.
+
+    The hook injects its note on every matching observation whose running match
+    count inside the trajectory has reached ``after``; with ``after=1`` this is
+    exactly :func:`fire_rate`.  ``after=2`` means "the second and later times
+    this signature shows up in the same trajectory", which is the cheapest
+    available proxy for "the student did not recover from it": ReInBench
+    (2610.36471) measured that roughly half of all error events self-recover
+    within 2-3 steps, so a single occurrence says little about the outcome.
+    """
+    if not pattern or not trajs:
+        return 0.0
+    rx = re.compile(pattern, flags=re.IGNORECASE)
+    hits = total = 0
+    for obs in trajs:
+        seen = 0
+        for t in obs:
+            total += 1
+            if rx.search(t):
+                seen += 1
+                if seen >= max(int(after), 1):
+                    hits += 1
+    return hits / total if total else 0.0
+
+
+def recurrence_table(pattern: str, fail_trajs: list[list[str]], success_trajs: list[list[str]],
+                     afters: tuple[int, ...] = (1, 2, 3),
+                     max_success_rate: float = 0.10, min_lift: float = 2.0) -> list[dict]:
+    """Specificity of the same pattern when it only fires from the n-th occurrence."""
+    rows = []
+    for a in afters:
+        ff = fire_rate_recurrence(pattern, fail_trajs, a)
+        fs = fire_rate_recurrence(pattern, success_trajs, a)
+        lift = (ff / fs) if fs > 0 else (float("inf") if ff > 0 else 0.0)
+        ok = bool(pattern) and ff > 0 and fs <= max_success_rate and lift >= min_lift
+        rows.append({"after": a, "fire_rate_fail": ff, "fire_rate_success": fs,
+                     "lift": lift, "ok": ok})
+    return rows
 
 
 def audit_candidates(candidates: list[dict], fail_texts: list[str], success_texts: list[str],
-                     max_success_rate: float = 0.10, min_lift: float = 2.0) -> list[dict]:
-    """Per-candidate trigger audit; ``ok=False`` should block the acceptance run."""
+                     max_success_rate: float = 0.10, min_lift: float = 2.0,
+                     fail_trajs: list[list[str]] | None = None,
+                     success_trajs: list[list[str]] | None = None) -> list[dict]:
+    """Per-candidate trigger audit; ``ok=False`` should block the acceptance run.
+
+    When the per-trajectory observations are supplied, the audit also reports what
+    the same pattern would score as a **recurrence** trigger (``after=2,3``),
+    which is the cheapest fix for a signature that is not specific on its own.
+    """
     out = []
     for c in candidates:
         trig = c.get("trigger") or {}
@@ -91,5 +155,11 @@ def audit_candidates(candidates: list[dict], fail_texts: list[str], success_text
         res = trigger_specificity(pattern, fail_texts, success_texts,
                                   max_success_rate=max_success_rate, min_lift=min_lift)
         res.update({"candidate": c.get("id"), "kind": c.get("kind"), "cluster": c.get("cluster")})
+        if fail_trajs and success_trajs:
+            table = recurrence_table(pattern, fail_trajs, success_trajs,
+                                     max_success_rate=max_success_rate, min_lift=min_lift)
+            res["recurrence"] = table
+            res["ok_if_recurrence"] = any(r["ok"] for r in table)
+            res["best_after"] = next((r["after"] for r in table if r["ok"]), None)
         out.append(res)
     return out

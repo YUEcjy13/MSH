@@ -228,10 +228,15 @@ def _kind_for(text: str) -> str:
 class Externalizer:
     """Generate and decide externalized components from cluster evidence."""
 
-    def __init__(self, n_min: int = 3, max_candidates: int = 3, synthesizer=None):
+    def __init__(self, n_min: int = 3, max_candidates: int = 3, synthesizer=None,
+                 trigger_after: int = 1):
         self.n_min = n_min
         self.max_candidates = max_candidates
         self.synthesizer = synthesizer
+        # Recurrence trigger: inject only from the n-th occurrence of the
+        # signature inside one trajectory (see ``msh.triggers.recurrence_table``
+        # and ``scripts/audit_trigger`` for how to pick n offline).
+        self.trigger_after = max(int(trigger_after), 1)
 
     def propose(self, rec: ClusterRecord, round_index: int = 0) -> list[ComponentCandidate]:
         if rec.n_states < self.n_min:
@@ -275,7 +280,8 @@ class Externalizer:
                 cluster=rec.id,
                 kind=kind,
                 text=help_text,
-                trigger=Trigger(error_pattern="", after=1, phase="after_observation", cluster=rec.id),
+                trigger=Trigger(error_pattern="", after=self.trigger_after,
+                                phase="after_observation", cluster=rec.id),
                 provenance=self._provenance(rec, help_text, round_index),
                 audit_ok=False,
                 audit_reason="missing_trigger_signature",
@@ -287,7 +293,12 @@ class Externalizer:
         phase = "after_observation" if pattern else "start"
         trigger = Trigger(
             error_pattern=pattern,
-            after=1,
+            # ``after`` > 1 makes the rule a *recurrence* trigger: the note is
+            # injected from the n-th occurrence of the signature inside one
+            # trajectory.  Half of all error events self-recover (ReInBench
+            # 2610.36471), so a single occurrence is a weak signal; the offline
+            # audit reports the smallest ``after`` that is specific enough.
+            after=max(int(self.trigger_after), 1),
             phase=phase,
             cluster=rec.id,
             max_fires=3,

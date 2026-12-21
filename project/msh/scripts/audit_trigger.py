@@ -34,7 +34,8 @@ def main() -> None:
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
-    from msh.triggers import audit_candidates, load_observations
+    from msh.triggers import (audit_candidates, load_observations,
+                              load_trajectory_observations)
 
     data = json.loads(Path(a.candidates).read_text())
     cands = data if isinstance(data, list) else [data]
@@ -43,9 +44,12 @@ def main() -> None:
     if not fail_texts or not succ_texts:
         raise SystemExit(f"need observations on both sides (fail={len(fail_texts)}, "
                          f"success={len(succ_texts)}); check the rollout paths")
+    fail_trajs = load_trajectory_observations(a.fail_rollouts, only_success=False)
+    succ_trajs = load_trajectory_observations(a.success_rollouts, only_success=True)
 
     res = audit_candidates(cands, fail_texts, succ_texts,
-                           max_success_rate=a.max_success_fire_rate, min_lift=a.min_lift)
+                           max_success_rate=a.max_success_fire_rate, min_lift=a.min_lift,
+                           fail_trajs=fail_trajs, success_trajs=succ_trajs)
     for r in res:
         print(json.dumps(r, ensure_ascii=False))
     n_ok = sum(1 for r in res if r["ok"])
