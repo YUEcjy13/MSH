@@ -658,3 +658,10 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 
 - 判据：`fire_rate_success ≤ 0.10` 且 `lift ≥ 2.0`。两轮候选都未通过；premature 的可观测失败签名与成功轨迹不可区分，endpoint 的精确错误 pattern 仍然不够特异。
 - 这解释了 H1 在 32 面板上的负效应；按外部 P3，需要结构化触发（失败签名/复合条件），不再放宽门。
+
+**recurrence endpoint 的四门结果**
+
+- 触发器审计：after=2 成功侧 0.56%、lift 2.25，通过。
+- 机制门（22 状态，k=4）：**accepted**，+2.27pp，CI [0,+5.95]，2 improvements、0 regressions。
+- 安全门（dev_sel 84，k=4）：**harm_ci 拒绝**，gain −0.30pp，CI [−5.36,+4.46]，0 个 >0.5 退化、10 improvements；retention 门未运行。
+- H1 为空。触发器特异性 + 机制门通过，但 dev_sel 仍达不到 harm_tolerance；当前外化候选仍不能部署。
