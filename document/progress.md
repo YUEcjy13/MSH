@@ -520,6 +520,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 重新合成窄候选后再次审计：premature pattern `successful|Execution` 仍在成功观测命中 42.2%、lift 1.18；endpoint 的精确 pattern 成功命中 3.9%、lift 1.50，仍未过 `success≤10% / lift≥2`。两候选都被触发器审计拒绝，没有进入四门/GPU 接受。按外部 P3，下一步需要结构化触发或更窄的失败签名匹配；未擅自放宽门。
 - 触发器特异性审计（零 GPU，`audit_trigger`）完成：premature pattern 在成功观测命中 11.9%、lift 0.84；endpoint 命中 3.9%、lift 1.50；两者都未过 `success≤10% / lift≥2`，直接从 H1 候选中排除。这解释了 H1 在面板上的负效应。已把 synthesizer 提示改为要求 trigger-specific，并开始重新生成窄候选（normal_test `2020650`）。
 - recurrence 触发审计：premature 在 after=1/2/3 仍不特异；endpoint 在 after=2 成功命中 0.56%、lift 2.25（过门），after=3 lift∞。已用 `--trigger-after 2` 重合成 endpoint 候选；四门 `2022299`（机制 22）与 `2022300`（dev_sel84 + retention40，`retention-max-hurt=0`）已提交 gpuB。
+- recurrence endpoint 候选的机制门 `2022299` 完成：**accepted**，22 状态 +2.27pp，CI [0,+5.95]，2 improvements、0 regressions；这是外化候选第一次过机制门。dev_sel+retention 门 `2022300` 仍在跑。
 ### 2026-12-20（外部 4f3b5dc：修外化噪声门，重跑外化 gate）
 
 - 已 pull `4f3b5dc`：`component_eval` 增加 noise-floor/null_regressions，`component_accept` 增加 `--min-regression-delta` 和 `--harm-tolerance`；协议测试 45 passed。
