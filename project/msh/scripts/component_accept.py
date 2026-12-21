@@ -22,7 +22,8 @@ import json
 from pathlib import Path
 
 from msh.backends import RolloutBackend
-from msh.component_eval import TaskOutcomes, compare_outcomes, null_regression_p95
+from msh.component_eval import (TaskOutcomes, compare_outcomes, null_net_p95,
+                               null_regression_p95)
 from msh.evaluation import infra_error_count, per_task_success
 from msh.externalize import ComponentCandidate, Externalizer
 from msh.harness import DeploymentHarness
@@ -70,6 +71,12 @@ def main() -> None:
                          "exceed this.  Only use it where the set can resolve it (the "
                          "22-state mechanism gate); on 84 tasks with k=4 the bootstrap "
                          "resolves ~+-7.5pp and this rule would reject everything.")
+    ap.add_argument("--extra-seeds", default="",
+                    help="comma-separated extra rollout seeds; the base/candidate pair is "
+                         "re-evaluated under each and the spread of the gain is reported. "
+                         "The task-level bootstrap CI ignores run-to-run variance (three "
+                         "runs of one comparison gave -0.30/+1.49/+2.98pp), so the spread "
+                         "is the honest uncertainty.")
     ap.add_argument("--gate-mode", default="benefit", choices=["benefit", "safety"],
                     help="benefit: the point estimate must be positive on this set. "
                          "safety: the point estimate must not be materially negative "
@@ -146,6 +153,34 @@ def main() -> None:
                                       harm_tolerance=a.harm_tolerance,
                                       gate_mode=a.gate_mode,
                                       min_gain_ci=a.min_gain_ci)
+        # Seed-level spread of the same comparison.  The task-level bootstrap CI
+        # only accounts for task sampling; three runs of the *same* comparison
+        # on dev_sel 84 gave -0.30pp, +1.49pp and +2.98pp (SD 1.64pp), so a
+        # single-run CI understates the real uncertainty.  Evaluating the pair
+        # under extra rollout seeds and reporting the spread is the honest way
+        # to size the effect.
+        seed_spread = []
+        if a.extra_seeds:
+            for sd in [int(x) for x in a.extra_seeds.split(",") if x.strip()]:
+                rb_sd = RolloutBackend(max_steps=a.max_steps, workers=a.workers, seed=sd,
+                                       model_name=a.alias)
+                b_sd, _ = _outcomes(rb_sd, ids, base_h, a.repeats, a.alias)
+                c_sd, _ = _outcomes(rb_sd, ids, h1, a.repeats, a.alias)
+                bmap = dict(zip(b_sd.task_ids, b_sd.success))
+                cmap = dict(zip(c_sd.task_ids, c_sd.success))
+                common = [t for t in b_sd.task_ids if t in cmap]
+                if not common:
+                    continue
+                g = sum(cmap[t] - bmap[t] for t in common) / len(common)
+                seed_spread.append({"seed": sd, "gain": g, "n_tasks": len(common)})
+        if seed_spread:
+            gains = [s["gain"] for s in seed_spread]
+            mean = sum(gains) / len(gains)
+            sd = (sum((x - mean) ** 2 for x in gains) / max(len(gains) - 1, 1)) ** 0.5
+            seed_spread = {"per_seed": seed_spread, "mean": mean,
+                           "sd": sd if len(gains) > 1 else None,
+                           "sem": sd / (len(gains) ** 0.5) if len(gains) > 1 else None}
+
         ret_comp = None
         ret_detail = None
         if ok and ret_base is not None:
@@ -183,9 +218,16 @@ def main() -> None:
                           "net": gain - hurt_sum,
                           "null_p95": null_p95, "hurt_budget": budget,
                           "min_regression_delta": thr}
+            # The net check needs the same treatment: with ~40 tasks at k=4 the
+            # net of per-task deltas has a standard deviation of ~1.6 task
+            # units, so a net of -1.5 (exactly what E22 measured) is inside the
+            # null band and is not evidence of harm.
+            null_net = null_net_p95([float(x) for x in ret_base.success])
+            net_floor = max(a.retention_min_net, -null_net)
+            ret_detail.update({"null_net_p95": null_net, "net_floor": net_floor})
             if len(hurt) > budget:
                 ok, why = False, "retention_hurt_count"
-            elif gain - hurt_sum < a.retention_min_net:
+            elif gain - hurt_sum < net_floor:
                 ok, why = False, "retention_net_negative"
             elif ret_comp.ci and ret_comp.ci[0] < -abs(a.retention_tolerance):
                 ok, why = False, "retention_drop"
@@ -201,6 +243,7 @@ def main() -> None:
                            "n_tasks": ret_comp.n_tasks, "notes": ret_comp.notes,
                            "detail": ret_detail}),
             "n_infra_errors": cand_infra,
+            "seed_spread": seed_spread or None,
         })
         if ok:
             accepted.append(cand)

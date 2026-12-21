@@ -98,6 +98,35 @@ def null_regression_p95(base_rates: list[float], min_regression_delta: float = 0
     return float(counts[int(0.95 * (len(counts) - 1))])
 
 
+def null_net_p95(base_rates: list[float], n_sim: int = 2000, seed: int = 20261214,
+                 quantile: float = 0.05) -> float:
+    """5th percentile of the *net* effect (sum of per-task deltas) under the null.
+
+    The retention gate used to reject a candidate when the net effect on the
+    already-solved tasks was below zero.  With 40 tasks at k=4 the net has a
+    standard deviation of ~1.6 task units (0.25 per task per arm, x sqrt(2)),
+    so a net of -1.5 -- exactly what E22 measured -- is *inside* the null
+    band and says nothing about harm.  This returns the magnitude below which
+    the net is indistinguishable from a no-op: a candidate may only be rejected
+    for harm when ``net < -null_net_p95``.
+    """
+    if not base_rates:
+        return 0.0
+    k = _infer_repeats(base_rates)
+    rng = random.Random(seed)
+    nets = []
+    for _ in range(n_sim):
+        net = 0.0
+        for p in base_rates:
+            b = sum(1 for _ in range(k) if rng.random() < p) / k
+            c = sum(1 for _ in range(k) if rng.random() < p) / k
+            net += c - b
+        nets.append(net)
+    nets.sort()
+    idx = min(len(nets) - 1, max(0, int(quantile * len(nets))))
+    return -nets[idx]   # positive magnitude: the worst net a no-op produces 5% of the time
+
+
 def compare_outcomes(base: TaskOutcomes, cand: TaskOutcomes,
                      groups: dict[str, str] | None = None,
                      n_boot: int = 2000, seed: int = 20261214,

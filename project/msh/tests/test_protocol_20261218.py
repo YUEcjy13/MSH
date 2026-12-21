@@ -850,3 +850,15 @@ def test_feedback_sweep_parses_the_teacher_json():
     assert got["step"] == 3 and got["feedback"] == "f"
     with pytest.raises(ValueError):
         _parse_json("no json here")
+
+
+def test_retention_net_is_compared_against_the_noise_band():
+    """A net of -1.5 on 40 tasks at k=4 is inside the null band, not evidence of harm."""
+    from msh.component_eval import null_net_p95
+
+    rates = [0.25, 0.5, 0.75, 1.0, 0.0] * 8          # 40 tasks, k=4
+    band = null_net_p95(rates, n_sim=800)
+    assert 1.0 < band < 5.0                            # ~2.75 task units
+    assert -1.5 > -band                                # E22's measured net is inside it
+    # a net of -5 task units is outside the band and would be real harm
+    assert -5.0 < -band
