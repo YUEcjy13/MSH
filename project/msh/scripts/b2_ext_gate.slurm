@@ -35,6 +35,6 @@ if [ -n "${RETENTION_FILE:-}" ]; then RETENTION_ARGS="--retention-task-ids $(cat
 mkdir -p "$(dirname "$OUT")"
 "$PY" -m scripts.component_accept --alias theta0 --candidate-json "$CAND" \
   --task-ids "$IDS" --repeats 4 --workers 4 --max-steps 40 --seed 100 \
-  --min-regression-delta "${MIN_DELTA:-0.5}" --harm-tolerance "${HARM:-0.02}" \
+  --min-regression-delta "${MIN_DELTA:-0.5}" --harm-tolerance "${HARM:-0.02}" --gate-mode "${GATE_MODE:-benefit}" \
   --out "$OUT" --harness-out "${OUT%.json}_H1.json" --rollout-dir "${OUT%.json}_rollouts" ${RETENTION_ARGS:-}
 echo "=== ext gate done: $OUT ==="
