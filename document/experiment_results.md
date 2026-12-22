@@ -886,3 +886,8 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 例子：`22cc237_1` 的反馈明确写 “authenticate the app before retrieving personal data”，模型生成的动作仍是 `apis.phone.search_contacts(query="work")`，没有先登录；另两条引用了前缀里不存在的 `login_result`。
 - 结论：V2 的瓶颈在**生成器**——同一个 4B 学生即使带反馈也产不出可执行修复；这不是目标函数的问题。
 - 成本：3 条约 24 分钟（串行），139 条约 **18h**，远高于外部估的 1 GPU·h。
+
+**E22 更正（2026-12-22 晚，外部 `a9fe8a3`）**
+
+- “学生不按建议行动”是**过度断言**：n=3 里 2 条是变量接地失败（模型写了 `access_token=login_result[...]`，知道要 token，但变量不在作用域），只有 1 条是真没照做。准确说法是“反馈的意图常被理解，执行接地失败；可靠性问题，不是能力问题”。
+- 验证器本身也有两个 bug（已修）：`n=1` + `q>=1.0` 会误杀约 36% 的正确动作（Q̂≈64%）；`stats` 没有失败原因分类。现改为 `n=3`、`q>=0.5`，并输出 `action_errors_immediately` / `runs_but_task_fails` / `verified`。
