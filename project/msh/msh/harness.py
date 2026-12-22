@@ -209,6 +209,36 @@ class DeploymentHarness:
         with open(path) as f:
             return cls.from_dict(json.load(f))
 
+    def before_action_spec(self, task_id: str | None = None,
+                           instruction: str = "") -> list[dict]:
+        """Rules for the pre-execution validator (mechanism-level components).
+
+        A before-action component does not append advice to an observation; it
+        *blocks* an action that violates a precondition and returns a synthetic
+        observation instead.  That is the difference between a note (which E18
+        showed can cost 22.5pp on already-solved tasks) and a mechanism, and it
+        is the only form that can address ``premature_completion``, whose
+        trigger is "the agent is about to stop", not "an error appeared".
+        """
+        out = []
+        for c in self.active():
+            check = c.meta.get("before_action") or {}
+            if not check:
+                continue
+            if task_id is not None and not c.scope.matches(task_id):
+                continue
+            if c.trigger.task_features and not c.trigger.matches_task(task_id, instruction):
+                continue
+            out.append({
+                "id": c.id,
+                "block_pattern": str(check.get("block_pattern") or ""),
+                "require_present": str(check.get("require_present") or ""),
+                "require_absent": str(check.get("require_absent") or ""),
+                "note": c.text,
+                "max_fires": int(c.trigger.max_fires or c.meta.get("max_fires", 0)),
+            })
+        return out
+
     def hook_spec(self, task_id: str | None = None, instruction: str = "") -> list[dict]:
         """Rules for the dynamic recovery hook (state-local components)."""
         out = []
@@ -232,6 +262,69 @@ class DeploymentHarness:
                 "max_fires": int(c.trigger.max_fires or c.meta.get("max_fires", 0)),
             })
         return out
+
+
+@dataclass
+class BeforeActionRule:
+    """Declarative precondition on the action the student is about to execute.
+
+    The rule blocks when ``block_pattern`` matches the proposed code **and**
+    the precondition fails: ``require_present`` must be found somewhere in what
+    the student has already seen, ``require_absent`` must not be.  Everything
+    is a regex over deployment-visible text (the proposed code and the
+    observations so far), so the component satisfies the deployability
+    criterion -- no reference solution, no test data, no privileged state.
+    """
+    id: str
+    block_pattern: str
+    note: str
+    require_present: str = ""
+    require_absent: str = ""
+    max_fires: int = 0
+
+
+class BeforeActionHook:
+    """Pre-execution validator: block an action that violates a precondition.
+
+    Returns ``None`` to allow the action, or a synthetic observation that is
+    put in place of the real environment output.  The blocked step still costs
+    a step, which is deliberate: a blocked action must not be free, otherwise
+    the student can retry forever.
+    """
+
+    def __init__(self, spec: list[dict] | None = None):
+        self.rules = [BeforeActionRule(**r) for r in (spec or [])]
+        self.counts: dict[str, int] = {}
+        self.fired: dict[str, int] = {}
+
+    def __call__(self, code: str, history: str = "") -> str | None:
+        if not self.rules or not code:
+            return None
+        notes = []
+        for r in self.rules:
+            if not r.block_pattern or not re.search(r.block_pattern, code, flags=re.IGNORECASE):
+                continue
+            self.counts[r.id] = self.counts.get(r.id, 0) + 1
+            if r.require_present and not re.search(r.require_present, history, flags=re.IGNORECASE):
+                blocked = True
+            elif r.require_absent and re.search(r.require_absent, history, flags=re.IGNORECASE):
+                blocked = True
+            else:
+                blocked = False
+            if not blocked:
+                continue
+            if r.max_fires and self.fired.get(r.id, 0) >= r.max_fires:
+                continue
+            self.fired[r.id] = self.fired.get(r.id, 0) + 1
+            notes.append(f"- {r.note}")
+        if not notes:
+            return None
+        return ("[Harness check] This action was not executed because it violates a "
+                "precondition:\n" + "\n".join(notes) +
+                "\nReconsider what still has to be done before this action.")
+
+    def stats(self) -> dict:
+        return {"counts": dict(self.counts), "fired": dict(self.fired)}
 
 
 @dataclass

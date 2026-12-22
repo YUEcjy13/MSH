@@ -85,7 +85,8 @@ class ReactCodeAgent:
 
     def __init__(self, prompt_file: str | Path = PROMPTS_ROOT / "react_code_agent_instructions.txt",
                  max_steps: int = 30, harness_suffix: str = "", reviewer=None, obs_hook=None,
-                 prompt_budget: int | None = None, harness_resolver=None):
+                 prompt_budget: int | None = None, harness_resolver=None,
+                 before_action_hook=None):
         setup_appworld_root()
         self.template = Template(Path(prompt_file).read_text().lstrip())
         self.max_steps = max_steps
@@ -99,6 +100,12 @@ class ReactCodeAgent:
         self.reviewer = reviewer
         # Optional post-execution observation hook (deployment middleware).
         self.obs_hook = obs_hook
+        # Optional pre-execution validator: (code, visible_history) -> None to
+        # allow, or a synthetic observation that replaces the environment output.
+        # This is the mechanism-level form of an externalised component: it
+        # blocks an action that violates a precondition instead of appending
+        # advice after the fact.
+        self.before_action_hook = before_action_hook
         # Optional (task_id, instruction) -> (prompt_suffix, obs_hook).  The
         # instruction is only known once the world exists, so state-local
         # components cannot be resolved at construction time.
@@ -201,9 +208,19 @@ class ReactCodeAgent:
                     if reviewed:
                         content = reviewed
                 code, text = extract_code(content)
-                out = world.execute(code) if code else "No code was provided. Write the next step as a ```python code block."
-                if self.obs_hook is not None:
-                    out = self.obs_hook(out)
+                blocked = None
+                if code and self.before_action_hook is not None:
+                    visible = "\n".join(f"{s.code}\n{s.output}" for s in traj.steps)
+                    blocked = self.before_action_hook(code, visible)
+                if blocked is not None:
+                    # The action is not executed; the synthetic observation
+                    # takes its place.  The step still costs a step on purpose.
+                    out = blocked
+                    traj.meta["before_action_blocks"] = traj.meta.get("before_action_blocks", 0) + 1
+                else:
+                    out = world.execute(code) if code else "No code was provided. Write the next step as a ```python code block."
+                    if self.obs_hook is not None:
+                        out = self.obs_hook(out)
                 traj.steps.append(
                     Step(len(traj.steps), text, code, out, po.reasoning, prompt_tokens=po.prompt_tokens, completion_tokens=po.completion_tokens)
                 )

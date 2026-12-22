@@ -28,9 +28,14 @@ def main() -> None:
         obs_hook = RecoveryHook(job["hook_spec"])
     # The continuation must run under the same deployment harness as the
     # rollout being repaired, otherwise Q_hat measures a different system.
+    before_hook = None
+    if job.get("before_action_spec"):
+        from msh.harness import BeforeActionHook
+        before_hook = BeforeActionHook(job["before_action_spec"])
     tr = ReactCodeAgent(max_steps=job["max_steps"],
                         harness_suffix=job.get("harness_suffix", ""),
-                        obs_hook=obs_hook).run_episode(
+                        obs_hook=obs_hook,
+                        before_action_hook=before_hook).run_episode(
         job["task_id"], pol, student_name=f"{backend}", prefix=prefix, seed=job["seed"],
         wall_limit=job.get("wall_limit"),
     )

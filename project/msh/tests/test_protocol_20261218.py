@@ -862,3 +862,40 @@ def test_retention_net_is_compared_against_the_noise_band():
     assert -1.5 > -band                                # E22's measured net is inside it
     # a net of -5 task units is outside the band and would be real harm
     assert -5.0 < -band
+
+
+# ------------------------------------- before-action hook (mechanism-level H)
+def test_before_action_hook_blocks_only_on_a_failed_precondition():
+    """A note cannot fix premature_completion; a precondition block can."""
+    from msh.harness import BeforeActionHook
+
+    spec = [{"id": "premature", "block_pattern": "complete_task",
+             "note": "Finish only after every requested item exists.",
+             "require_present": "created", "max_fires": 2}]
+    h = BeforeActionHook(spec)
+    # precondition unmet -> blocked, and the action is not executed
+    msg = h("supervisor.complete_task()", "nothing has been done yet")
+    assert msg and "not executed" in msg and "Finish only after" in msg
+    # precondition met -> allowed
+    assert h("supervisor.complete_task()", "we created three notes") is None
+    # an unrelated action is never blocked
+    assert h("print(1)", "created x") is None
+    assert h.stats() == {"counts": {"premature": 2}, "fired": {"premature": 1}}
+
+
+def test_before_action_hook_respects_max_fires():
+    from msh.harness import BeforeActionHook
+
+    h = BeforeActionHook([{"id": "r", "block_pattern": "stop", "note": "n",
+                           "require_present": "never-there", "max_fires": 1}])
+    assert h("stop()", "history") is not None
+    assert h("stop()", "history") is None          # budget exhausted, not blocked again
+    assert h.stats()["fired"] == {"r": 1}
+
+
+def test_before_action_spec_is_empty_for_ordinary_components():
+    """Components without meta['before_action'] must not silently become validators."""
+    from msh.harness import DeploymentHarness
+
+    h = DeploymentHarness(harness_id="H0")
+    assert h.before_action_spec() == []

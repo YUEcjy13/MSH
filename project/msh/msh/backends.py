@@ -42,12 +42,21 @@ def _rollout_one(payload: dict) -> dict:
     try:
         h = DeploymentHarness.from_dict(harness_dict)
 
+        before_hook = None
+        before_spec = h.before_action_spec()
+        if before_spec:
+            from msh.harness import BeforeActionHook
+            before_hook = BeforeActionHook(before_spec)
+
         def resolve(task_id: str, instruction: str):
             spec = h.hook_spec(task_id, instruction)
             return h.prompt_suffix(task_id, instruction), (RecoveryHook(spec) if spec else None)
 
-        tr = ReactCodeAgent(max_steps=max_steps, harness_resolver=resolve).run_episode(
+        tr = ReactCodeAgent(max_steps=max_steps, harness_resolver=resolve,
+                            before_action_hook=before_hook).run_episode(
             task_id, pol, student_name="vllm", seed=seed)
+        if before_hook is not None:
+            tr.meta["before_action"] = before_hook.stats()
         tr.meta["student_usage"] = cm.meter.as_dict()
         return tr.to_json()
     except Exception as e:  # keep the batch going; record a failed trajectory
