@@ -89,6 +89,37 @@ def infra_error_count(trajs_by_task: dict[str, list]) -> int:
     return sum(1 for trajs in trajs_by_task.values() for t in trajs if _stop_reason(t) == "error")
 
 
+def trigger_stats(trajs_by_task: dict[str, list]) -> dict:
+    """Aggregate component firing counts from the trajectories.
+
+    A "0.0pp" harness cell is uninterpretable without knowing whether the
+    component fired at all (E18): a component that never triggers and one that
+    triggers on every task both produce a null effect for different reasons.
+    ``hook_counts``/``hook_fired`` come from the recovery hook, ``before_action``
+    from the pre-execution validator.
+    """
+    n = 0
+    counts: dict[str, int] = {}
+    fired: dict[str, int] = {}
+    blocks = 0
+    for trajs in trajs_by_task.values():
+        for t in trajs:
+            n += 1
+            meta = getattr(t, "meta", {}) or {}
+            for k, v in (meta.get("hook_counts") or {}).items():
+                counts[k] = counts.get(k, 0) + int(v)
+            for k, v in (meta.get("hook_fired") or {}).items():
+                fired[k] = fired.get(k, 0) + int(v)
+            blocks += int(meta.get("before_action_blocks") or 0)
+            ba = meta.get("before_action") or {}
+            for k, v in (ba.get("counts") or {}).items():
+                counts[k] = counts.get(k, 0) + int(v)
+            for k, v in (ba.get("fired") or {}).items():
+                fired[k] = fired.get(k, 0) + int(v)
+    return {"n_rollouts": n, "blocks": blocks,
+            "hook_counts": counts, "hook_fired": fired}
+
+
 def task_groups(task_ids: list[str], groups: dict[str, str] | None = None) -> list[str]:
     """Cluster label per task: explicit mapping, else the AppWorld scenario prefix."""
     if groups:

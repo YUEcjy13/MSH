@@ -58,7 +58,7 @@ def main() -> None:
     a = ap.parse_args()
 
     from msh.evaluation import (infra_error_count, per_task_success, task_groups,
-                                two_by_two_report)
+                                trigger_stats, two_by_two_report)
     from msh.power import noise_report
     from msh.search import bootstrap_report
     from msh.stats import adjust_comparisons
@@ -95,6 +95,9 @@ def main() -> None:
                 "n_tasks_scored": len(per_task), "n_tasks_requested": len(ids),
                 "n_infra_errors": n_infra,
                 "tgc": (sum(per_task.values()) / len(per_task)) if per_task else None,
+                # Without the firing rate a null cell cannot be interpreted:
+                # "never fired" and "fired on every task" are different failures.
+                "triggers": trigger_stats(by_task),
                 "per_task_success": per_task,
             }
             (out / f"{alias}__{hname}.json").write_text(

@@ -44,6 +44,30 @@ def norm(s: str, n: int = 160) -> str:
     return re.sub(r"\s+", " ", s or "").strip()[:n]
 
 
+def norm_code(s: str) -> str:
+    return re.sub(r"\s+", "", s or "")
+
+
+def reach_strict(tid: str, k: int, ref_steps: list[dict], roll_dir: str) -> tuple[float | None, int]:
+    """Stricter reach: the first k* actions must be identical to the repaired trace."""
+    fs = glob.glob(f"{roll_dir}/*/{tid}.json")
+    if not fs:
+        return None, 0
+    ref = [norm_code(s.get("code", "")) for s in ref_steps[:k]]
+    hit = 0
+    for f in fs:
+        try:
+            j = json.load(open(f))
+        except Exception:
+            continue
+        steps = j.get("steps", [])
+        if len(steps) < k:
+            continue
+        if [norm_code(s.get("code", "")) for s in steps[:k]] == ref:
+            hit += 1
+    return hit / len(fs), len(fs)
+
+
 def reach(tid: str, k: int, sig: str, roll_dir: str) -> tuple[float | None, int]:
     fs = glob.glob(f"{roll_dir}/*/{tid}.json")
     if not fs:
@@ -95,9 +119,11 @@ def main() -> None:
         for alias in aliases:
             rd = Path(a.rollout_root) / f"{alias}__H0"
             R, n = reach(tid, k, sig, str(rd))
+            RS, _ = reach_strict(tid, k, steps, str(rd))
             cell = matrix.get("cells", {}).get(f"{alias}|H0", {})
             obs = cell.get("per_task_success", {}).get(tid)
             row[f"reach_{alias}"] = R
+            row[f"reach_strict_{alias}"] = RS
             row[f"n_{alias}"] = n
             row[f"observed_{alias}"] = obs
         rows.append(row)
@@ -105,9 +131,12 @@ def main() -> None:
     summary = {"n_states": len(rows)}
     for alias in aliases:
         vals = [x[f"reach_{alias}"] for x in rows if x[f"reach_{alias}"] is not None]
+        strict = [x[f"reach_strict_{alias}"] for x in rows
+                  if x[f"reach_strict_{alias}"] is not None]
         obs = [x[f"observed_{alias}"] for x in rows if x[f"observed_{alias}"] is not None]
         summary[alias] = {
             "reach_mean": st.mean(vals) if vals else None,
+            "reach_strict_mean": st.mean(strict) if strict else None,
             "observed_success_mean": st.mean(obs) if obs else None,
             "product_reach_x_emit_tokens_x_q": st.mean(
                 [x[f"reach_{alias}"] * x["emit_tokens"] * x["q_mean"]
