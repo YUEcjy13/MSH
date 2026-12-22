@@ -490,7 +490,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **G4b-1 已提交**：`2045312`（gpuB 1×H100，seed 100，dev_sel 84 + retention 40，四门），排队中。
   - **G3″ 代码完成**：`scripts/gen_v2_records.py`（带反馈生成动作 → 1 次续写验证 → 只保留成功动作）、`train_feedback_kl.py --loss ce`。首次 3 条 smoke（`2045316`）**生成 3、验证 0**，耗时约 24 分钟；重跑加 `--debug-out`（`2045628`）确认生成动作确实没有照反馈做（反馈要求先登录，生成仍直接 `search_contacts`；另两条引用不存在的 `login_result`）。
   - **验证器 sanity（`2045870`）**：用 ladder 已修复动作走同一续写路径，**Q=1.0**，说明验证器正常，V2 卡在生成器。按 3 条 24 分钟，139 条串行约 18h（并行 4 路约 5h）。
-  - **G4b-1**：phone 一个候选已提交 gpuB `2045312` 与 L20 备份 `2045874`；两者均排队（gpuB 估计开始 2027-01-02），先到先跑、另一个取消。G5 因只剩 1 个组件暂不可做。
+  - **G4b-1**：phone 一个候选。gpuB 副本因估计 2027-01-02 已取消；现挂 gpu-L20 `2045874`（估计 12-24 12:30）、gpu-A6000 `2045974`、gpuB `2046117` 三个副本，先到先跑、其余取消。集群 5×H100、L20/A6000、3×V100 全部 8/8 卡占用。
+  - **0-GPU 先验**：phone 规则在 dev_sel 124 任务 × k=4 的 base rollout 上触发 90/496 = **18.1%** 的 rollout、28 个任务；若修复率 30%，dev_sel 期望约 +5pp，G4b-1 有可测的机会。
   - `ComponentCandidate.meta` 已补；`audit_before_action.py` 每 episode 重置 hook（此前共享 hook 的 `max_fires` 会耗尽并漏计）。
 
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
