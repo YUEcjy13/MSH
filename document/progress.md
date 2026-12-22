@@ -470,6 +470,12 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **Track A（0 GPU）**：17 个修复状态的分解（`scripts/track_a_decompose.py`）：reach θ0 32.4% / feedback 37.5%，emit token 级 83.4% 但**整段精确复现 0/17**，Q̂ 64.2%，观测成功率 9.6%。乘积（token 口径）14.8–16.3%，精确口径 0%。结论：信号主要丢在 **reach（2/3 的 rollout 走不到该状态）与精确发射**，续写不是瓶颈；token 级命中率会严重高估“换了动作”。
 - **代码修正**：`worker.py` 读取的 `job["before_action_spec"]` 此前没有生产者，续写/Q̂ 实际在无校验器的 harness 下运行；已把 spec 贯通 `RepairBackend → Repairer → estimate_q → _continue → worker`，`round_diagnose` 传入 harness 的规则；`_rollout_one` 现在按 `task_id` 应用 scope。协议测试 60 项通过。
 - 回复写入 `ducc_review/responses/2026-12-22b_response.md`，请外部决定：premature 11.5% 下 Track C 是否改打 auth（28%），以及 exact emission 0/17 下 Track B 的预期。
+- 按外部 `da36a75` 执行 G1/G2：
+  - **G2（0 GPU）完成**：39 条 auth 失败细分为 missing_login_or_session **18 条（46.2%）**、wrong_credentials_or_token 16、other_auth 5；≥40% 的门通过 → 外部的 G4（auth before-action）条件成立。
+  - **G1 完成**：`p0flip.json`，θ0 vs `feedback_kl_s100` 在 17 个 `@star` 状态上：首 token argmax 命中 **0/17 → 0/17**，整段精确 0/17，token 级命中率 87.3%→87.4%，p_emit 量级不变。**反馈 KL 完全没推动决策 token**；12k 在 32GB V100 OOM，8k 完成（head+tail 保留尾部，首 token 目标仍在）。
+  - 首次 G1 提交 `2044660` 未申请 `--gres=gpu:1`，在 fat01 报 “No CUDA GPUs”；`2044712` 在 V100 12k OOM；`2044869` 8k 成功。
+  - reach 严格变体（前 k* 步动作序列完全一致）：θ0 与 feedback 均为 **14.7%**，低于签名口径的 32.4%/37.5%，说明签名匹配确实偏高。
+  - `eval_matrix` 的 cell 现在输出 `triggers`（hook_counts/hook_fired/before_action 计数），避免“0.0pp 但组件从未触发”的不可解释结果。
 
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
 
