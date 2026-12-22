@@ -103,6 +103,7 @@ def main() -> None:
                            teaching_version=teaching_version,
                            harness_suffix=harness.prompt_suffix(),
                            hook_spec=harness.hook_spec(),
+                           before_action_spec=harness.before_action_spec(),
                            kappa_max=None, selection=a.selection, ell_max=a.ell_max,
                            full_ladder=a.full_ladder,
                            export_all_levels=a.export_all_levels,

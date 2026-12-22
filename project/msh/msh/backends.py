@@ -43,7 +43,11 @@ def _rollout_one(payload: dict) -> dict:
         h = DeploymentHarness.from_dict(harness_dict)
 
         before_hook = None
-        before_spec = h.before_action_spec()
+        # The rollout is for exactly this task, so apply the component scope
+        # here; task_features that depend on the instruction still cannot be
+        # resolved before the world is opened (they are empty on current
+        # candidates, and hook_spec has the same limitation).
+        before_spec = h.before_action_spec(task_id=task_id)
         if before_spec:
             from msh.harness import BeforeActionHook
             before_hook = BeforeActionHook(before_spec)
@@ -167,6 +171,7 @@ class RepairBackend:
     continuation_extra: int = 15
     harness_suffix: str = ""
     hook_spec: list[dict] | None = None
+    before_action_spec: list[dict] | None = None
     max_fix: int = 3
     # Two-stage ladder: drop candidate actions with ell = -log pi_theta(a) above
     # this *before* paying m*n continuations for estimate_q.
@@ -192,6 +197,7 @@ class RepairBackend:
             harness_suffix=self.harness_suffix,
             verify_harness_suffix=self.harness_suffix,
             hook_spec=self.hook_spec,
+            before_action_spec=self.before_action_spec,
         )
 
     def __call__(self, traj: Trajectory):

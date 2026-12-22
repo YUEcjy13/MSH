@@ -78,7 +78,8 @@ class Repairer:
                  full_ladder: bool = False, export_all_levels: bool = False,
                  verify_all_levels: bool = False, continuation_extra: int = 15,
                  verify_harness_suffix: str | None = None,
-                 hook_spec: list[dict] | None = None):
+                 hook_spec: list[dict] | None = None,
+                 before_action_spec: list[dict] | None = None):
         self.teaching_version = teaching_version or TeachingVersion()
         self.teacher = teacher
         self.help_teacher = help_teacher or teacher
@@ -118,6 +119,9 @@ class Repairer:
         # Observation hook of the deployment harness; continuations and the
         # replay check must use it too (see counterfactual.estimate_q).
         self.hook_spec = hook_spec or []
+        # Pre-execution validator rules of the harness the repair is verified
+        # under.  Without them Q_hat measures a system without the validator.
+        self.before_action_spec = before_action_spec or []
 
     def _teacher_usage(self) -> dict:
         out = self.teacher.meter.as_dict()
@@ -251,7 +255,8 @@ class Repairer:
                     continue
                 est = estimate_q(traj, c.step, st, n=self.n, max_steps=self._budget(c.step), pool=pool,
                            model_name=self.model_name, harness_suffix=self.agent.harness_suffix,
-                           hook_spec=self.hook_spec)
+                           hook_spec=self.hook_spec,
+                           before_action_spec=self.before_action_spec)
                 self._log(t0, f"candidate k={c.step} q={est.q:.2f} n={est.n}")
                 res.candidates_tried.append({"step": c.step, "category": c.category, "error": c.error, "q": est.q, "n": est.n})
                 if force:
@@ -330,7 +335,8 @@ class Repairer:
                         ests.append(estimate_q(traj, k, st, n=self.n, max_steps=self._budget(k), pool=pool,
                                            model_name=self.model_name,
                                            harness_suffix=self.agent.harness_suffix,
-                                           hook_spec=self.hook_spec))
+                                           hook_spec=self.hook_spec,
+                                           before_action_spec=self.before_action_spec))
                     lr.n_dropped_ell = dropped
                     # m in eq. (1) is the number of *sampled actions*; a
                     # generation without a code block is not an action.
