@@ -466,7 +466,9 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
 
 - 拉取 `763b9dc`（SSH key 被 GitHub 拒绝，改用 https 只读拉取并 fast-forward）。新分析 `ducc_review/analysis_2026-12-22.md` 的核心结论：E22 的 retention `net=-1.5` 落在 40 题 k=4 的零假设带内（`null_net_p95≈3.0`），拒绝理由不成立；门已改为 `net ≥ max(retention_min_net, -null_net_p95)`，并新增 `--extra-seeds`。
-- **P-A 已确认**：feedback 2×2 用的是 **17 条 P0-fix 记录**（`runs/b2/s3/feedback_kl_records.jsonl`），不是 `final_round_plan` 要求的 ~136 条，所以“反馈净效应 <+2pp 不投全量”的结论**不能直接套用**。已提交教师-only sweep（作业 `2039609`，CPU 队列 `7495-128C-384G`，`MSH_PROXY=""`），输入 `warmstart_rollout_s100` 的 143 条失败轨迹；输出 `runs/b2/s3/feedback_sweep_records.jsonl` 与 `feedback_sweep_texts.json`。登录节点无法直连 Ark，已用 `normal_test` 探针确认计算节点直连可用（1.2 s）。
+- **P-A 已完成**：feedback 2×2 用的是 **17 条 P0-fix 记录**（`runs/b2/s3/feedback_kl_records.jsonl`），不是 `final_round_plan` 要求的 ~136 条，所以“反馈净效应 <+2pp 不投全量”的结论**不能直接套用**。
+- 教师-only sweep 分三遍补齐（`2039609`/`2039847`/`2039994`，CPU 队列 `7495-128C-384G`，`MSH_PROXY=""`；登录节点无法直连 Ark，已用 `normal_test` 探针确认计算节点直连可用 1.2 s）：输入 `warmstart_rollout_s100` 的 143 条失败轨迹，`max_tokens` 依次 1200/3000/6000，最终 **139 条**记录（3 条教师仍不返回 JSON、1 条泄漏，不再追）。产物 `runs/b2/s3/feedback_kl_sweep_records.jsonl`、`feedback_sweep_all_texts.json`；`k*` 中位数 6，feedback 中位 231 字符。
+- 发现并修复 sweep 的泄漏审计口径：原用整条轨迹做可见上下文，而反馈在第 k 步前展示；改成 `steps[:k]` 后对 139 条补审，**0 条失败**。
 - **P-B 已提交主门**：作业 `2039635`（gpuB 1×H100），用修好的 retention 门重跑 dev_sel 84 × k=4 + retention 40 × k=4，候选为 v3 实际使用的 `runs/full/b2_ext_rec_20261221/round_000/candidate_endpoint.json`（recurrence `after=2` 的窄触发器；`b2_ext_20261220` 的旧候选是宽触发器 `after=1`，不能用），输出 `runs/b2/s3/ext_accept/rec_endpoint_safety_mode_v4.json`。`--extra-seeds` 暂不放入同一作业：v3 的 992 次 rollout 实际耗时 3h52m，两个额外 seed 还要 +1664 次 rollout（约 +6.5h），与外部估计的 ~1 GPU·h 不符；先看主门是否接受，再决定是否花这部分算力。
 - **代码核查与修正**：
   - `--extra-seeds` 原本只重评 dev_sel，没有分析要求的 retention 跨 seed 方差；已补上逐 seed 的 `retention_gain` 及均值/SD/SEM（新增 320 次 rollout/2 seeds）。
