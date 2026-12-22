@@ -476,6 +476,10 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - 首次 G1 提交 `2044660` 未申请 `--gres=gpu:1`，在 fat01 报 “No CUDA GPUs”；`2044712` 在 V100 12k OOM；`2044869` 8k 成功。
   - reach 严格变体（前 k* 步动作序列完全一致）：θ0 与 feedback 均为 **14.7%**，低于签名口径的 32.4%/37.5%，说明签名匹配确实偏高。
   - `eval_matrix` 的 cell 现在输出 `triggers`（hook_counts/hook_fired/before_action 计数），避免“0.0pp 但组件从未触发”的不可解释结果。
+- 按外部 `d939706` 执行 G4a/G3′：
+  - **G4a（0 GPU）**：7 个 app 各合成 before-action 规则并在 30 成功 + 143 失败轨迹上审计。只有 **file_system（成功侧 10.0%、lift 2.10）** 与 **phone（0%、∞）** 过门；simple_note/spotify 成功侧 20%/23%，todoist/venmo/splitwise lift <1。发现 `ComponentCandidate` 没有 `meta` 字段，before-action 组件此前无法声明；已补。
+  - **G3′（0.2 GPU·h）**：θ0 vs feedback 的 KL(no-fb‖fb) 0.568→0.500（−12%），训练目标确实下降；但首 token 与 θ0-with-fb 的一致率 17.6%→17.6%，**行为完全没动**。结论：目标函数只搬“不要做 X”，转 V2。
+  - **headroom 更正**：严格 reach 子集当前成功率 25%（θ0）/35%（feedback）；完美内化 rollout 级上限 +5.8pp/+4.3pp（17 状态），不是 0。外部的 9.4% vs 9.6% 混用了分母。
 
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
 
