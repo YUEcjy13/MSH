@@ -702,3 +702,40 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - dev_sel 84，safety mode：gain **+2.98pp**，CI [0.69,5.28]，p=0.007，16 improvements / 0 个 >0.5 退化 → 安全门显著通过。
 - retention 40：gain −3.75pp，CI [−8.15,+1.25]；`n_hurt=0`（>0.5 幅度），`n_any_drop=13`，`net=−1.5`，`hurt_budget=2` → `retention_net_negative` 拒绝，H1 为空。
 - 这是外化候选第一次在 dev_sel 上出现显著正信号，但 retention 净增益为负；按四门规则不能接受。
+
+---
+
+## E18 外化 v4：v3 的正信号没有复现；反馈 2×2 的样本量确认
+
+**目的**：用零假设校准后的 retention 净效应门重跑 endpoint 候选，确认 v3 的 +2.98pp 是否可复现；同时确认 feedback 2×2 的训练样本量是否达到 `final_round_plan` 要求的 ~136 条。
+
+**数据与配置**
+
+- 候选：`runs/full/b2_ext_rec_20261221/round_000/candidate_endpoint.json`（recurrence `after=2`，窄 pattern）。
+- dev_sel 84 × k=4，retention 40 × k=4；`gate_mode=safety`、`harm_tolerance=0.02`、`min_regression_delta=0.5`。
+- 作业 `2039635`（gpuB 1×H100）。实际加载了 2 个候选（`CAND` 未覆盖默认值，多跑 premature，约 +2h），目标候选结果有效。
+- 反馈数据：`runs/b2/s3/feedback_kl_records.jsonl` 只有 **17 条** P0-fix 记录，不是 136 条；教师-only sweep 补到 **139 条**（`runs/b2/s3/feedback_kl_sweep_records.jsonl`，143 条失败轨迹分三遍 `max_tokens` 1200/3000/6000，3 条教师不返回 JSON、1 条泄漏未恢复；按 `steps[:k]` 严格复审 0 泄漏）。
+
+**v4 结果（endpoint）**
+
+| 门 | v3（2026-12-21） | v4（2026-12-22） |
+|---|---:|---:|
+| dev_sel gain | +2.98pp [0.69,5.28] | **−0.30pp** [−5.75,+5.56] |
+| retention net | −1.5 | **−3.25**（floor −2.75） |
+| n_hurt / n_any_drop | 0 / 13 | 0 / 21 |
+| 判定 | `retention_net_negative` | `retention_net_negative` |
+
+- 同一候选、同一任务、同一 `--seed 100`，dev_sel 方向翻转；四次同比较 −0.30/+1.49/+2.98/−0.30，均值 +0.97pp、SD≈1.6pp。
+- retention net 也从未超过噪声带（−1.5）变成带外（−3.25）。**“外化首次稳定正信号”不成立。**
+
+**retention 门实现 bug**
+
+- `net_floor = max(retention_min_net, -null_net)`，而 `retention_min_net` 默认 `0.0` → `max(0,−2.75)=0`，校准失效。
+- 已改为默认 `None`，floor = `−null_net`；显式更严格值时仍取 `max`；launcher 不再默认传 `--retention-min-net 0`。
+- 用 v4 落盘的 1488 条 rollout 缓存重判（`rec_endpoint_safety_mode_v4b.json`，0 GPU），结论不变：−3.25 < −2.75 → 拒绝。
+
+**结论**
+
+- H1 仍为空；外化 endpoint 线既没有稳定收益，也没有稳定无害。
+- 2×2 的“反馈净效应 <+2pp → 不投全量”结论建立在 17 条数据上，不能作为最终决策依据；139 条数据已就绪，等待外部确认 P-C 的规格与预算（实测 84×k8×4 臂约 11 GPU·h/训练 seed，不是 ~2 GPU·h）。
+- 证据强度：v4 是同一比较的第 4 次独立运行，足以否定“稳定正信号”，但不足以估计真实效应；跨运行方差仍是主要不确定性。
