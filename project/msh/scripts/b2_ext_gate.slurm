@@ -31,7 +31,10 @@ for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/health >/dev/null && br
 cd "$MSH/project/msh"
 IDS=$(cat "$TASK_IDS_FILE")
 RETENTION_ARGS=""
-if [ -n "${RETENTION_FILE:-}" ]; then RETENTION_ARGS="--retention-task-ids $(cat "$RETENTION_FILE") --retention-max-hurt ${RET_MAX_HURT:-0} --retention-min-net ${RET_MIN_NET:-0}"; fi
+if [ -n "${RETENTION_FILE:-}" ]; then
+  RETENTION_ARGS="--retention-task-ids $(cat "$RETENTION_FILE") --retention-max-hurt ${RET_MAX_HURT:-0}"
+  if [ -n "${RET_MIN_NET:-}" ]; then RETENTION_ARGS="$RETENTION_ARGS --retention-min-net $RET_MIN_NET"; fi
+fi
 mkdir -p "$(dirname "$OUT")"
 "$PY" -m scripts.component_accept --alias theta0 --candidate-json "$CAND" \
   --task-ids "$IDS" --repeats 4 --workers 4 --max-steps 40 --seed 100 \

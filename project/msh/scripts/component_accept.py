@@ -105,8 +105,12 @@ def main() -> None:
                     help="primary retention gate: how many already-solved tasks may get worse "
                          "(GUARD/AutoRefine style).  0 = preservation first, which is the "
                          "conservative setting for a first component.")
-    ap.add_argument("--retention-min-net", type=float, default=0.0,
-                    help="require sum(gains) - sum(|losses|) >= this on the retention tasks")
+    ap.add_argument("--retention-min-net", type=float, default=None,
+                    help="optional explicit floor for sum(gains) - sum(|losses|) on the "
+                         "retention tasks.  Default: the noise band -null_net_p95, i.e. a "
+                         "candidate is only rejected for harm when its net is worse than a "
+                         "no-op produces 5%% of the time.  Passing 0 restores the old "
+                         "'net must be non-negative' rule and disables the calibration.")
     ap.add_argument("--require-dev-sel", action="store_true",
                     help="abort when a task id is not in the dev_sel split")
     a = ap.parse_args()
@@ -249,7 +253,12 @@ def main() -> None:
             # null band and is not evidence of harm.
             null_net = null_net_p95([float(x) for x in ret_base.success],
                                     repeats=a.repeats)
-            net_floor = max(a.retention_min_net, -null_net)
+            # Default floor is the noise band itself.  The old code used
+            # max(a.retention_min_net, -null_net) with a default of 0.0, which
+            # silently kept the "net >= 0" rule: max(0, -2.75) = 0.  An
+            # explicit stricter floor still binds.
+            net_floor = -null_net if a.retention_min_net is None else max(
+                a.retention_min_net, -null_net)
             ret_detail.update({"null_net_p95": null_net, "net_floor": net_floor})
             if len(hurt) > budget:
                 ok, why = False, "retention_hurt_count"

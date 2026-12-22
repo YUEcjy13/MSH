@@ -22,7 +22,9 @@ export MSH_STUDENT=vllm MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1
 export MSH_VLLM_MODEL_NAME=theta0 MSH_VLLM_MAX_TOKENS=512 MSH_PROMPT_BUDGET=32768
 MODEL=$MSH/model/Qwen3-4B-Instruct-2507
 THETA0=$MSH/project/msh/runs/b2/warmstart_adapter_3seed
-CAND=${CAND:-$MSH/project/msh/runs/full/b2_ext_20261220/round_000/harness_candidates.json}
+# Require the candidate explicitly: a silent fallback to the round directory's
+# harness_candidates.json ran an extra candidate (and 2h) on 2026-12-22.
+: "${CAND:?CAND must point at the candidate json to test}"
 VLLM=$MSH/envs/vllm/bin/vllm; PY=$BASE/env/bin/python
 LOG=$MSH/project/msh/runs/b2_ext_gate_v4_vllm_${SLURM_JOB_ID}.log
 PID=""; cleanup(){ [ -n "$PID" ] && kill -9 "$PID" 2>/dev/null || true; }; trap cleanup EXIT
@@ -35,7 +37,12 @@ for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/health >/dev/null && br
 cd "$MSH/project/msh"
 IDS=$(cat "$TASK_IDS_FILE")
 RETENTION_ARGS=""
-if [ -n "${RETENTION_FILE:-}" ]; then RETENTION_ARGS="--retention-task-ids $(cat "$RETENTION_FILE") --retention-max-hurt ${RET_MAX_HURT:-0} --retention-min-net ${RET_MIN_NET:-0}"; fi
+if [ -n "${RETENTION_FILE:-}" ]; then
+  RETENTION_ARGS="--retention-task-ids $(cat "$RETENTION_FILE") --retention-max-hurt ${RET_MAX_HURT:-0}"
+  # Omit --retention-min-net unless explicitly set: passing 0 restores the old
+  # "net >= 0" rule and disables the noise calibration.
+  if [ -n "${RET_MIN_NET:-}" ]; then RETENTION_ARGS="$RETENTION_ARGS --retention-min-net $RET_MIN_NET"; fi
+fi
 EXTRA_ARGS=""
 if [ -n "${EXTRA_SEEDS:-}" ]; then EXTRA_ARGS="--extra-seeds $EXTRA_SEEDS"; fi
 mkdir -p "$(dirname "$OUT")"
