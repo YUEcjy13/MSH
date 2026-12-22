@@ -118,6 +118,11 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="JSONL of feedback-distillation records")
     ap.add_argument("--texts-out", default="", help="JSON of the raw teacher feedback")
     ap.add_argument("--limit", type=int, default=0, help="0 = all")
+    ap.add_argument("--skip-existing", default="",
+                    help="JSONL of records already produced; their task ids are skipped, "
+                         "so a retry with a larger --max-tokens only fills the misses")
+    ap.add_argument("--skip-existing-texts", default="",
+                    help="JSON of texts already produced (task ids are skipped too)")
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--max-tokens", type=int, default=1200)
     ap.add_argument("--dry-run", action="store_true",
@@ -159,10 +164,21 @@ def main() -> None:
     if a.dry_run:
         return
 
+    done: set[str] = set()
+    for p in [a.skip_existing, a.skip_existing_texts]:
+        if not p or not Path(p).exists():
+            continue
+        if p.endswith(".jsonl"):
+            for line in Path(p).read_text().splitlines():
+                if line.strip():
+                    done.add(json.loads(line)["task_id"])
+        else:
+            done.update(json.loads(Path(p).read_text()).keys())
+
     teacher = ChatModel()
     texts: dict[str, str] = {}
     rows, skipped = [], {"not_failed": 0, "teacher_error": 0, "bad_step": 0,
-                         "leak": 0, "no_feedback": 0, "init_error": 0}
+                         "leak": 0, "no_feedback": 0, "init_error": 0, "exists": 0}
     import shutil
     import uuid
     from appworld import AppWorld
@@ -186,6 +202,9 @@ def main() -> None:
 
     for path, tr in trajs:
         key = f"{tr.task_id}"
+        if tr.task_id in done:
+            skipped["exists"] += 1
+            continue
         try:
             init, instruction = task_context(tr.task_id, tr.seed)
         except Exception as e:

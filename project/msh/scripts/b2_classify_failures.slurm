@@ -12,5 +12,6 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MSH_PROXY="" PYTHONPATH="$MSH/pro
 cd "$MSH/project/msh"
 "$MSH/extension/appworld-dev/env/bin/python" -m scripts.classify_failures \
   --records "${RECORDS:-runs/b2/s3/feedback_kl_sweep_records.jsonl}" \
-  --out "${OUT:-runs/b2/s3/failure_taxonomy.json}" ${LIMIT:+--limit $LIMIT}
+  --out "${OUT:-runs/b2/s3/failure_taxonomy.json}" \
+  --max-tokens "${MAX_TOKENS:-300}" ${LIMIT:+--limit $LIMIT}
 echo "=== classify done: ${OUT:-runs/b2/s3/failure_taxonomy.json} ==="

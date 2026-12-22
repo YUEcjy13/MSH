@@ -2,6 +2,7 @@
 #SBATCH -J msh-b2-p0flip
 #SBATCH -p normal_test
 #SBATCH -N 1 -n 1 -c 8
+#SBATCH --gres=gpu:1
 #SBATCH --time=00:25:00
 #SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_p0flip_%j.out
 #SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_p0flip_%j.err
@@ -16,5 +17,5 @@ cd "$MSH/project/msh"
   --data "${DATA:-runs/b2/s3/p0fix_star_only.jsonl}" \
   --base "$MSH/model/Qwen3-4B-Instruct-2507" \
   --adapters "theta0=$MSH/project/msh/runs/b2/warmstart_adapter_3seed,feedback=$MSH/project/msh/runs/b2/s3/feedback_kl_s100" \
-  --out "${OUT:-runs/b2/s3/p0flip.json}" --greedy-match --max-length 12288
+  --out "${OUT:-runs/b2/s3/p0flip.json}" --greedy-match --max-length ${MAX_LEN:-12288}
 echo "=== p0flip done ==="

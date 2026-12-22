@@ -17,8 +17,11 @@ cd "$MSH/project/msh"
 OUT=${OUT:-runs/b2/s3/feedback_sweep_records.jsonl}
 TEXTS=${TEXTS:-runs/b2/s3/feedback_sweep_texts.json}
 if [ -e "$OUT" ] && [ "${FORCE:-0}" != "1" ]; then echo "refusing overwrite $OUT"; exit 1; fi
+SKIP_ARGS=()
+if [ -n "${SKIP_EXISTING:-}" ]; then SKIP_ARGS=(--skip-existing "$SKIP_EXISTING"); fi
 "$MSH/extension/appworld-dev/env/bin/python" -m scripts.feedback_sweep \
   --rollouts ${ROLLOUTS:-runs/b2/warmstart_rollout_s100} \
-  --split ${SPLIT:-train} --max-steps 40 \
+  --split ${SPLIT:-train} --max-steps 40 --max-tokens ${MAX_TOKENS:-1200} \
+  ${SKIP_ARGS[@]+"${SKIP_ARGS[@]}"} \
   --out "$OUT" --texts-out "$TEXTS"
 echo "=== feedback sweep done: $OUT ($(wc -l < "$OUT") records) ==="
