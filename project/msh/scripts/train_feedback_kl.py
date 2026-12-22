@@ -18,6 +18,9 @@ def main():
     ap.add_argument('--epochs', type=int, default=15)
     ap.add_argument('--lr', type=float, default=3e-6)
     ap.add_argument('--max-length', type=int, default=12288)
+    ap.add_argument('--loss', choices=['kl', 'ce'], default='kl',
+                    help="kl: hinge/reverse-KL on the failed action (does not move the "
+                         "decision token, E21); ce: supervise the generated action itself")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from peft import PeftModel
@@ -47,13 +50,18 @@ def main():
         total = 0.0; n = 0
         for r in rows:
             ids0, p0, nt = encode(r['prefix'], r['target'])
-            idsf, pf, nt2 = encode(r['prefix'], r['target'], r['feedback'])
             logits0 = model(input_ids=ids0, logits_to_keep=nt + 1).logits[:, :-1].float()
-            with torch.no_grad():
-                logitsf = model(input_ids=idsf, logits_to_keep=nt2 + 1).logits[:, :-1].float()
-            lp = torch.log_softmax(logits0, dim=-1)
-            q = torch.softmax(logitsf, dim=-1)
-            loss = (lp.exp() * (lp - torch.log(q.clamp_min(1e-12)))).sum(-1).mean()
+            if a.loss == 'ce':
+                labels = ids0[:, -nt:]
+                loss = torch.nn.functional.cross_entropy(
+                    logits0.reshape(-1, logits0.size(-1)), labels.reshape(-1))
+            else:
+                idsf, pf, nt2 = encode(r['prefix'], r['target'], r['feedback'])
+                with torch.no_grad():
+                    logitsf = model(input_ids=idsf, logits_to_keep=nt2 + 1).logits[:, :-1].float()
+                lp = torch.log_softmax(logits0, dim=-1)
+                q = torch.softmax(logitsf, dim=-1)
+                loss = (lp.exp() * (lp - torch.log(q.clamp_min(1e-12)))).sum(-1).mean()
             opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(
                 [p for p in model.parameters() if p.requires_grad], 1.0); opt.step()
             total += float(loss); n += 1

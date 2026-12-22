@@ -480,6 +480,11 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **G4a（0 GPU）**：7 个 app 各合成 before-action 规则并在 30 成功 + 143 失败轨迹上审计。只有 **file_system（成功侧 10.0%、lift 2.10）** 与 **phone（0%、∞）** 过门；simple_note/spotify 成功侧 20%/23%，todoist/venmo/splitwise lift <1。发现 `ComponentCandidate` 没有 `meta` 字段，before-action 组件此前无法声明；已补。
   - **G3′（0.2 GPU·h）**：θ0 vs feedback 的 KL(no-fb‖fb) 0.568→0.500（−12%），训练目标确实下降；但首 token 与 θ0-with-fb 的一致率 17.6%→17.6%，**行为完全没动**。结论：目标函数只搬“不要做 X”，转 V2。
   - **headroom 更正**：严格 reach 子集当前成功率 25%（θ0）/35%（feedback）；完美内化 rollout 级上限 +5.8pp/+4.3pp（17 状态），不是 0。外部的 9.4% vs 9.6% 混用了分母。
+- 按外部 `0a41630` 执行 G4a′/G4b-1：
+  - **G4a′（0 GPU，n=175 成功 + 677 失败）**：phone 成功侧 3/175 = **1.7%**、lift 9.82 → 过门；file_system **10.9%**（19/175）→ 差一点掉出门；其余 5 个 app 仍失败（成功侧 4.6–21.7%）。G4b-1 只带 **phone** 一个候选。
+  - **G4b-1 已提交**：`2045312`（gpuB 1×H100，seed 100，dev_sel 84 + retention 40，四门），排队中。
+  - **G3″ 代码完成**：`scripts/gen_v2_records.py`（带反馈生成动作 → 1 次续写验证 → 只保留成功动作）、`train_feedback_kl.py --loss ce`；V100 上 3 条 smoke 运行中（`2045316`）。
+  - `ComponentCandidate.meta` 已补；`audit_before_action.py` 每 episode 重置 hook（此前共享 hook 的 `max_fires` 会耗尽并漏计）。
 
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
 
