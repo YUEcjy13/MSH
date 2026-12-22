@@ -12,10 +12,16 @@ export HOME="$MSH/envs/home" TMPDIR="$MSH/tmp" HF_HOME="$MSH/envs/cache/hf"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 cd "$MSH/project/msh"
 OUT=${OUT:-$MSH/project/msh/runs/b2/s3/feedback_kl_s100}
+DATA=${DATA:-runs/b2/s3/feedback_kl_records.jsonl}
+INIT=${INIT:-$MSH/project/msh/runs/b2/warmstart_adapter_3seed}
 [ -e "$OUT" ] && { echo "refusing overwrite $OUT"; exit 1; }
 "$MSH/envs/vllm/bin/python" -m scripts.train_feedback_kl \
-  --data runs/b2/s3/feedback_kl_records.jsonl \
+  --data "$DATA" \
   --base "$MSH/model/Qwen3-4B-Instruct-2507" \
-  --init-adapter "${INIT:-$MSH/project/msh/runs/b2/warmstart_adapter_3seed}" \
+  --init-adapter "$INIT" \
   --out "$OUT" --epochs 15 --lr 3e-6 --max-length 12288
+# Provenance: the adapter config does not record where training started, so
+# two arms with the same LoRA shape are indistinguishable after the fact.
+printf '{"data": "%s", "init_adapter": "%s", "epochs": 15, "lr": 3e-6, "max_length": 12288}\n' \
+  "$DATA" "$INIT" > "$OUT/msh_run.json"
 echo "=== feedback KL done ==="
