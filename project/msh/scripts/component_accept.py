@@ -172,14 +172,39 @@ def main() -> None:
                 if not common:
                     continue
                 g = sum(cmap[t] - bmap[t] for t in common) / len(common)
-                seed_spread.append({"seed": sd, "gain": g, "n_tasks": len(common)})
+                entry = {"seed": sd, "gain": g, "n_tasks": len(common)}
+                # The analysis asks for the spread on *both* sets: dev_sel is
+                # where the benefit is claimed, the retention tasks are where
+                # harm would show.  Without this the gate is still decided on
+                # seed 100 alone and only the benefit side has a spread.
+                if ret_ids:
+                    rb_ret, _ = _outcomes(rb_sd, ret_ids, base_h, a.repeats, a.alias)
+                    rc_ret, _ = _outcomes(rb_sd, ret_ids, h1, a.repeats, a.alias)
+                    rbm = dict(zip(rb_ret.task_ids, rb_ret.success))
+                    rcm = dict(zip(rc_ret.task_ids, rc_ret.success))
+                    rcommon = [t for t in rb_ret.task_ids if t in rcm]
+                    if rcommon:
+                        entry["retention_gain"] = sum(rcm[t] - rbm[t]
+                                                      for t in rcommon) / len(rcommon)
+                        entry["retention_n_tasks"] = len(rcommon)
+                seed_spread.append(entry)
         if seed_spread:
-            gains = [s["gain"] for s in seed_spread]
-            mean = sum(gains) / len(gains)
-            sd = (sum((x - mean) ** 2 for x in gains) / max(len(gains) - 1, 1)) ** 0.5
-            seed_spread = {"per_seed": seed_spread, "mean": mean,
-                           "sd": sd if len(gains) > 1 else None,
-                           "sem": sd / (len(gains) ** 0.5) if len(gains) > 1 else None}
+            def _agg(key: str):
+                vals = [s[key] for s in seed_spread if key in s]
+                if not vals:
+                    return None
+                m = sum(vals) / len(vals)
+                d = (sum((x - m) ** 2 for x in vals) / max(len(vals) - 1, 1)) ** 0.5
+                return {"mean": m, "sd": d if len(vals) > 1 else None,
+                        "sem": d / (len(vals) ** 0.5) if len(vals) > 1 else None}
+            gain_agg = _agg("gain") or {}
+            ret_agg = _agg("retention_gain") or {}
+            seed_spread = {"per_seed": seed_spread,
+                           "mean": gain_agg.get("mean"), "sd": gain_agg.get("sd"),
+                           "sem": gain_agg.get("sem"),
+                           "retention_mean": ret_agg.get("mean"),
+                           "retention_sd": ret_agg.get("sd"),
+                           "retention_sem": ret_agg.get("sem")}
 
         ret_comp = None
         ret_detail = None
@@ -209,7 +234,7 @@ def main() -> None:
             # count: the null percentile is what a no-op component would
             # produce on this task set.
             null_p95 = null_regression_p95([float(x) for x in ret_base.success],
-                                           min_regression_delta=thr)
+                                           min_regression_delta=thr, repeats=a.repeats)
             budget = max(int(a.retention_max_hurt), int(null_p95))
             ret_detail = {"n_tasks": len(deltas), "n_hurt": len(hurt),
                           "n_any_drop": len(any_drop),
@@ -222,7 +247,8 @@ def main() -> None:
             # net of per-task deltas has a standard deviation of ~1.6 task
             # units, so a net of -1.5 (exactly what E22 measured) is inside the
             # null band and is not evidence of harm.
-            null_net = null_net_p95([float(x) for x in ret_base.success])
+            null_net = null_net_p95([float(x) for x in ret_base.success],
+                                    repeats=a.repeats)
             net_floor = max(a.retention_min_net, -null_net)
             ret_detail.update({"null_net_p95": null_net, "net_floor": net_floor})
             if len(hurt) > budget:

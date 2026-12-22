@@ -209,8 +209,11 @@ def main() -> None:
         if not (0 <= k < len(tr.steps)) or not feedback:
             skipped["bad_step" if not feedback else "no_feedback"] += 1
             continue
-        # Leakage audit with the same checker the ladder uses.
-        rep = audit_help(tr.task_id, feedback, _visible_context(tr.steps), level=2)
+        # Leakage audit with the same checker the ladder uses.  The feedback is
+        # shown at the prefix *before* step k, so only steps[:k] are visible:
+        # using the whole trajectory would let a value that first appears in a
+        # later observation pass the audit and leak the future into training.
+        rep = audit_help(tr.task_id, feedback, _visible_context(tr.steps[:k]), level=2)
         if not rep.ok:
             skipped["leak"] += 1
             texts[key] = feedback

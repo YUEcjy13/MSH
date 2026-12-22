@@ -71,7 +71,8 @@ def null_regressions(base_rates: list[float], min_regression_delta: float = 0.0,
 
 
 def null_regression_p95(base_rates: list[float], min_regression_delta: float = 0.0,
-                        n_sim: int = 2000, seed: int = 20261214) -> float:
+                        n_sim: int = 2000, seed: int = 20261214,
+                        repeats: int | None = None) -> float:
     """95th percentile of the "regressions" count for a component with no effect.
 
     The retention gate needs a threshold that is *calibrated to the noise*: at
@@ -80,10 +81,14 @@ def null_regression_p95(base_rates: list[float], min_regression_delta: float = 0
     tasks got worse than ``h_max=0`` therefore rejects every component,
     including a perfect no-op.  The null percentile is the smallest count that
     a no-op would exceed only 5% of the time.
+
+    ``repeats`` should be passed by callers that know k.  Inferring it from the
+    rates is ambiguous when every task was solved every time (all rates are
+    1.0, which also satisfies k=1): the inferred noise then collapses to zero.
     """
     if not base_rates:
         return 0.0
-    k = _infer_repeats(base_rates)
+    k = repeats or _infer_repeats(base_rates)
     rng = random.Random(seed)
     counts = []
     for _ in range(n_sim):
@@ -99,7 +104,7 @@ def null_regression_p95(base_rates: list[float], min_regression_delta: float = 0
 
 
 def null_net_p95(base_rates: list[float], n_sim: int = 2000, seed: int = 20261214,
-                 quantile: float = 0.05) -> float:
+                 quantile: float = 0.05, repeats: int | None = None) -> float:
     """5th percentile of the *net* effect (sum of per-task deltas) under the null.
 
     The retention gate used to reject a candidate when the net effect on the
@@ -112,7 +117,7 @@ def null_net_p95(base_rates: list[float], n_sim: int = 2000, seed: int = 2026121
     """
     if not base_rates:
         return 0.0
-    k = _infer_repeats(base_rates)
+    k = repeats or _infer_repeats(base_rates)
     rng = random.Random(seed)
     nets = []
     for _ in range(n_sim):
