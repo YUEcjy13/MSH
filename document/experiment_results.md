@@ -781,3 +781,33 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - 损失主要在 **reach**（约 2/3 的 rollout 走不到同一决策状态）和 **精确发射**（0/17），不在续写（Q̂ 64%）。
 - token 级 argmax 命中率 83% 会严重高估“换了动作”，不能作为内化有效的证据。
 - 证据强度：reach 的观测签名匹配是代理指标，不能区分“同一观测、不同历史”；θ1 的精确发射尚未测。
+
+---
+
+## E20 G1/G2：反馈训练没有翻转决策 token；auth 子类过 40% 门
+
+**G1 — θ1 的精确发射与首 token 翻转（1×V100，8k 上下文，约 8 分钟）**
+
+- 数据：17 个 repaired 状态的 `@star` 记录（`runs/b2/s3/p0fix_star_only.jsonl`）。
+- 适配器：`theta0 = warmstart_adapter_3seed`，`feedback = feedback_kl_s100`（17 条反馈蒸馏）。
+- 产物：`runs/b2/s3/p0flip.json`。
+
+| 指标 | θ0 | feedback |
+|---|---:|---:|
+| 首 token argmax 命中目标 | 0/17 | **0/17** |
+| 整段精确复现 | 0/17 | 0/17 |
+| token 级 argmax 命中率（均值） | 87.3% | 87.4% |
+| log10 p_emit（中位数量级） | 约 −30 到 −353 | 基本不变 |
+
+- **首 token 翻转率 = 0/17**。反馈 KL 在约 240 个动作 token 上平均，首 token 只分到约 1/240 的梯度；训练后连第一个决策 token 都没变，token 级命中率也只动 0.1pp。
+- 这比任务成功率灵敏得多：**行为不会因为把反馈数据从 17 条扩到 139 条而改变**，除非目标函数改变。
+
+**G2 — auth 子类分解（0 GPU）**
+
+- 39 条 auth 失败：`missing_login_or_session` **18 条（46.2%）**、`wrong_credentials_or_token` 16、`other_auth` 5。
+- 判据 ≥40% 通过 → before-action 的 “require_present=登录/会话证据” 形式覆盖 18 条失败；`wrong_credentials` 16 条不是前置条件能修的。
+- 产物：`runs/b2/s3/auth_subclasses.json`。
+
+**reach 严格变体（0 GPU）**
+
+- 要求 rollout 前 k* 步动作序列与修复轨迹完全一致：θ0 与 feedback 均为 **14.7%**，签名口径为 32.4%/37.5%。签名匹配确实高估了约 2.2 倍。
