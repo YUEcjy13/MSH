@@ -49,6 +49,10 @@ class ComponentCandidate:
     audit_ok: bool = True
     audit_reason: str = ""
     notes: str = ""
+    # Mechanism-level configuration (e.g. {"before_action": {...}}).  Without
+    # this field a candidate could not declare a pre-execution validator at
+    # all: to_component() used to drop everything except the note.
+    meta: dict = field(default_factory=dict)
 
     def to_component(self, active: bool = False) -> Component:
         return Component(
@@ -61,7 +65,7 @@ class ComponentCandidate:
             trigger=self.trigger,
             scope=self.scope,
             provenance=self.provenance,
-            meta={"candidate_notes": self.notes},
+            meta={**(self.meta or {}), "candidate_notes": self.notes},
         )
 
     def to_dict(self) -> dict:
