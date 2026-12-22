@@ -811,3 +811,47 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 **reach 严格变体（0 GPU）**
 
 - 要求 rollout 前 k* 步动作序列与修复轨迹完全一致：θ0 与 feedback 均为 **14.7%**，签名口径为 32.4%/37.5%。签名匹配确实高估了约 2.2 倍。
+
+---
+
+## E21 G4a/G3′：before-action 特异性审计；训练目标降了但行为没动
+
+**G4a — auth before-action 候选的离线审计（0 GPU）**
+
+- 用 7 个带 `login` 的 app（file_system、phone、simple_note、splitwise、spotify、todoist、venmo）各合成一条规则：`block_pattern = apis.<app>.(?!login|signup)`，`require_present = apis.<app>.login(`。
+- 在 30 条成功 + 143 条失败轨迹上模拟（每个 episode 新建 hook，`max_fires` 按 episode 计）。
+- 产物：`runs/b2/s3/auth_candidates.json`、`runs/b2/s3/auth_trigger_audit.json`。
+
+| 组件 | 成功侧命中 | 失败侧命中 | lift | 过门 |
+|---|---:|---:|---:|---|
+| file_system | 3/30 (10.0%) | 30/143 (21.0%) | 2.10 | ✅（边界） |
+| phone | 0/30 (0%) | 26/143 (18.2%) | ∞ | ✅ |
+| todoist | 3/30 (10.0%) | 13/143 (9.1%) | 0.91 | ❌ |
+| simple_note | 6/30 (20.0%) | 20/143 (14.0%) | 0.70 | ❌ |
+| spotify | 7/30 (23.3%) | 24/143 (16.8%) | 0.72 | ❌ |
+| venmo | 3/30 (10.0%) | 7/143 (4.9%) | 0.49 | ❌ |
+| splitwise | 2/30 (6.7%) | 3/143 (2.1%) | 0.31 | ❌ |
+
+- 只有 file_system 与 phone 过“成功侧 ≤10% 且 lift ≥2”。其余 app 的成功轨迹经常**不登录直接调用**（这些任务不要求 auth），规则会误伤。
+- 组件声明此前根本走不通：`ComponentCandidate` 没有 `meta` 字段，`to_component()` 会把 `before_action` 丢掉；已补。
+
+**G3′ — 反馈 KL 的训练目标与行为迁移（1×V100，8k，约 12 分钟）**
+
+- 17 个状态的 `@fail` / `@fail_fb` 记录；θ0 vs `feedback_kl_s100`。
+- 产物：`runs/b2/s3/p0target.json`。
+
+| 指标 | θ0 | feedback |
+|---|---:|---:|
+| KL(no-fb ‖ fb)（训练损失本身） | 0.5683 | **0.5000** |
+| NLL(failed action, no-fb) | 0.3536 | 0.3687 |
+| NLL(failed action, with-fb) | 0.8950 | 0.9036 |
+| 首 token：no-fb argmax 与 θ0-with-fb 一致率 | 17.6%（基线） | **17.6%** |
+
+- **训练目标确实下降了**（KL −0.068 nats/token，约 −12%），所以不是训练坏掉；但**行为迁移率完全没有变化**（17.6% → 17.6%）。
+- 结论：反馈 KL 的目标函数只搬“不要做 X”，没有搬“该做 Y”；即使目标下降，决策 token 也不动。按外部预案，应转 V2（带反馈生成动作 → 去掉反馈做 CE），并对分叉点附近 token 加权。
+
+**严格 reach 的真实 headroom**
+
+- 严格 reach 子集（前 k* 步动作完全一致）的当前成功率：θ0 **5/20 = 25%**，feedback **7/20 = 35%**；全体成功率 9.6%。
+- 完美内化（reach 子集升到 Q̂=64.2%，其余不变）的 rollout 级上限：θ0 15.3%（+5.8pp）、feedback 13.9%（+4.3pp）。
+- 外部 `9.4% vs 9.6%` 的比较把“reach×Q̂”与“全体成功率”放在同一分母上；按同一分母重算，状态局部在 17 状态上仍有约 +4~6pp 的空间，只是到 84 题会被稀释到噪声量级。
