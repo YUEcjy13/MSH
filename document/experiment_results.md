@@ -739,3 +739,45 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 - H1 仍为空；外化 endpoint 线既没有稳定收益，也没有稳定无害。
 - 2×2 的“反馈净效应 <+2pp → 不投全量”结论建立在 17 条数据上，不能作为最终决策依据；139 条数据已就绪，等待外部确认 P-C 的规格与预算（实测 84×k8×4 臂约 11 GPU·h/训练 seed，不是 ~2 GPU·h）。
 - 证据强度：v4 是同一比较的第 4 次独立运行，足以否定“稳定正信号”，但不足以估计真实效应；跨运行方差仍是主要不确定性。
+
+---
+
+## E19 Track 0/А：失败分布与内化三因子分解（0 GPU）
+
+**目的**：回答两个问题——(1) 状态局部的方法到底覆盖多少失败；(2) 反馈蒸馏的 33 nats 信号丢在哪一环。
+
+**Track 0 失败分布**
+
+- 输入：`runs/b2/s3/feedback_kl_sweep_records.jsonl` 的 139 条教师“首个错误”描述；label-only 教师分类到 9 个粗类（`scripts/classify_failures.py`）。
+- 产物：`runs/b2/s3/failure_taxonomy_final.json`。
+
+| 粗类 | n | 占比 | Wilson 95% CI |
+|---|---:|---:|---|
+| wrong_filter_or_selection | 48 | 34.5% | [27.1, 42.8] |
+| auth_or_token | 39 | 28.1% | [21.3, 36.0] |
+| incomplete_aggregation | 18 | 12.9% | [8.4, 19.5] |
+| **premature_completion** | **16** | **11.5%** | **[7.2, 17.9]** |
+| wrong_endpoint_or_param | 8 | 5.8% | [2.9, 10.9] |
+| 其余三类 | 10 | 7.2% | — |
+
+- 按 `next_wave_plan` 的判据（≥20% 才支撑 Track C），premature 11.5% 不构成“大目标”；auth 28% 是更大的可机制化目标。
+
+**Track A 三因子**
+
+- 17 个 repaired 状态；reach 用“步数 ≥ k*+1 且决策点观测签名出现”，emit 取 `p0fix_theta0.json` 的 `@star`，complete 取 `q_mean`；产物 `runs/b2/s3/track_a.json`。
+
+| 因子 | θ0 | feedback_s100 |
+|---|---:|---:|
+| reach | 32.4% | 37.5% |
+| emit（token 级 argmax） | 83.4% | — |
+| emit（整段精确复现） | **0/17** | — |
+| Q̂ | 64.2% | — |
+| 观测成功率（17 状态） | 9.6% | 9.6% |
+| reach × emit(token) × Q̂ | 14.8% | 16.3% |
+| reach × emit(exact) × Q̂ | 0% | 0% |
+
+**结论**
+
+- 损失主要在 **reach**（约 2/3 的 rollout 走不到同一决策状态）和 **精确发射**（0/17），不在续写（Q̂ 64%）。
+- token 级 argmax 命中率 83% 会严重高估“换了动作”，不能作为内化有效的证据。
+- 证据强度：reach 的观测签名匹配是代理指标，不能区分“同一观测、不同历史”；θ1 的精确发射尚未测。

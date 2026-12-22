@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-22（外部 9f6f627：before-action 校验器 + 下一波规划；Track 0/A 完成）
+
+- 拉取 `aef9d8f`/`9f6f627`：新增 `BeforeActionRule/Hook`、`DeploymentHarness.before_action_spec()`，`ReactCodeAgent(before_action_hook=)`；规划见 `ducc_review/next_wave_plan.md`（Track 0/А/B/C + 指标改诊断集覆盖率）。
+- **Track 0（0 GPU）**：139 条失败轨迹按 9 个粗类分类（`scripts/classify_failures.py`，教师 label-only；11 条空回复重试后全部拿到）。分布：wrong_filter 34.5%、auth 28.1%、incomplete_aggregation 12.9%、**premature 11.5%（CI 7.2–17.9%）**、endpoint 5.8%、其余 <4%。premature 落在规划的两个阈值（≥20%/<10%）之间，不足支撑 Track C 的“大目标”。
+- **Track A（0 GPU）**：17 个修复状态的分解（`scripts/track_a_decompose.py`）：reach θ0 32.4% / feedback 37.5%，emit token 级 83.4% 但**整段精确复现 0/17**，Q̂ 64.2%，观测成功率 9.6%。乘积（token 口径）14.8–16.3%，精确口径 0%。结论：信号主要丢在 **reach（2/3 的 rollout 走不到该状态）与精确发射**，续写不是瓶颈；token 级命中率会严重高估“换了动作”。
+- **代码修正**：`worker.py` 读取的 `job["before_action_spec"]` 此前没有生产者，续写/Q̂ 实际在无校验器的 harness 下运行；已把 spec 贯通 `RepairBackend → Repairer → estimate_q → _continue → worker`，`round_diagnose` 传入 harness 的规则；`_rollout_one` 现在按 `task_id` 应用 scope。协议测试 60 项通过。
+- 回复写入 `ducc_review/responses/2026-12-22b_response.md`，请外部决定：premature 11.5% 下 Track C 是否改打 auth（28%），以及 exact emission 0/17 下 Track B 的预期。
+
 ### 2026-12-22（外部 763b9dc：retention 净效应改零假设带；反馈 2×2 样本量确认 17 条）
 
 - 拉取 `763b9dc`（SSH key 被 GitHub 拒绝，改用 https 只读拉取并 fast-forward）。新分析 `ducc_review/analysis_2026-12-22.md` 的核心结论：E22 的 retention `net=-1.5` 落在 40 题 k=4 的零假设带内（`null_net_p95≈3.0`），拒绝理由不成立；门已改为 `net ≥ max(retention_min_net, -null_net_p95)`，并新增 `--extra-seeds`。
