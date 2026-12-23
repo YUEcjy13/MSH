@@ -499,6 +499,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **E4 8B 完成（`2058405`，gpuB h005，约 1.5h）**：同一批 17 个 a*，ℓ_8B/ℓ_4B 平均 **0.428**（壁垒随规模移动）；但 14/17 个长动作 p_emit 仍 1e−40~1e−166，只有 **3/17** 过门（`5e3a9d2_6` 0.93、`cf6abd2_1` 0.99、`h1b6e2f_3` 0.88），全部 L=40–145。结论按长度分层：长动作壁垒跨规模成立，可发射集=短/低 ℓ 状态。
+- **N0.1 θ1-1ep probe 完成（`2058403`）**：ℓ 比 θ0 低（如 796→506），但 p_emit 仍多数极小；仅 `5e3a9d2_6`（2.6e−2）与 `cf6abd2_1`（0.17）达标，已填表。
 - 按外部 `c6f7f8d` 更正：撤回“现有选择器选错数据”的 framing（per-token 门与 ℓ 门在本数据上选出同一批 2 个状态；IFD 头部仍有 84% headroom），claim A 改为**监控**：per-token NLL 改善 38% 而 p_emit 仍 1e−33，按 per-token loss 监控会误判训练有效。
 - 启动 **N0.1 θ1-1ep probe**（`2058403`，normal_test）与 **E4 8B 三步**（warm-start → 8 遍 action-only → 同一批 17 个 a* 的 probe）：`2058405`（gpuB 9/86）/`2058406`（L20）/`2058407`（A6000）；先到先跑、其余取消。
 - **E1b 补（0 GPU）**：IFD 前 8 状态的 θ0 成功率平均 15.6%、后 9 为 4.2%、高 ℓ 8 个 4.7%、全体 9.6%。IFD 头部仍有 84% headroom，不能声称“选中饱和数据”；claim A 弱化为“per-token 阈值方向错 + IFD 反向排序”。
