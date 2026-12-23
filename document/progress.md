@@ -497,6 +497,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.1**：`runs/b2/s3/per_state_emission_table.json`（17 状态；θ0 选定档 ℓ、θ1-8pass、P_emit、first_mismatch、Δnats）；θ1-1ep 仍缺 probe；ℓ 三个口径（142 / 274 / 外部 101.5）未统一，表里分开列。
   - **N0.2**：8B 已在本机、14B 未下载；ALFWorld 未安装；GPU 队列仍紧。
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
+  - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
 - **G10a′ 完成（2026-12-23 约 17:25，作业 `2051290`，gpuB 3h56m）**：拦截后 login 报错率 **97.8% → 24.7%**（89/91 → 21/85），信息注入达成机制目标；但触发任务成功率 base 7.0% → 候选 **7.0%（0.0pp）**，61/85 登录成功后任务仍失败（stop_reason 全为 completed）；dev_sel 整体 **−2.08pp**（CI [−6.45,+3.09]，0 个 >0.5 退化）→ `harm` 拒绝，retention 未跑。**瓶颈移到登录之后的动作正确性。**
 - 按外部 `067866b` 启动 **G10a′**：手机 before-action 的合成观测加入 `phone.login` 的 api_docs 签名（`username`/`password`，明确 username≠phone_number）和凭据指针（`show_account_passwords` 的 phone 项），**不执行任何调用**。三个分区副本已提交；**gpuB `2051290` 于 13:24 拿到卡开跑（h008），L20/A6000 副本已取消**，预计 4h 左右完成。判据：拦截后 login 报错率下降（主）、触发任务成功率上升、安全门 ≥−2pp、retention 净效应在带内。
