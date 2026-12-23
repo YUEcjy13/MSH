@@ -499,6 +499,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **E1b 补（0 GPU）**：IFD 前 8 状态的 θ0 成功率平均 15.6%、后 9 为 4.2%、高 ℓ 8 个 4.7%、全体 9.6%。IFD 头部仍有 84% headroom，不能声称“选中饱和数据”；claim A 弱化为“per-token 阈值方向错 + IFD 反向排序”。
+- **资源**：8B 已在本机但无 8B warm-start adapter（E4 三步约 6–8 GPU·h）；14B 未下载；ALFWorld 未装。
 - **E1b/E7/E8 完成（0–0.2 GPU·h）**：
   - E1b：per-token ppl 与 ℓ 的 Spearman **+0.863**（保序但丢长度）；IFD 与 ℓ **−0.824**，高 ℓ 状态在 IFD 下秩中位 4/17（反向排除）。
   - E7/E8：33 个 clean 档中 24 个 Q̂≥0.5；整段 P≥0.2 且可修的状态只有 **1/17**（`cf6abd2_1`，L=38, ℓ=1.2），τ=1e−3 时 2/17。
