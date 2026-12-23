@@ -480,6 +480,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **G4a（0 GPU）**：7 个 app 各合成 before-action 规则并在 30 成功 + 143 失败轨迹上审计。只有 **file_system（成功侧 10.0%、lift 2.10）** 与 **phone（0%、∞）** 过门；simple_note/spotify 成功侧 20%/23%，todoist/venmo/splitwise lift <1。发现 `ComponentCandidate` 没有 `meta` 字段，before-action 组件此前无法声明；已补。
   - **G3′（0.2 GPU·h）**：θ0 vs feedback 的 KL(no-fb‖fb) 0.568→0.500（−12%），训练目标确实下降；但首 token 与 θ0-with-fb 的一致率 17.6%→17.6%，**行为完全没动**。结论：目标函数只搬“不要做 X”，转 V2。
   - **headroom 更正**：严格 reach 子集当前成功率 25%（θ0）/35%（feedback）；完美内化 rollout 级上限 +5.8pp/+4.3pp（17 状态），不是 0。外部的 9.4% vs 9.6% 混用了分母。
+- **G12（0 GPU）**：42 个可匹配的 credential 报错里，21 个登录前没取过凭据（指针有用），21 个取过但用错（缺 username/字段错/email 当 username）；只做“指针”上限约 50%，应升级为注入值或完整调用示例。
+- **G13（0 GPU）**：条件口径下，调用非 login phone API 的 rollout 中，成功侧 3/3 未先 login、失败侧 114/114；成功侧 n=3，phone 认证随任务而变，代码层无法收窄 pattern。
 - **G11（0 GPU）**：89 个 login 报错里 schema 类 34（38.2%）、credential 类 51（57.3%）、other 4；schema <60%，只注入 `api_docs` 不够，还需给正确凭据。
 - **G7 目标事实（0 GPU）**：175 条成功轨迹里只有 2 条调用过 `apis.phone.login`，且都没先查 `api_docs`；phone 成功多来自环境预认证。以 login 为目标的按类重放只有 2 条数据；若改以“查 api_docs”为目标，成功轨迹有 100/175。
 - **G9（0 GPU）**：91 个拦截事件里 **89 个（97.8%）在 3 步内尝试 `apis.phone.login` 但调用报错**（`phone_number` vs `username`、401/422）；1 个登录成功但任务失败；0 个原样重试。意图对、schema 接地错 → 预填（G10）是唯一能修的形式。
