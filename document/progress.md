@@ -480,6 +480,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **G4a（0 GPU）**：7 个 app 各合成 before-action 规则并在 30 成功 + 143 失败轨迹上审计。只有 **file_system（成功侧 10.0%、lift 2.10）** 与 **phone（0%、∞）** 过门；simple_note/spotify 成功侧 20%/23%，todoist/venmo/splitwise lift <1。发现 `ComponentCandidate` 没有 `meta` 字段，before-action 组件此前无法声明；已补。
   - **G3′（0.2 GPU·h）**：θ0 vs feedback 的 KL(no-fb‖fb) 0.568→0.500（−12%），训练目标确实下降；但首 token 与 θ0-with-fb 的一致率 17.6%→17.6%，**行为完全没动**。结论：目标函数只搬“不要做 X”，转 V2。
   - **headroom 更正**：严格 reach 子集当前成功率 25%（θ0）/35%（feedback）；完美内化 rollout 级上限 +5.8pp/+4.3pp（17 状态），不是 0。外部的 9.4% vs 9.6% 混用了分母。
+- **G10a′ 完成（2026-12-23 约 17:25，作业 `2051290`，gpuB 3h56m）**：拦截后 login 报错率 **97.8% → 24.7%**（89/91 → 21/85），信息注入达成机制目标；但触发任务成功率 base 7.0% → 候选 **7.0%（0.0pp）**，61/85 登录成功后任务仍失败（stop_reason 全为 completed）；dev_sel 整体 **−2.08pp**（CI [−6.45,+3.09]，0 个 >0.5 退化）→ `harm` 拒绝，retention 未跑。**瓶颈移到登录之后的动作正确性。**
 - 按外部 `067866b` 启动 **G10a′**：手机 before-action 的合成观测加入 `phone.login` 的 api_docs 签名（`username`/`password`，明确 username≠phone_number）和凭据指针（`show_account_passwords` 的 phone 项），**不执行任何调用**。三个分区副本已提交；**gpuB `2051290` 于 13:24 拿到卡开跑（h008），L20/A6000 副本已取消**，预计 4h 左右完成。判据：拦截后 login 报错率下降（主）、触发任务成功率上升、安全门 ≥−2pp、retention 净效应在带内。
 - **G12（0 GPU）**：42 个可匹配的 credential 报错里，21 个登录前没取过凭据（指针有用），21 个取过但用错（缺 username/字段错/email 当 username）；只做“指针”上限约 50%，应升级为注入值或完整调用示例。
 - **G13（0 GPU）**：条件口径下，调用非 login phone API 的 rollout 中，成功侧 3/3 未先 login、失败侧 114/114；成功侧 n=3，phone 认证随任务而变，代码层无法收窄 pattern。
