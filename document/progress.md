@@ -499,6 +499,10 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **E1b/E7/E8 完成（0–0.2 GPU·h）**：
+  - E1b：per-token ppl 与 ℓ 的 Spearman **+0.863**（保序但丢长度）；IFD 与 ℓ **−0.824**，高 ℓ 状态在 IFD 下秩中位 4/17（反向排除）。
+  - E7/E8：33 个 clean 档中 24 个 Q̂≥0.5；整段 P≥0.2 且可修的状态只有 **1/17**（`cf6abd2_1`，L=38, ℓ=1.2），τ=1e−3 时 2/17。
+  - E1 逐状态（k=50）：rem 5–502；p≥1e−6 只有 `9a1c4e2_3`（p≈0.4）和 `h1b6e2f_3`（1.3e−4）。
 - **G10a′ 完成（2026-12-23 约 17:25，作业 `2051290`，gpuB 3h56m）**：拦截后 login 报错率 **97.8% → 24.7%**（89/91 → 21/85），信息注入达成机制目标；但触发任务成功率 base 7.0% → 候选 **7.0%（0.0pp）**，61/85 登录成功后任务仍失败（stop_reason 全为 completed）；dev_sel 整体 **−2.08pp**（CI [−6.45,+3.09]，0 个 >0.5 退化）→ `harm` 拒绝，retention 未跑。**瓶颈移到登录之后的动作正确性。**
 - 按外部 `067866b` 启动 **G10a′**：手机 before-action 的合成观测加入 `phone.login` 的 api_docs 签名（`username`/`password`，明确 username≠phone_number）和凭据指针（`show_account_passwords` 的 phone 项），**不执行任何调用**。三个分区副本已提交；**gpuB `2051290` 于 13:24 拿到卡开跑（h008），L20/A6000 副本已取消**，预计 4h 左右完成。判据：拦截后 login 报错率下降（主）、触发任务成功率上升、安全门 ≥−2pp、retention 净效应在带内。
 - **G12（0 GPU）**：42 个可匹配的 credential 报错里，21 个登录前没取过凭据（指针有用），21 个取过但用错（缺 username/字段错/email 当 username）；只做“指针”上限约 50%，应升级为注入值或完整调用示例。
