@@ -480,6 +480,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **G4a（0 GPU）**：7 个 app 各合成 before-action 规则并在 30 成功 + 143 失败轨迹上审计。只有 **file_system（成功侧 10.0%、lift 2.10）** 与 **phone（0%、∞）** 过门；simple_note/spotify 成功侧 20%/23%，todoist/venmo/splitwise lift <1。发现 `ComponentCandidate` 没有 `meta` 字段，before-action 组件此前无法声明；已补。
   - **G3′（0.2 GPU·h）**：θ0 vs feedback 的 KL(no-fb‖fb) 0.568→0.500（−12%），训练目标确实下降；但首 token 与 θ0-with-fb 的一致率 17.6%→17.6%，**行为完全没动**。结论：目标函数只搬“不要做 X”，转 V2。
   - **headroom 更正**：严格 reach 子集当前成功率 25%（θ0）/35%（feedback）；完美内化 rollout 级上限 +5.8pp/+4.3pp（17 状态），不是 0。外部的 9.4% vs 9.6% 混用了分母。
+- **G9（0 GPU）**：91 个拦截事件里 **89 个（97.8%）在 3 步内尝试 `apis.phone.login` 但调用报错**（`phone_number` vs `username`、401/422）；1 个登录成功但任务失败；0 个原样重试。意图对、schema 接地错 → 预填（G10）是唯一能修的形式。
+- **retention 门裁定**：按外部 `8727359` 删除 `retention_drop` 二级检查；缓存重判 phone 组件 **accepted=true**（v5c，H1 已生成），但按归因记为「门通过、组件无效」，不部署、不进 G4b-2。
 - **G4b-1 完成（2026-12-23 01:56，作业 `2046117`，gpuB 4h03m）**：phone before-action 四门。dev_sel **+1.79pp**，CI [−2.56,+6.61]，1 个 >0.5 退化；retention gain 0.0、CI [−4.61,+4.88]、net 0.0、`n_hurt=0`、`n_any_drop=10`。代码以 `retention_drop`（CI 下界 −4.6pp）拒绝，H1 为空；但按外部冻结的“净效应在零假设带内”应通过——门内冲突，未改代码，等裁定。
 - **归因**：规则触发率 17.9%（base）/18.3%（候选）；按是否触发拆任务，触发子集 base 5.4% → 候选 4.5%（**−0.9pp**），未触发子集 +1.8pp（噪声）。**组件只拦截、不修复**；可归因效应为 0/负。L20/A6000 副本已取消，当前无作业。
 - 按外部 `baf6cf7`/`a9fe8a3` 更正与冻结：

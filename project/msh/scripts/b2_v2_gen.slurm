@@ -29,9 +29,12 @@ PID=""; cleanup(){ [ -n "$PID" ] && kill -9 "$PID" 2>/dev/null || true; }; trap 
 PID=$!
 for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; kill -0 "$PID" 2>/dev/null || { tail -80 "$LOG"; exit 1; }; sleep 5; done
 cd "$MSH/project/msh"
+DBG_ARGS=()
+if [ -n "${DEBUG_OUT:-}" ]; then DBG_ARGS=(--debug-out "$DEBUG_OUT"); fi
 "$PY" -m scripts.gen_v2_records \
   --records "${RECORDS:-runs/b2/s3/feedback_kl_sweep_records.jsonl}" \
   --rollouts "${ROLLOUTS:-runs/b2/warmstart_rollout_s100}" \
   --out "${OUT:-runs/b2/s3/v2_records.jsonl}" \
-  --alias theta0 --max-steps 40 ${LIMIT:+--limit $LIMIT}
+  --alias theta0 --max-steps 40 ${LIMIT:+--limit $LIMIT} \
+  ${DBG_ARGS[@]+"${DBG_ARGS[@]}"}
 echo "=== v2 generation done ==="

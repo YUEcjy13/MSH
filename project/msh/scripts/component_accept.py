@@ -99,8 +99,9 @@ def main() -> None:
                          "dev_sel safety gate both pass (E17: +2.27pp / +1.49pp on the two "
                          "gates, -5.47pp on the panel).")
     ap.add_argument("--retention-tolerance", type=float, default=0.02,
-                    help="secondary check: reject when the paired CI on the retention tasks "
-                         "reaches below -tolerance")
+                    help="DEPRECATED: the retention CI is reported but no longer gated. "
+                         "The frozen rule is the hurt-count gate plus the null-calibrated "
+                         "net; the CI check was an oversight and rejected G4b-1 at net=0.")
     ap.add_argument("--retention-max-hurt", type=int, default=0,
                     help="primary retention gate: how many already-solved tasks may get worse "
                          "(GUARD/AutoRefine style).  0 = preservation first, which is the "
@@ -264,8 +265,10 @@ def main() -> None:
                 ok, why = False, "retention_hurt_count"
             elif gain - hurt_sum < net_floor:
                 ok, why = False, "retention_net_negative"
-            elif ret_comp.ci and ret_comp.ci[0] < -abs(a.retention_tolerance):
-                ok, why = False, "retention_drop"
+            # The old third check (retention CI lower bound < -tolerance) is
+            # removed: the frozen retention rule is the count gate plus the
+            # null-calibrated net, and the CI check rejected G4b-1 even though
+            # net=0.0 and n_hurt=0.  The CI is still reported, not gated.
         results.append({
             "candidate": cand.id, "cluster": cand.cluster, "kind": cand.kind,
             "accepted": ok, "reason": why,
