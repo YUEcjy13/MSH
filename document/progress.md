@@ -463,6 +463,19 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-23（协同进化剪枝主张的新颖性调研）
+
+- 只读调研，产出 `ducc_review/raw_novelty_4_coevolution_prune.md`（arXiv API + HTML 全文，2025–2026 为主）。未改代码。
+- 核心结论：
+  - **"harness 随模型变强而缩小"已被做过**：TrackRL 2610.25126（AppWorld + ALFWorld，utility + mastery 双判据，不退役的消融把无技能分 72.7→53.1）、SLIM 2605.10923（激活集 38→46→21，w/o Retirement 87.5→73.4）、SkillForge 2610.09832、Cortex 2610.14216 H13（模型升级触发重测，4 项中 2 项可删）。我们独剩下的只有"剪的是可执行 before-action hook"这一粒度与组件类型。
+  - **"触发率下降作剪枝判据"无人做过，但有四条反证**：SLIM §6.5（高频 gen_004 仍需 0.284、低频 cle_003 仍需 0.250）、Cortex UNMEASURED（never fired ⇒ 保留，"usage data never decides a deletion"）、Ratchet A4（早退驱逐低于无技能对照）、Masked Erosion 2610.38392（被遮蔽删除 child-only harm 仅 0.016，4 题审计只有 6% 概率发现）。只能写成"零成本必要条件/预筛"。
+  - **"能力 vs 环境事实"概念已有先例**（2609.03141：环境知识类失败占 GPT-5.6 Sol 剩余失败 60% 以上），但没人把它做成剪枝准入轴；Masked Erosion 的凭据分层（保留 auth+纵深 2/200 vs 无 auth 89/200）独立支持我们。
+  - **share × fix-rate × reach 未找到先例**，但价值偏低，只能作为诊断工具。
+  - **机制指标是常规做法**（Yu 组件采用率、Harness-Zero 行为恢复率、CoEvo-RSI TIMR、TrackRL mastery、Cortex exposure/fired），不构成新意。
+  - 新增两条风险：剪枝即主动的组件漂移（CODA 2610.20845：最坏漂移比峰值低 5–13 点，抹掉 52–93% 增益）；"任务成功不变就剪"与 Masked Erosion 记录的失败模式同构。
+- 需要更正的旧结论：`raw_harness_side_effects.md` §6.1"把触发率写成接受硬门的工作：没有"要改为 Cortex 的 Gate 5 / UNMEASURED；`g8` 笔记把 COVE 列为"学会即剪枝最接近的前作"要改为 TrackRL/SLIM/SkillForge/Cortex。
+- 建议的差异化收缩：主主张收缩到第 3 条（能力 vs 环境事实作为剪枝准入轴 + 实测占比），第 2 条降级为预筛并显式报告失效模式，第 1 条改写为"沿用并细化"。
+
 ### 2026-12-22（外部 9f6f627：before-action 校验器 + 下一波规划；Track 0/A 完成）
 
 - 拉取 `aef9d8f`/`9f6f627`：新增 `BeforeActionRule/Hook`、`DeploymentHarness.before_action_spec()`，`ReactCodeAgent(before_action_hook=)`；规划见 `ducc_review/next_wave_plan.md`（Track 0/А/B/C + 指标改诊断集覆盖率）。
