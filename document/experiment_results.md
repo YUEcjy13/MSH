@@ -953,3 +953,24 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
   - 安全门 +1.79pp（CI [−2.56,+6.61]），retention net 0.0、`n_hurt=0`、`n_any_drop=10`；
   - **accepted=true**，H1 含 phone 组件（`auth_phone_safety_v5c_H1.json`）。
 - 但按 G4b-1 的归因（触发任务 −0.9pp、修复率≈0），记为「**门通过、组件无效**」，不部署、不进入 G4b-2。
+
+---
+
+## E25 G11 与 G7 目标事实：schema 类 38%，成功轨迹里几乎没有 login 行为
+
+**G11（0 GPU）：89 个 login 报错的分类**
+
+| 类别 | n | 占比 |
+|---|---:|---:|
+| schema（参数名错/未知参数） | 34 | 38.2% |
+| credential（401/422/403） | 51 | 57.3% |
+| other | 4 | 4.5% |
+
+- schema 类 < 60%，按外部判据，**只注入 `api_docs` 不够**；还需要提供正确的账号凭据（`show_account_passwords` 的 username/password）。
+- 报错样例：`Unexpected parameter 'phone_number' ... Allowed parameters are ['username','password']`（schema）；401/422（credential）。
+
+**G7 目标子集的事实**
+
+- 175 条成功轨迹里，只有 **2 条**调用过 `apis.phone.login`；这 2 条都**没有**先查 `api_docs`，其中 1 条用了 `show_account_passwords`。
+- 175 条中有 100 条查过 `api_docs`（任意 API），但 phone login 这个具体行为几乎不存在。
+- 含义：phone 任务的成功大多来自**环境预认证**，不是“先登录”。按类重放没有可复制的 login 示范；G7 若以“login”为目标，训练集只有 2 条。
