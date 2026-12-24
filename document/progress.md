@@ -499,6 +499,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **E9 完成（教师提议 `2072151`/`2072233`，验证 `2072254`，probe `2072606`）**：17/17 有代码，但只有 **2/17** 通过 Q̂≥0.5（`9a1c4e2_3` Q=1、`h1b6e2f_3` Q=0.67）；两条动作 23/40 token、ℓ 51.3/92.5，**不是 ≤12-token 的可发射修复**；其余 15 条提案修不好。结论是“教师产不出最短可行修复”，不是“压缩到 12 token 仍不可发射”的证伪。需要外部给教师 prompt，或允许看参考解。
 - **multi-step 异常核查（0 GPU）**：5 个 multi-step 状态共 20 条 rollout，arm 3 成功 vs replay 0、warm 1；只有 `76f2c72_3` 与 `p3c6e9a_4` 各翻 1 条，步数无系统变化 → 噪声，不是策略漂移。
 - **E9 已提交**（`2071291` gpu-L20 / `2071292` gpu-A6000）：17 状态教师最短单次 API 修复 + 3 次续写验证 + θ0 probe；产物 `e9_short.jsonl`、`e9_summary.json`、`e9_probe.json`。
 - **E10′ 完成（`2069822`，gpuB，约 1.5h）**：replay-only 臂（176 成功 + 17 重采样成功）单独 +4.5pp（13.6% vs warm 9.1%）；net arm−replay **+4.5pp**，CI [−4.5,+14.8]；可发射组 +8.3pp vs 不可发射组 +1.8pp，方向符合判据但均不显著（可发射 n=3）。E10 的 +9.09pp 约一半来自重放。

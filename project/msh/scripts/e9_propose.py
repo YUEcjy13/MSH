@@ -71,6 +71,12 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=3)
     ap.add_argument("--q-min", type=float, default=0.5)
     ap.add_argument("--max-steps", type=int, default=40)
+    ap.add_argument("--task-ids", default="", help="comma-separated subset for retries")
+    ap.add_argument("--max-tokens", type=int, default=3000)
+    ap.add_argument("--propose-only", action="store_true",
+                    help="teacher-only stage: write candidate actions, no GPU/AppWorld")
+    ap.add_argument("--candidates", default="",
+                    help="verify this JSON of teacher proposals instead of calling the teacher")
     a = ap.parse_args()
 
     from msh.counterfactual import estimate_q
@@ -78,9 +84,13 @@ def main() -> None:
 
     reps = {r["task_id"]: r for r in json.load(open(a.repairs))
             if r.get("status") == "repaired"}
+    if a.task_ids:
+        keep = {x for x in a.task_ids.split(",") if x}
+        reps = {k: v for k, v in reps.items() if k in keep}
     recs = {json.loads(l)["task_id"].split("@")[0]: json.loads(l)
             for l in open(a.records) if l.strip()}
-    teacher = ChatModel()
+    cands = json.load(open(a.candidates)) if a.candidates else {}
+    teacher = None if a.candidates else ChatModel()
 
     def traj_for(tid: str) -> Trajectory | None:
         fs = glob.glob(f"{a.rollouts}/**/{tid}.json", recursive=True)
@@ -90,22 +100,41 @@ def main() -> None:
     for tid, r in sorted(reps.items()):
         k = int(r["k_star"])
         rec = recs.get(tid)
-        traj = traj_for(tid)
-        if rec is None or traj is None:
-            summary[tid] = {"error": "missing record or trajectory"}
+        if rec is None:
+            summary[tid] = {"error": "missing record"}
             continue
         prefix = rec["messages"][:-1]
-        instruction = next((m["content"] for m in prefix if m.get("role") == "user"), "")
-        try:
-            reply = teacher.chat([{"role": "user", "content": PROMPT.format(
-                instruction=instruction, steps=_steps_text(prefix))}],
-                tag="e9_short", max_tokens=1200).content or ""
-        except Exception as e:
-            summary[tid] = {"error": repr(e)[:200]}
-            continue
-        code, assistant = extract_code(reply)
+        if cands:
+            c = cands.get(tid)
+            if not c:
+                summary[tid] = {"error": "no candidate"}
+                continue
+            code, assistant = c.get("code", ""), c.get("assistant", "")
+        else:
+            instruction = next((m["content"] for m in prefix if m.get("role") == "user"), "")
+            try:
+                reply = teacher.chat([{"role": "user", "content": PROMPT.format(
+                    instruction=instruction, steps=_steps_text(prefix))}],
+                    tag="e9_short", max_tokens=a.max_tokens).content or ""
+            except Exception as e:
+                summary[tid] = {"error": repr(e)[:200]}
+                continue
+            code, assistant = extract_code(reply)
         if not code:
-            summary[tid] = {"error": "no code", "reply": reply[:200]}
+            # The teacher sometimes answers with a bare line instead of a fenced
+            # block; accept a single line that actually calls an API.
+            lines = [x.strip() for x in reply.splitlines() if "apis." in x]
+            if len(lines) == 1:
+                code, assistant = lines[0], lines[0]
+        if not code:
+            summary[tid] = {"error": "no code", "reply": reply[:500]}
+            continue
+        if a.propose_only:
+            summary[tid] = {"k": k, "code": code, "assistant": assistant[:1000]}
+            continue
+        traj = traj_for(tid)
+        if traj is None:
+            summary[tid] = {"error": "missing trajectory", "code": code}
             continue
         act = Step(index=k, assistant=assistant, code=code, output="", source="teacher")
         try:
@@ -122,6 +151,7 @@ def main() -> None:
             continue
         rows.append({"task_id": tid + "@e9", "messages": prefix + [
             {"role": "assistant", "content": assistant}],
+            "assistant_loss": [{"message_index": len(prefix), "mode": "full"}],
             "meta": {"repair_only": True, "msh_k_star": k, "source": "e9"}})
 
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
