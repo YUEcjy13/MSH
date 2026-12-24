@@ -75,7 +75,14 @@ def _suffix_start(labels: torch.Tensor) -> tuple[int, bool]:
     sup = labels.ne(-100).nonzero(as_tuple=True)[0]
     T = int(labels.shape[0])
     K = int(sup[0]) if sup.numel() else T
-    return K, bool(K > 0 and labels[K:].ne(-100).all())
+    # The chat template leaves a trailing EOS (and sometimes a newline) out of
+    # the assistant span.  Accept up to three trailing unsupervised tokens; the
+    # loss mask ignores them.  A ratio test fails on very short actions.
+    if not sup.numel():
+        return T, False
+    last = int(sup[-1])
+    ok = bool(K > 0 and (T - 1 - last) <= 3 and labels[K:last + 1].ne(-100).all())
+    return K, ok
 
 
 def _tail_logits(model, ids: torch.Tensor, labels: torch.Tensor, K: int, ok: bool):
@@ -83,7 +90,7 @@ def _tail_logits(model, ids: torch.Tensor, labels: torch.Tensor, K: int, ok: boo
     T = int(ids.shape[1])
     if ok:
         logits = model(input_ids=ids, logits_to_keep=T - K + 1).logits
-        return logits[..., :-1, :], labels[K:], K
+        return logits[..., :-1, :], labels[:, K:], K
     logits = model(input_ids=ids).logits
     return logits[..., :-1, :], labels[..., 1:], 0
 
@@ -91,7 +98,7 @@ def _tail_logits(model, ids: torch.Tensor, labels: torch.Tensor, K: int, ok: boo
 @torch.no_grad()
 def score(model, ids: torch.Tensor, labels: torch.Tensor) -> dict:
     """Teacher-forced NLL and greedy-reproduction statistics for one action."""
-    K, ok = _suffix_start(labels)
+    K, ok = _suffix_start(labels[0] if labels.dim() > 1 else labels)
     if not ok:
         raise RuntimeError("supervised tokens are not a suffix; refusing to "
                            "materialise full logits for a long context")
@@ -116,7 +123,7 @@ def score(model, ids: torch.Tensor, labels: torch.Tensor) -> dict:
 def train_step(model, ids, labels, weights, opt, K: int, ok: bool) -> float:
     """One optimizer step on a single action, weighted exactly like ``train_sft``."""
     shift_logits, shift_labels, base = _tail_logits(model, ids, labels, K, ok)
-    w = weights[K:] if ok else weights[1:]
+    w = weights[:, K:] if ok else weights[:, 1:]
     mask = shift_labels.ne(-100)
     tgt = shift_labels.clamp_min(0)
     ce = torch.nn.functional.cross_entropy(
@@ -240,6 +247,10 @@ def main() -> None:
                         "gate_proj", "up_proj", "down_proj"]))
     # Snapshot the freshly initialised adapter so every action starts from the
     # same weights -- otherwise "steps-to-emit" also measures init luck.
+    # Full 12k activations OOM even on an 80GB card; checkpointing keeps the
+    # probe feasible without changing what is trained.
+    peft.gradient_checkpointing_enable()
+    peft.enable_input_require_grads()
     init = {k: v.detach().clone() for k, v in peft.state_dict().items() if "lora_" in k}
     trainable = [p for p in peft.parameters() if p.requires_grad]
     print(json.dumps({"trainable_params": sum(p.numel() for p in trainable)}), flush=True)

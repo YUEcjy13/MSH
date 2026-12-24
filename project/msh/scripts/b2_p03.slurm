@@ -14,5 +14,5 @@ cd "$MSH/project/msh"
 "$MSH/envs/vllm/bin/python" -m scripts.probe_repair_nll \
   --data runs/b2/s3/per_level_repair_only.jsonl --base "$MSH/model/Qwen3-4B-Instruct-2507" \
   --adapters "theta0=$MSH/project/msh/runs/b2/warmstart_adapter_3seed" \
-  --out "${OUT:-runs/b2/s3/per_level_logprobs.json}" --greedy-match --max-length 12288
+  --out "${OUT:-runs/b2/s3/per_level_logprobs.json}" --greedy-match --max-length 8192
 echo "=== p03 done ==="

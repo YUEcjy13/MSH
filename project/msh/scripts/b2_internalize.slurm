@@ -3,7 +3,7 @@
 #SBATCH -p gpuB
 #SBATCH -N 1 -n 1 -c 12
 #SBATCH --gres=gpu:1
-#SBATCH --time=06:00:00
+#SBATCH --time=12:00:00
 #SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_int_%j.out
 #SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/b2_int_%j.err
 # P0-2: per-action internalization probe (fresh LoRA per action; steps-to-emit).
