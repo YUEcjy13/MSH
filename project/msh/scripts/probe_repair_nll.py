@@ -97,6 +97,15 @@ def main() -> None:
                 n = int(shift_labels.ne(-100).sum())
                 entry = {"nll": float(loss), "tokens": n,
                          "nll_per_token": float(loss) / max(n, 1)}
+                # Per-token log-probabilities so a later criterion change
+                # (literal vs decision tokens) is a 0-GPU reanalysis instead of
+                # a full re-run.  logsumexp keeps this to one extra [T,V] pass.
+                with torch.no_grad():
+                    mask = shift_labels.ne(-100)
+                    tgt = shift_labels.clamp_min(0).unsqueeze(-1)
+                    target_lp = shift_logits.gather(-1, tgt).squeeze(-1)
+                    lse = torch.logsumexp(shift_logits, dim=-1)
+                    entry["logprobs"] = (-(lse - target_lp))[mask].tolist()
                 # exp(-nll) is the probability of sampling the action verbatim at
                 # temperature 1.0; it underflows for long actions, so keep log10 too.
                 entry["p_emit"] = math.exp(-float(loss)) if float(loss) < 700 else 0.0
