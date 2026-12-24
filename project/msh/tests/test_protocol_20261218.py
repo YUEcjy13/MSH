@@ -975,3 +975,77 @@ def test_evolution_step_keeps_only_non_dominated_candidates():
     assert len(kept) == 1 and kept[0].scores == {"a": 0.6, "b": 0.6}
     assert ev.summary()["rejected"] == 1
     assert ev.summary()["best_mean"] == 0.6
+
+
+# --------------------------------------- synthetic emission grid (D x F)
+def test_formatting_never_changes_the_decision_content():
+    """D and F must be orthogonal, or the grid cannot separate them."""
+    from msh.synthetic import decision_content, make_action
+    import random
+
+    rng_a, rng_b = random.Random(7), random.Random(7)
+    short = make_action(rng_a, 3, "short")
+    long_ = make_action(rng_b, 3, "long")
+    # same seed and same D -> same API sequence and arguments
+    assert short.calls == long_.calls
+    assert decision_content(short.text) == decision_content(long_.text)
+    # F really does add bulk
+    assert long_.n_chars > 3 * short.n_chars
+    # and it dilutes the decision characters
+    assert long_.decision_char_ratio() < short.decision_char_ratio()
+
+
+def test_emission_success_ignores_comments_and_whitespace():
+    from msh.synthetic import emission_success, make_action
+    import random
+
+    a = make_action(random.Random(3), 3, "long")
+    assert emission_success(a.text, a.calls)
+    stripped = "\n".join(l.split("#", 1)[0] for l in a.text.splitlines())
+    assert emission_success(stripped, a.calls)
+    # a reordered call sequence is not accepted: the instruction fixes the order
+    assert not emission_success(a.text, list(reversed(a.calls)))
+    # a wrong argument value is not accepted
+    bad = [(api, {**args, list(args)[0]: "WRONG"}) for api, args in a.calls]
+    assert not emission_success(a.text, bad)
+
+
+def test_decision_spans_cover_only_decision_content():
+    from msh.synthetic import make_action
+    import random
+
+    a = make_action(random.Random(11), 2, "long")
+    covered = "".join(a.text[s:e] for s, e in a.decision_spans)
+    for api, args in a.calls:
+        assert api in covered
+        for k, v in args.items():
+            assert k in covered and str(v) in covered
+    # comments and the local variable are formatting, not decisions
+    assert "# step 1 of 2" not in covered
+    assert "result" not in covered
+
+
+def test_token_is_decision_is_tokeniser_agnostic():
+    from msh.synthetic import make_action, token_is_decision
+    import random
+
+    a = make_action(random.Random(5), 2, "short")
+    api_start = a.text.find(a.calls[0][0])
+    assert token_is_decision(api_start, api_start + 4, a)
+    # a comment/whitespace region is not a decision
+    long_a = make_action(random.Random(5), 2, "long")
+    head = long_a.text.find("# Resolve")
+    assert not token_is_decision(head, head + 8, long_a)
+
+
+def test_grid_is_deterministic_and_balanced():
+    from msh.synthetic import make_grid
+
+    a = make_grid(n_per_cell=3, seed=42)
+    b = make_grid(n_per_cell=3, seed=42)
+    assert [t.task_id for t in a] == [t.task_id for t in b]
+    assert [t.action.text for t in a] == [t.action.text for t in b]
+    from collections import Counter
+    cells = Counter((t.n_decisions, t.fmt) for t in a)
+    assert set(cells.values()) == {3}
+    assert len(cells) == 6
