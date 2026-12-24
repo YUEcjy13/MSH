@@ -74,12 +74,16 @@ def main() -> None:
                     continue
                 ids = torch.tensor([pids + tids[:k]], device="cuda")
                 rem = len(tids) - k
-                lg = model(input_ids=ids, logits_to_keep=rem + 1).logits[:, :-1].float()
+                # Teacher forcing needs the remainder *in the input*: with only
+                # the prefix there is exactly one valid next-token position and
+                # the "NLL" was computed over context positions (40 nats/token).
+                ids_force = torch.tensor([pids + tids[:-1]], device="cuda")
+                lg = model(input_ids=ids_force, logits_to_keep=rem).logits.float()
                 first = int(lg[0, 0].argmax())
                 first_match = first == tids[k]
                 lp = torch.log_softmax(lg, -1)
-                labels = torch.tensor(tids[k:], device="cuda")
-                nll = -lp.gather(-1, labels.unsqueeze(-1)).sum().item()
+                labels = torch.tensor(tids[k:], device="cuda").view(1, -1, 1)
+                nll = -lp.gather(-1, labels).sum().item()
                 gen = model.generate(input_ids=ids, max_new_tokens=rem, do_sample=False,
                                      pad_token_id=tok.eos_token_id)
                 got = gen[0, ids.shape[1]:].tolist()

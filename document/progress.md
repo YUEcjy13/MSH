@@ -499,6 +499,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- 确认 arm8b 数据构成：`runs/b2/arms_action_only/msh/mix.jsonl` = 176 成功行 + 17 修复行（`meta.arm=="msh"`）。E4 记录只写了“8 遍 action-only”，E10 记录的“含成功轨迹”是准确的。
+- **E10′（replay-only 对照）已提交**：176 成功 + 17 重采样成功 = 193 行，8B 8 遍；三个副本 `2069822`（gpuB）/`2069823`（L20）/`2069824`（A6000）。判据 Δ_net = arm8b − replay8b。
 - **E10 完成（`2067846`，gpuB，约 1h）**：8B 8-pass action-only vs 8B warm-start，22 面板状态 k=4。总体 **+9.09pp**，CI [1.09,18.18]，p=0.0235；可发射 3 个 **+25.0pp**（8.3%→33.3%，CI [0,50]），不可发射 14 个 +7.14pp（不显著）。方向支持 ℓ–L 判据，但可发射组 n=3，且不可发射组也有正号（mix 训练的域内重放），只能记为“方向性正对照”。
 - **E4 8B 完成（`2058405`，gpuB h005，约 1.5h）**：同一批 17 个 a*，ℓ_8B/ℓ_4B 平均 **0.428**（壁垒随规模移动）；但 14/17 个长动作 p_emit 仍 1e−40~1e−166，只有 **3/17** 过门（`5e3a9d2_6` 0.93、`cf6abd2_1` 0.99、`h1b6e2f_3` 0.88），全部 L=40–145。结论按长度分层：长动作壁垒跨规模成立，可发射集=短/低 ℓ 状态。
 - **N0.1 θ1-1ep probe 完成（`2058403`）**：ℓ 比 θ0 低（如 796→506），但 p_emit 仍多数极小；仅 `5e3a9d2_6`（2.6e−2）与 `cf6abd2_1`（0.17）达标，已填表。
