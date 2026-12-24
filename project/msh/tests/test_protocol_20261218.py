@@ -1020,9 +1020,62 @@ def test_decision_spans_cover_only_decision_content():
         assert api in covered
         for k, v in args.items():
             assert k in covered and str(v) in covered
-    # comments and the local variable are formatting, not decisions
-    assert "# step 1 of 2" not in covered
+    # comments, the local variable and the guard are formatting, not decisions
+    assert "# --- next entry ---" not in covered
     assert "result" not in covered
+    assert "pass" not in covered
+
+
+def test_formatting_carries_no_information_about_the_decision():
+    """The per-call comment must be constant.
+
+    The first version emitted ``# step i of n``, which points into the
+    instruction's ordered list and so primes which call comes next.  That is a
+    leak in the F factor, not a property of formatting.
+    """
+    from msh.synthetic import make_action
+    import random
+
+    a = make_action(random.Random(5), 4, "long")
+    comments = [l for l in a.text.splitlines() if l.startswith("# ---")]
+    assert len(comments) == 4
+    assert len(set(comments)) == 1, "per-call comments must not vary with position"
+    assert "step" not in a.text
+
+
+def test_instruction_does_not_name_the_apis():
+    """Headroom invariant: choosing the API must be a real decision.
+
+    The first version listed the calls verbatim, so emitting was copying and
+    zero-shot decision_match was 1.00 in every cell (E40).
+    """
+    from msh.synthetic import APIS, _DESCRIBE, make_grid
+
+    tasks = make_grid(n_per_cell=4, seed=7)
+    for t in tasks:
+        for api, _ in t.action.calls:
+            assert api not in t.instruction
+    # every API the grid can draw on has a natural-language phrasing
+    assert {api for api, _ in APIS} == set(_DESCRIBE)
+
+
+def test_fenced_target_parses_and_shifts_decision_spans():
+    """Scoring must use the fenced block, with spans shifted back to bare code."""
+    from msh.synthetic import (FENCE_OPEN, decision_content, emission_success,
+                               fenced, make_action, token_is_decision)
+    import random
+
+    a = make_action(random.Random(3), 3, "short")
+    f = fenced(a.text)
+    assert f.startswith(FENCE_OPEN) and f.endswith("```")
+    # the matcher is formatting invariant, so the fence must not break it
+    assert emission_success(f, a.calls)
+    assert decision_content(f) == decision_content(a.text)
+    shift = len(FENCE_OPEN)
+    for s, e in a.decision_spans:
+        assert f[s + shift:e + shift] == a.text[s:e]
+    # a fence token maps to a negative span and is therefore not a decision
+    assert not token_is_decision(0 - shift, 3 - shift, a)
 
 
 def test_token_is_decision_is_tokeniser_agnostic():

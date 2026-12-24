@@ -32,6 +32,22 @@ $\\ell \\approx 0.6L$ relation we measured on AppWorld is a within-population
 correlation rather than a law.  If they fail, the barrier is about length itself
 and the AppWorld relation generalises.
 
+Three flaws in the first version of this grid, found by the first run (E40), and
+what changed:
+
+1. **The target was scored unfenced.**  The prompt demanded a ```python block
+   but ``a*`` was scored as bare code, so the fence mismatch landed on the first
+   action token.  In the short format that token is an API name (a decision
+   token); in the long format it is a comment (a formatting token).  That
+   asymmetry alone can produce "ell_K is lower in the long cells".
+2. **The formatting factor leaked decision information.**  ``# step i of n`` is a
+   pointer into the instruction's ordered list, so it primes which call comes
+   next.  It is now constant text.
+3. **The instruction listed the calls verbatim**, so emitting was copying: D was
+   not a decision-count factor at all (ell was flat at ~65 for D=1/3/10) and
+   zero-shot decision_match was 1.00 in every cell.  The operations are now
+   described in natural language and the model picks each API out of a catalogue.
+
 The generator and the matcher are pure CPU; only scoring needs the model.
 """
 
@@ -65,6 +81,33 @@ REASONS = ("damaged", "customs", "address", "payment")
 METHODS = ("totp", "sms", "backup_code", "hardware_key")
 FORMATS = ("csv", "parquet", "json", "xlsx")
 OWNERS = ("avery", "blair", "casey", "devon")
+
+# Natural-language phrasing of each operation.  Deliberately lexically distant
+# from the API name and the parameter names: if the instruction said "post", the
+# model would pick ``ledger.post`` by surface match and the grid would have no
+# headroom (which is exactly what the first version did).
+_DESCRIBE = {
+    "ledger.post": "record a debit of {amount} on the account of {account}",
+    "inventory.reserve": "set aside {qty} units of {sku} from stock",
+    "notify.dispatch": "deliver the {template} message through {channel}",
+    "schedule.book": "lock in {resource} for the {slot} window",
+    "billing.charge": "collect {amount} from {customer}",
+    "catalog.publish": "make item {item} live in {region}",
+    "ticket.assign": "hand ticket {ticket} to {owner}",
+    "audit.record": "log event {event} under actor {actor}",
+    "shipment.hold": "stop parcel {parcel} for reason {reason}",
+    "profile.verify": "confirm the identity of {user} via {method}",
+    "quota.raise": "lift the cap for tenant {tenant} to {limit}",
+    "report.file": "submit the {period} statement as {format}",
+}
+
+
+def catalog_text() -> str:
+    """The API catalogue shown to the model, so choosing an API is a real decision."""
+    lines = ["Available operations (name(parameters)):"]
+    for api, params in APIS:
+        lines.append(f"  {api}({', '.join(params)})")
+    return "\n".join(lines)
 
 
 def _value_for(param: str, rng: random.Random) -> str:
@@ -183,7 +226,12 @@ def make_action(rng: random.Random, n_decisions: int, fmt: str) -> SyntheticActi
 
     for i, (api, args) in enumerate(calls):
         if fmt == "long":
-            emit(f"# step {i + 1} of {n_decisions}\n")
+            # Constant text on purpose.  The first version emitted
+            # "# step i of n", which is a pointer into the instruction's ordered
+            # list and therefore leaks which call comes next -- that leak, not
+            # formatting as such, is the likely reason the long cells showed a
+            # *lower* ell_K than the short ones.
+            emit("# --- next entry ---\n")
             emit("result = None\n")
         emit_decision(api)
         emit("(")
@@ -206,11 +254,17 @@ def make_action(rng: random.Random, n_decisions: int, fmt: str) -> SyntheticActi
 
 
 def make_instruction(calls: list[tuple[str, dict]], rng: random.Random) -> str:
-    """A spec the model has to follow exactly, so zero-shot success is not free."""
-    lines = ["Carry out these operations in this order, using exactly these arguments:"]
+    """A spec the model has to follow exactly, so zero-shot success is not free.
+
+    The operations are described in natural language and the API names are
+    **not** given: the model has to pick each one out of the catalogue in the
+    system prompt.  Each call is therefore an independent retrieval decision, so
+    difficulty accumulates with D -- the first version listed the calls verbatim,
+    which made D a copy-the-rest-of-the-list factor with flat ell.
+    """
+    lines = ["Carry out these operations in this order, using exactly these values:"]
     for api, args in calls:
-        arg_str = ", ".join(f"{k}={v}" for k, v in sorted(args.items()))
-        lines.append(f"  {api}({arg_str})")
+        lines.append("  - " + _DESCRIBE[api].format(**args))
     lines.append("Do not add, drop or reorder any operation.")
     return "\n".join(lines)
 
@@ -222,6 +276,24 @@ def make_task(rng: random.Random, n_decisions: int, fmt: str, idx: int) -> Synth
     return SyntheticTask(task_id=f"syn_d{n_decisions}_{fmt}_{idx:03d}",
                          instruction=instruction, action=action,
                          n_decisions=n_decisions, fmt=fmt)
+
+
+# ------------------------------------------------------------------- emission
+# The task asks for "one ```python block and nothing else", so the target that
+# must be scored is the *fenced* block.  The first version scored the bare code
+# while the prompt demanded a fence, which put the fence mismatch on the first
+# action token in the short format (an API name, i.e. a decision token) and on a
+# comment in the long format (a formatting token) -- an asymmetry that inflated
+# ell_K(short) relative to ell_K(long) for reasons that have nothing to do with
+# D or F.  AppWorld does not have this problem: ``msh.agent.extract_code`` keeps
+# the fence in the assistant message, so a* is always scored fenced there.
+FENCE_OPEN = "```python\n"
+FENCE_CLOSE = "\n```"
+
+
+def fenced(code: str) -> str:
+    """The exact assistant message the model is asked to produce."""
+    return FENCE_OPEN + code + FENCE_CLOSE
 
 
 def make_grid(n_per_cell: int = 20, d_values=(1, 3, 10),

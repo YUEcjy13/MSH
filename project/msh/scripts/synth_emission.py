@@ -26,22 +26,36 @@ from pathlib import Path
 
 
 def _action_messages(task) -> list[dict]:
-    """The context at which ``a*`` should be emitted."""
+    """The context at which ``a*`` should be emitted.
+
+    The catalogue is part of the context: picking the right operation out of
+    twelve is the decision the grid is meant to make non-trivial.
+    """
+    from msh.synthetic import catalog_text
+
     return [
         {"role": "system", "content": "You are an operations agent. Emit Python that "
                                        "calls the listed APIs with exactly the given "
                                        "arguments, in the given order. Reply with one "
-                                       "```python block and nothing else."},
+                                       "```python block and nothing else.\n\n"
+                                       + catalog_text()},
         {"role": "user", "content": task.instruction},
     ]
 
 
 def score_actions(tasks, model_path: str, max_length: int = 8192) -> list[dict]:
-    """ell and ell_K per action, from one teacher-forced forward pass each."""
+    """ell and ell_K per action, from one teacher-forced forward pass each.
+
+    The scored target is the **fenced** block, because that is what the prompt
+    asks for and what ``measure_emission`` parses.  Scoring bare code would put
+    the fence mismatch on the first action token -- an API name in the short
+    format, a comment in the long format -- and bias ell_K across F for reasons
+    unrelated to the grid.  See ``msh.synthetic.fenced``.
+    """
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    from msh.synthetic import token_is_decision
+    from msh.synthetic import FENCE_OPEN, fenced, token_is_decision
 
     tok = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -50,11 +64,12 @@ def score_actions(tasks, model_path: str, max_length: int = 8192) -> list[dict]:
     model.config.use_cache = False
 
     out = []
+    shift = len(FENCE_OPEN)
     with torch.no_grad():
         for t in tasks:
             prompt_ids = tok.apply_chat_template(_action_messages(t), add_generation_prompt=True,
                                                 return_tensors="pt")
-            act_ids = tok(t.action.text, add_special_tokens=False, return_tensors="pt",
+            act_ids = tok(fenced(t.action.text), add_special_tokens=False, return_tensors="pt",
                           return_offsets_mapping=True)
             ids = torch.cat([prompt_ids, act_ids["input_ids"]], dim=1).to("cuda")
             logits = model(input_ids=ids).logits
@@ -68,7 +83,9 @@ def score_actions(tasks, model_path: str, max_length: int = 8192) -> list[dict]:
             ell_k = 0.0
             n_dec_tok = 0
             for i, (s, e) in enumerate(act_ids["offset_mapping"][0].tolist()):
-                if token_is_decision(int(s), int(e), t.action):
+                # offsets are into the fenced string; decision spans are into the
+                # bare code, so shift them back before testing for overlap.
+                if token_is_decision(int(s) - shift, int(e) - shift, t.action):
                     ell_k += float(-tok_lp[i])
                     n_dec_tok += 1
             out.append({"task_id": t.task_id, "n_decisions": t.n_decisions, "fmt": t.fmt,
@@ -82,12 +99,19 @@ def score_actions(tasks, model_path: str, max_length: int = 8192) -> list[dict]:
 def build_training_rows(tasks) -> list[dict]:
     """SFT rows: the context plus the action, supervising the whole action.
 
+    The assistant content is the **fenced** block, matching both what the prompt
+    asks for and what ``score_actions`` scores.  Training on bare code while
+    scoring and measuring the fenced form would make the three stages disagree
+    about what ``a*`` is.
+
     Equal budget per cell comes from the grid itself (same ``n_per_cell``), so no
     padding trick is needed.
     """
+    from msh.synthetic import fenced
+
     rows = []
     for t in tasks:
-        msgs = _action_messages(t) + [{"role": "assistant", "content": t.action.text}]
+        msgs = _action_messages(t) + [{"role": "assistant", "content": fenced(t.action.text)}]
         rows.append({"task_id": t.task_id, "messages": msgs,
                      "assistant_loss": [{"message_index": len(msgs) - 1, "mode": "full"}],
                      "meta": {"n_decisions": t.n_decisions, "fmt": t.fmt,
