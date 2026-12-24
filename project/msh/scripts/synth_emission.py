@@ -73,7 +73,8 @@ def score_actions(tasks, model_path: str, max_length: int = 8192) -> list[dict]:
                     n_dec_tok += 1
             out.append({"task_id": t.task_id, "n_decisions": t.n_decisions, "fmt": t.fmt,
                         "n_action_tokens": int(tgt.shape[0]), "n_decision_tokens": n_dec_tok,
-                        "ell": ell, "ell_k": ell_k, "p_emit": float(torch.exp(-tok_lp.sum())),
+                        "ell": ell, "ell_k": ell_k,
+                        "p_emit": float(torch.exp(tok_lp.sum())) if ell < 700 else 0.0,
                         "p_emit_k": float(torch.exp(torch.tensor(-ell_k)))})
     return out
 

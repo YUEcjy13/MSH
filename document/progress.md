@@ -499,6 +499,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **合成任务 2×3 完成（`2073489`，gpuB，约 13 分钟）**：6 格 × 20 任务；**零样本 decision_match 全为 1.00**（指令直接给出调用与参数，无 headroom）；ℓ 由格式 F 主导（long≈270 vs short≈65–69），几乎不随 D 变；ℓ_K 也由 F 主导且方向相反（long≈4–5 vs short≈42–46）。预测未获支持，但原因是任务太容易；需要隐藏参数值/注入错误决策后重跑。
 - **ℓ_K 逐状态（0 GPU）**：K 占比 0.31–0.88；**12/17 状态 ℓ_K > 6.91**（最高 72×），决策 token 子集仍过不了门，“排版自由度”反驳被堵死。
 - **82e2fac_1 retention**：base 0/4，面板 1/8；面板 −38pp 不是 retention 掉点，n=1 检查不成立。
 - **14B 配方核查（0 GPU）**：末段 train loss 14B 0.1017–0.1187、8B 0.1020–0.1208，几乎相同 → 8B→14B 的 ℓ 平台不是 14B 欠拟合。
