@@ -57,7 +57,8 @@ def _rollout_one(payload: dict) -> dict:
             return h.prompt_suffix(task_id, instruction), (RecoveryHook(spec) if spec else None)
 
         tr = ReactCodeAgent(max_steps=max_steps, harness_resolver=resolve,
-                            before_action_hook=before_hook).run_episode(
+                            before_action_hook=before_hook,
+                            prompt_text=h.prompt_template).run_episode(
             task_id, pol, student_name="vllm", seed=seed)
         if before_hook is not None:
             tr.meta["before_action"] = before_hook.stats()

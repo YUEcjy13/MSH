@@ -86,9 +86,13 @@ class ReactCodeAgent:
     def __init__(self, prompt_file: str | Path = PROMPTS_ROOT / "react_code_agent_instructions.txt",
                  max_steps: int = 30, harness_suffix: str = "", reviewer=None, obs_hook=None,
                  prompt_budget: int | None = None, harness_resolver=None,
-                 before_action_hook=None):
+                 before_action_hook=None, prompt_text: str | None = None):
         setup_appworld_root()
-        self.template = Template(Path(prompt_file).read_text().lstrip())
+        # ``prompt_text`` carries an evolved instruction template straight from a
+        # harness candidate, so whole-prompt evolution does not have to round-trip
+        # through a file in every worker process.  It must keep the Jinja
+        # placeholders (instruction / main_user / app_descriptions).
+        self.template = Template((prompt_text or Path(prompt_file).read_text()).lstrip())
         self.max_steps = max_steps
         self.harness_suffix = harness_suffix.strip()
         from msh.context import ContextBudget

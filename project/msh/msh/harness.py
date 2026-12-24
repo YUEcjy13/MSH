@@ -136,6 +136,15 @@ class Component:
 class DeploymentHarness:
     harness_id: str = "H0"
     components: list[Component] = field(default_factory=list)
+    # A whole instruction template replacing the default agent prompt.  This is
+    # what harness self-evolution actually mutates: a component library of
+    # two-sentence notes has far too little capacity to change behaviour (E18:
+    # a note moved nothing, and the block+info variant fixed the immediate step
+    # but not the task).  ``None`` keeps the stock AppWorld template.
+    prompt_template: str | None = None
+    # Which failure clusters a template revision was written for.  Pruning then
+    # means ablating a revision's contribution, not removing a component.
+    provenance: list[str] = field(default_factory=list)
 
     def active(self) -> list[Component]:
         return [c for c in self.components if c.active]
@@ -182,7 +191,8 @@ class DeploymentHarness:
         )
 
     def to_dict(self) -> dict:
-        return {"harness_id": self.harness_id, "components": [asdict(c) for c in self.components]}
+        return {"harness_id": self.harness_id, "components": [asdict(c) for c in self.components],
+                "prompt_template": self.prompt_template, "provenance": list(self.provenance)}
 
     @classmethod
     def from_dict(cls, d: dict) -> "DeploymentHarness":
@@ -198,7 +208,9 @@ class DeploymentHarness:
             if isinstance(c.get("acceptance"), dict):
                 c["acceptance"] = Acceptance(**c["acceptance"])
             comps.append(Component(**c))
-        return cls(harness_id=d.get("harness_id", "H0"), components=comps)
+        return cls(harness_id=d.get("harness_id", "H0"), components=comps,
+                   prompt_template=d.get("prompt_template"),
+                   provenance=list(d.get("provenance") or []))
 
     def save(self, path: str) -> None:
         with open(path, "w") as f:

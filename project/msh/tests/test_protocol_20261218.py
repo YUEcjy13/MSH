@@ -899,3 +899,79 @@ def test_before_action_spec_is_empty_for_ordinary_components():
 
     h = DeploymentHarness(harness_id="H0")
     assert h.before_action_spec() == []
+
+
+# ------------------------------------------- harness self-evolution (paper 2)
+def _cand(cid, scores, parent=None):
+    from msh.harness_evolution import HarnessCandidate
+    return HarnessCandidate(id=cid, prompt_text="x", parent_id=parent, scores=scores)
+
+
+def test_pareto_dominance_rejects_an_aggregate_that_hides_a_regression():
+    """A big gain on one task must not buy a loss on another."""
+    from msh.harness_evolution import dominates
+
+    ids = ["a", "b"]
+    parent = {"a": 0.0, "b": 1.0}
+    cand = {"a": 1.0, "b": 0.5}          # mean goes up, but b regressed
+    # a genuine Pareto trade-off: neither dominates the other
+    assert not dominates(cand, parent, ids)
+    assert not dominates(parent, cand, ids)
+    # a strict improvement everywhere does dominate
+    assert dominates({"a": 1.0, "b": 1.0}, parent, ids)
+
+
+def test_protected_floor_catches_the_solved_task_regression():
+    """E18: +1.49pp on dev while costing -22.5pp on already-solved tasks."""
+    from msh.harness_evolution import protected_floor_ok
+
+    parent = _cand("p", {"solved_1": 0.75, "solved_2": 0.75, "new": 0.0})
+    cand = _cand("c", {"solved_1": 0.25, "solved_2": 0.75, "new": 1.0}, parent="p")
+    ok, why = protected_floor_ok(cand, parent, ["solved_1", "solved_2"], tolerance=0.0)
+    assert not ok and "protected_drop" in why
+    # within tolerance it passes
+    ok2, why2 = protected_floor_ok(cand, parent, ["solved_1", "solved_2"], tolerance=0.5)
+    assert ok2
+
+
+def test_proposal_must_keep_the_jinja_placeholders():
+    from msh.harness_evolution import parse_proposal, placeholders_present
+
+    good = ('{"rationale": "r", "prompt": "do {{ instruction }} for {{ main_user }} '
+            'with {{ app_descriptions }}"}')
+    _, prompt = parse_proposal(good)
+    assert placeholders_present(prompt)
+    _, bad = parse_proposal('{"rationale": "r", "prompt": "just do it"}')
+    assert not placeholders_present(bad)
+
+
+def test_evolution_step_keeps_only_non_dominated_candidates():
+    from msh.harness_evolution import HarnessEvolution
+
+    parent = _cand("base", {"a": 0.5, "b": 0.5})
+    replies = [
+        '{"rationale": "r", "prompt": "p1 {{ instruction }} {{ main_user }} {{ app_descriptions }}"}',
+        '{"rationale": "r", "prompt": "p2 {{ instruction }} {{ main_user }} {{ app_descriptions }}"}',
+    ]
+    # first proposal regresses b, second improves both
+    scores = [{"a": 1.0, "b": 0.0}, {"a": 0.6, "b": 0.6}]
+
+    def propose(prompt, traces, clusters):
+        return replies.pop(0)
+
+    def evaluate(cand):
+        return scores[len(evals)]
+    evals = []
+    ev = HarnessEvolution(propose, evaluate, val_ids=["a", "b"],
+                          protected_ids=["b"], protected_tolerance=0.0, pool=[parent])
+    # evaluate() must run once per proposal; wrap to count
+    calls = {"n": 0}
+    def evaluate2(cand):
+        out = scores[calls["n"]]
+        calls["n"] += 1
+        return out
+    ev.evaluate_fn = evaluate2
+    kept = ev.step(traces=[], clusters=["c1"], n_proposals=2)
+    assert len(kept) == 1 and kept[0].scores == {"a": 0.6, "b": 0.6}
+    assert ev.summary()["rejected"] == 1
+    assert ev.summary()["best_mean"] == 0.6
