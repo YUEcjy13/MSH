@@ -499,6 +499,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
   - **N0.3**：`runs/b2/s3/oracle_ceiling_17.json`；按状态平均 ceiling θ0 +4.2pp、feedback +2.2pp，achieved 0；池化口径 +5.8/+4.3pp。
   - **E1 完成（作业 `2057165`，gpuB h002）**：`exact_match_from_k` 在所有 k 上都是 **0**（k=50 为 0/16），p_emit(remainder) 中位 **1e−33** → 按写死判据为**概率连乘、idea A 站住**。但首 token 命中随 k 从 35.3% 升到 68.8%，NLL/token 0.81→0.50，存在真实的 prefix 敏感；`9a1c4e2_3` 在 k=50 的 remainder p_emit≈0.4（低 ℓ 例外）。首版对齐 bug 已作废重跑。
   - **E1**：`scripts/e1_prefix_consistency.py` 已提交三分区副本 `2056525`（gpuB，9/56）/`2056526`（L20）/`2056527`（A6000），测 17 状态 × k∈{0,1,5,20,50} 的四列指标。
+- **ℓ_K 逐状态（0 GPU）**：K 占比 0.31–0.88；**12/17 状态 ℓ_K > 6.91**（最高 72×），决策 token 子集仍过不了门，“排版自由度”反驳被堵死。
+- **82e2fac_1 retention**：base 0/4，面板 1/8；面板 −38pp 不是 retention 掉点，n=1 检查不成立。
 - **14B 配方核查（0 GPU）**：末段 train loss 14B 0.1017–0.1187、8B 0.1020–0.1208，几乎相同 → 8B→14B 的 ℓ 平台不是 14B 欠拟合。
 - **教师 logprobs（`2073252`）**：接口支持 `logprobs=True`，但只覆盖生成 token，不能对原始 a* 做 teacher-forcing；P0-1 只能测“策略自己生成的动作”的 ℓ_gen。
 - **P0-3′ 可测性**：retention 40 与 17 状态只重叠 4 个；逐状态相关 n=4 无功效，替代方案是整体掉点（40×k4×2，约 1.5 GPU·h）。
