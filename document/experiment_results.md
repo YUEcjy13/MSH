@@ -1289,3 +1289,14 @@ v5 在三个 seed 上都是 14/30，没有一次追平 v3 或 θ0；v5 相对 v3
 
 - 该任务在 retention 40 的 base rollout（4 次）成功率 **0/4**；在面板（8 次）1/8。
 - 因此它在面板上的 −38pp 不是“retention 掉点”；retention 上它本来就没有可掉的空间。n=1 的一致性检查不成立。
+
+---
+
+## E39 retention 集核查：10/40 个任务在 θ0 上是 0/4
+
+**做法**：对 retention 40 的每个任务，取 G4b-1 的 base 轨迹（θ0 = warmstart_adapter_3seed，k=4），算 base 成功率。
+
+- 平均 base 成功率 **38.1%**；**10/40 个任务是 0/4**，包括 `82e2fac_1`、`b0a8eae_1`、`7b2d9f1_1/3/5`、`ce359b5_1` 等。
+- 这与“retention = 10 个面板已解 + 30 个 warm-start 已解”的定义不一致：按当前 θ0 的 4 次 rollout，这些“已解”任务里有一半（10/40）一次都没成功。
+- 含义：retention 门的“已解任务”标签来自另一个 checkpoint/seed（未记录），不是当前部署学生；因此 retention 的净效应/掉点要在“实际 base 成功”子集上解释，不能假设 base 接近 100%。
+- 这不改变 G4b-1 的 retention 数字（net 0.0、`n_hurt=0`），但**“retention 集全是已解任务”这个前提不成立**，需要写进报告。
