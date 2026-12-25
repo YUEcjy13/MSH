@@ -44,7 +44,7 @@ def main():
         per={}
         for name,prefix in variants.items():
             rec={'task_id':t,'messages':prefix+[{'role':'assistant','content':target}],
-                 'assistant_loss':[{'message_index':len(prefix),'mode':'full'}]}
+                 'assistant_loss':r['assistant_loss']}
             ds=SFTDataset([rec],tok,a.max_length); it=ds[0]
             ids=it['input_ids'].unsqueeze(0).cuda(); labels=it['labels'].unsqueeze(0).cuda()
             try:
