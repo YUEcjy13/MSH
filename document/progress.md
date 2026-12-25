@@ -474,6 +474,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **P0-4 完成（E56）**：消除 lead-in 后，16 条 L0–L3 代码体 NLL 中参数名占 35.7%、字符串 9.4%、API 名 7.7%、围栏仅 2.1%；逐行由 1–2 个具体标识符/字面量主导（`login` 32 nats、` filename` 27.8 等）。
 - **P1-1 修正后（E57）**：orig 13/17、微扰后 10/13 仍精确；存活者 ℓ 中位数 68.8 vs 失效者 39.8，高 ℓ L4 动作 3/4 存活——预注册的"低 ℓ 泛化、高 ℓ 不能"不成立。
 - **P1-2 完成（E58）**：同一批 40 个 A1 动作，逐动作 4 步 8/40、**8 步 40/40**；这些动作 ℓ 25.6–91 全部 >6.91。门槛不是内化的必要条件，E54 的 4/33 应按每动作剂量不足解释。
+- **合并等价性 sanity check**：同一 prompt 上 `base + warmstart_adapter_3seed`（旧服务方式）与 `Qwen3-4B-theta0-merged`（新服务方式）logits `max_abs=0.0`、argmax 一致率 1.0，确认 P1-b 新 base 臂与旧 base 臂数值等价，差异只能来自 rollout 噪声。
 - 已写 `ducc_review/responses/2026-12-26_response.md`，等外部确认口径。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
