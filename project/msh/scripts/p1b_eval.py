@@ -20,8 +20,8 @@ def main():
     for t,info in sorted(m.items()):
         if t in out:
             continue
-        rb=RolloutBackend(max_steps=a.max_steps,workers=a.workers,seed=a.seed,model_name='theta0')
-        base=rb.rollout_repeats([t],h,repeats=a.repeats,model_name='theta0')
+        rb=RolloutBackend(max_steps=a.max_steps,workers=a.workers,seed=a.seed,model_name='base')
+        base=rb.rollout_repeats([t],h,repeats=a.repeats,model_name='base')
         arm=rb.rollout_repeats([t],h,repeats=a.repeats,model_name=f"{a.arm}_{t}")
         out[t]={'base':[bool(x.success) for x in base[t]],'arm':[bool(x.success) for x in arm[t]]}
         print(json.dumps({t:out[t]}),flush=True)

@@ -14,12 +14,11 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MSH_PROXY=""
 export APPWORLD_ROOT="$BASE/root_msh"
 export MSH_SPLITS_MANIFEST="$MSH/project/msh/manifests/splits_manifest_b2.json"
 export MSH_STUDENT=vllm MSH_VLLM_BASE_URL=http://127.0.0.1:8000/v1 MSH_VLLM_MAX_TOKENS=512
-MODEL=$MSH/model/Qwen3-4B-Instruct-2507
-THETA0=$MSH/project/msh/runs/b2/warmstart_adapter_3seed
+MODEL=$MSH/model/Qwen3-4B-theta0-merged
 MAPPING=$MSH/project/msh/runs/b2/s3/p1b/mapping.json
 ARM=${ARM:-main}
 VLLM=$MSH/envs/vllm/bin/vllm; PY=$BASE/env/bin/python
-LORA=(--lora-modules "theta0=$THETA0")
+LORA=(--lora-modules)
 for T in $(python -c "import json;print(' '.join(json.load(open('$MAPPING'))))"); do
   P=$(python -c "import json;print(json.load(open('$MAPPING'))['$T']['$ARM'])")
   LORA+=("${ARM}_${T}=$P")
