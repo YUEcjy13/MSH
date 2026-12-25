@@ -264,6 +264,10 @@ def main() -> None:
             entry["ell_lead_own"] = None
         results.append(entry)
 
+        if a.dump_tokens:
+            out_path.write_text(json.dumps(results, ensure_ascii=False, indent=1))
+            print(json.dumps({"done": idx, "of": len(rows)}), flush=True)
+
         if idx % 25 == 0:
             out_path.write_text(json.dumps(results, ensure_ascii=False, indent=1))
             print(json.dumps({"done": idx, "of": len(rows),
