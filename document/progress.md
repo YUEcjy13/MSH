@@ -471,6 +471,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **修复**：新增 `merge_theta0.py` 生成 `model/Qwen3-4B-theta0-merged`（作业 2085217）；P1-1 改用 merged base + `--levels per_level_ell_table.json` 选行（2085232）；P1-b main/control 改用 merged base 重跑（2085233/2085234，输出 `p1b_*_mth0.json`）。P0-1/P0-2/P1-a/P1-c 不受影响。
 - **P0-5 完成（E55）**：E51 的 7 条自采样动作，75–98% 的 ℓ 来自散文前言而非代码块；只算代码块时 6/7 ≤ 6.91（最小 0.25）；教师阶梯行的代码块 ℓ 同样只有 0.16–53.2（整条 13–274），所以"0/7 过门"主要测前言长短，不能作方向性证据。
 - **错误 3（P1-1 掩码）**：P1-1 重建记录时把 `assistant_loss` 写成 `mode:'full'`，而部分阶梯行是 `code_only`；7 个 first_mismatch=0 的失败全是这类行。改用原始 `assistant_loss` 后重跑（2086464）。P0-1/P1-b 直接复用原行，不受影响。
+- **P0-4 完成（E56）**：消除 lead-in 后，16 条 L0–L3 代码体 NLL 中参数名占 35.7%、字符串 9.4%、API 名 7.7%、围栏仅 2.1%；逐行由 1–2 个具体标识符/字面量主导（`login` 32 nats、` filename` 27.8 等）。
 - 已写 `ducc_review/responses/2026-12-26_response.md`，等外部确认口径。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
