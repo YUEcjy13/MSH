@@ -469,6 +469,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **错误 1（P1-b 评测基底）**：P1-b adapter 在**已合并 θ0** 的模型上训练（`p1b_train_adapters.py` 先 `merge_and_unload`），保存的是相对 θ0 的 delta；vLLM 评测只挂单 LoRA 到 raw base，丢掉 θ0。E50 的 9/68 vs 5/68 vs 0/68 作废。
 - **错误 2（P1-1 行选择）**：`p1_1_prefix_gen.py` 按 `task_id.split('@')[0]` 建字典，后写覆盖先写；33 行里 9 个基础任务有多层行，17 个状态中 **9 个评了 L4 而不是训练层级**。这解释了"高 ℓ 反而 exact"的假象。
 - **修复**：新增 `merge_theta0.py` 生成 `model/Qwen3-4B-theta0-merged`（作业 2085217）；P1-1 改用 merged base + `--levels per_level_ell_table.json` 选行（2085232）；P1-b main/control 改用 merged base 重跑（2085233/2085234，输出 `p1b_*_mth0.json`）。P0-1/P0-2/P1-a/P1-c 不受影响。
+- **P0-5 完成（E55）**：E51 的 7 条自采样动作，75–98% 的 ℓ 来自散文前言而非代码块；只算代码块时 6/7 ≤ 6.91（最小 0.25），教师最小 25.6。E51 的"0/7 过门"在格式对齐前不能作方向性证据。
 - 已写 `ducc_review/responses/2026-12-26_response.md`，等外部确认口径。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
