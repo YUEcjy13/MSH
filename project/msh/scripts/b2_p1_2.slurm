@@ -16,5 +16,5 @@ cd "$MSH/project/msh"
   --ids-file runs/b2/s3/p1a40_ids.txt \
   --base "$MSH/model/Qwen3-4B-Instruct-2507" --theta0 "$MSH/project/msh/runs/b2/warmstart_adapter_3seed" \
   --out runs/b2/s3/p1_2_internalize40.json \
-  --max-steps 64 --eval-every 0,1,2,4,8,16,32,64 --max-length 8192
+  --max-steps 40 --eval-every 0,1,2,4,8,16,32,40 --max-length 8192
 echo "=== p1_2 done ==="
