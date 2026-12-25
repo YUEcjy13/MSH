@@ -26,22 +26,39 @@ This script removes the confound by generating theta0's own lead-in and then
 teacher-forcing only the candidate's code behind it.  Per row it reports:
 
 ``ell_total_teacher_lead``  the current definition -- whole candidate message
-``ell_code_teacher_lead``   candidate code only, behind the candidate's own prose
-``ell_code_own_lead``       candidate code only, behind theta0's own prose
-``ell_own_lead``            theta0's own generated lead-in (sanity: should be small)
+``ell_code_teacher_lead``   candidate code incl. fence, behind the candidate's prose
+``ell_code_own_lead``       candidate code incl. fence, behind theta0's own prose
+``ell_body_own_fence``      candidate code *body*, behind theta0's prose **and**
+                            theta0's own fence -- the fence is the single worst
+                            token in 378 of 945 worst-three slots, so counting it
+                            inflates every ell by a similar amount
+``ell_lead_own``            theta0's own lead-in only (prose + its fence); a greedy
+                            sample, so it should be cheap
 
-The two contrasts to read off:
+The contrasts to read off:
 
 * ``ell_code_own_lead`` vs ``ell_code_teacher_lead`` = how much of the measured
   barrier is lead-in mismatch rather than an alien action;
+* ``ell_body_own_fence`` vs ``ell_code_own_lead`` = how much is the fence token
+  itself.  This one moves **threshold membership** (ell <= 6.91) but not
+  comparisons between candidates, since every candidate pays it;
 * whether the teacher-vs-student gap survives in ``ell_code_own_lead`` -- if it
   does, the paired claim is clean; if it collapses, the claim was about prose.
 
+Note that no single variant is "the" ell, and the right one depends on the
+question.  When the candidate's prose is theta0's own (ladder L0-L3, which are
+student resamples), the joint likelihood over the whole message is the right
+quantity: replacing its prose with a freshly generated one breaks the
+prose/code coupling and *raises* ell.  When the prose is foreign (L4, and every
+A1 candidate, which are bare fenced code with no narration at all), only the code
+should count, conditioned on theta0's own lead-in.  ``ell_total_teacher_lead``
+and ``ell_body_own_fence`` bracket the two cases; report both.
+
 Predictions, written down in advance:
 
-1. ``ell_own_lead`` is small (theta0's own text is near-certain by construction).
+1. ``ell_lead_own`` is small (theta0's own greedy text is near-certain).
 2. ``ell_code_own_lead < ell_code_teacher_lead`` for most rows.
-3. If A1's ``min ell_code_own_lead`` drops below 6.91, the emittable set is
+3. If A1's ``min ell_body_own_fence`` drops below 6.91, the emittable set is
    larger than 3 and the per-action dose-response can be measured below threshold.
 
 Usage::
@@ -170,7 +187,8 @@ def main() -> None:
             own_lead = gen_text[:cut]
         entry["own_lead_chars"] = len(own_lead)
 
-        def score(target: str, code_start: int) -> tuple[float, float, int]:
+        def score(target: str, span_start: int, span_end: int) -> tuple[float, float, int]:
+            """Return (ell over [span_start, span_end), ell over the whole target, n tokens)."""
             enc = tok(target, add_special_tokens=False, return_offsets_mapping=True)
             t_ids = torch.tensor([enc["input_ids"]], device="cuda")
             ids = torch.cat([prompt_ids, t_ids], dim=1)
@@ -178,23 +196,38 @@ def main() -> None:
                 lp = tail_logprobs(model, ids, n_prompt)
             offs = enc["offset_mapping"]
             assert len(offs) == t_ids.shape[1], (len(offs), t_ids.shape)
-            ell = span_sum(lp, offs, code_start, len(target))
-            n_tok = sum(1 for s, e in offs if e > s and s < len(target) and e > code_start)
+            ell = span_sum(lp, offs, span_start, span_end)
+            n_tok = sum(1 for s, e in offs if e > s and s < span_end and e > span_start)
             return ell, float(-lp.sum()), n_tok
 
         # (a) current definition: the whole candidate message
-        entry["ell_total_teacher_lead"], _, entry["n_tokens_total"] = score(content, 0)
-        # (b) candidate code only, behind the candidate's own prose
+        entry["ell_total_teacher_lead"], _, entry["n_tokens_total"] = score(
+            content, 0, len(content))
+        # (b) candidate code (fence included), behind the candidate's own prose
         entry["ell_code_teacher_lead"], _, entry["n_tokens_code"] = score(
-            content, len(lead))
-        # (c) candidate code only, behind theta0's own prose
+            content, len(lead), len(content))
         if own_lead:
+            # (c) candidate code (fence included), behind theta0's own prose
             spliced = own_lead + code
-            entry["ell_code_own_lead"], entry["ell_own_lead"], _ = score(
-                spliced, len(own_lead))
+            entry["ell_code_own_lead"], _, _ = score(spliced, len(own_lead), len(spliced))
+            # (d) candidate code *body* (fence excluded), behind theta0's own prose
+            #     AND theta0's own fence.  The fence is the single worst token in
+            #     378 of 945 worst-three slots, so counting it inflates every ell by
+            #     a similar amount: it does not move comparisons, but it does move
+            #     threshold membership (ell <= 6.91).
+            own_fence = gen_text[:cut + len(FENCE)]
+            body = code[len(FENCE):]
+            spliced2 = own_fence + body
+            entry["ell_body_own_fence"], _, entry["n_tokens_body"] = score(
+                spliced2, len(own_fence), len(spliced2))
+            # theta0's own lead-in *only* (prose + its fence), which by construction
+            # is a greedy sample and should be cheap.
+            entry["ell_lead_own"], _, entry["n_tokens_lead"] = score(
+                own_fence, 0, len(own_fence))
         else:
             entry["ell_code_own_lead"] = None
-            entry["ell_own_lead"] = None
+            entry["ell_body_own_fence"] = None
+            entry["ell_lead_own"] = None
         results.append(entry)
 
         if idx % 25 == 0:
