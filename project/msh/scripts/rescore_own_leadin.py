@@ -74,6 +74,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -120,6 +121,28 @@ def span_sum(tok_lp: torch.Tensor, offsets: list[list[int]], start: int, end: in
     return total
 
 
+def classify_tokens(detail: list[dict], text: str) -> list[dict]:
+    """Attach a coarse position class to each scored token of the code body."""
+    out = []
+    for d in detail:
+        s, e, t = d["cs"], d["ce"], d["tok"]
+        if "```" in text[max(0, s - 3):e + 3]:
+            c = "fence"
+        else:
+            line = text.rfind("\n", 0, s) + 1
+            seg = text[line:s]
+            if seg.count('"') % 2 == 1:
+                c = "string"
+            elif re.match(r"[A-Za-z_][A-Za-z0-9_]*$", t.strip()) and text[e:e + 40].lstrip().startswith("("):
+                c = "api_name"
+            elif re.match(r"[A-Za-z_][A-Za-z0-9_]*$", t.strip()) and text[e:e + 40].lstrip().startswith("="):
+                c = "arg_name"
+            else:
+                c = "other"
+        out.append({**d, "cls": c})
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
@@ -129,6 +152,7 @@ def main() -> None:
     ap.add_argument("--max-lead-tokens", type=int, default=400)
     ap.add_argument("--max-length", type=int, default=12288)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--dump-tokens", action="store_true")
     a = ap.parse_args()
 
     from peft import PeftModel
@@ -187,7 +211,7 @@ def main() -> None:
             own_lead = gen_text[:cut]
         entry["own_lead_chars"] = len(own_lead)
 
-        def score(target: str, span_start: int, span_end: int) -> tuple[float, float, int]:
+        def score(target: str, span_start: int, span_end: int, dump: bool = False):
             """Return (ell over [span_start, span_end), ell over the whole target, n tokens)."""
             enc = tok(target, add_special_tokens=False, return_offsets_mapping=True)
             t_ids = torch.tensor([enc["input_ids"]], device="cuda")
@@ -198,6 +222,13 @@ def main() -> None:
             assert len(offs) == t_ids.shape[1], (len(offs), t_ids.shape)
             ell = span_sum(lp, offs, span_start, span_end)
             n_tok = sum(1 for s, e in offs if e > s and s < span_end and e > span_start)
+            if dump:
+                toks = [tok.decode([int(i)]) for i in t_ids[0]]
+                detail = [{"i": i, "tok": toks[i], "nll": round(float(-lp[i]), 3),
+                           "cs": int(s), "ce": int(e)}
+                          for i, (s, e) in enumerate(offs)
+                          if e > s and s < span_end and e > span_start]
+                return ell, float(-lp.sum()), n_tok, detail, target
             return ell, float(-lp.sum()), n_tok
 
         # (a) current definition: the whole candidate message
@@ -220,6 +251,9 @@ def main() -> None:
             spliced2 = own_fence + body
             entry["ell_body_own_fence"], _, entry["n_tokens_body"] = score(
                 spliced2, len(own_fence), len(spliced2))
+            if a.dump_tokens:
+                _, _, _, detail, txt = score(spliced2, len(own_fence), len(spliced2), dump=True)
+                entry["body_tokens"] = classify_tokens(detail, txt)
             # theta0's own lead-in *only* (prose + its fence), which by construction
             # is a greedy sample and should be cheap.
             entry["ell_lead_own"], _, entry["n_tokens_lead"] = score(
