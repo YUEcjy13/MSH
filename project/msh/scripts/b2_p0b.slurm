@@ -14,7 +14,7 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTORCH_CUDA_ALLOC_CONF=expandabl
 cd "$MSH/project/msh"
 PY="$MSH/envs/vllm/bin/python"; MODEL="$MSH/model/Qwen3-4B-Instruct-2507"; THETA0="$MSH/project/msh/runs/b2/warmstart_adapter_3seed"
 "$PY" -m scripts.rescore_own_leadin --data runs/b2/s3/a1_candidates.jsonl \
-  --base "$MODEL" --theta0 "$THETA0" --out runs/b2/s3/a1_own_leadin.json --max-length 8192
+  --base "$MODEL" --theta0 "$THETA0" --out runs/b2/s3/a1_own_leadin_v2.json --max-length 8192
 "$PY" -m scripts.rescore_own_leadin --data runs/b2/s3/per_level_repair_only.jsonl \
-  --base "$MODEL" --theta0 "$THETA0" --out runs/b2/s3/per_level_own_leadin.json --max-length 8192
+  --base "$MODEL" --theta0 "$THETA0" --out runs/b2/s3/per_level_own_leadin_v2.json --max-length 8192
 echo "=== p0b done ==="
