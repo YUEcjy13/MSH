@@ -104,9 +104,14 @@ class SFTDataset(Dataset):
         # model towards an arbitrary realisation of the ~80% it already agrees
         # with, which is what made the S3/P0 trained states worse than warm-only.
         seg_spans = {x["message_index"]: x.get("spans") for x in rec.get("assistant_loss", [])}
-        text = self.tok.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=False, enable_thinking=False
-        )
+        try:
+            text = self.tok.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=False, enable_thinking=False
+            )
+        except TypeError:
+            text = self.tok.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=False
+            )
         enc = self.tok(text, add_special_tokens=False, return_offsets_mapping=True)
         ids = enc["input_ids"]
         offsets = enc["offset_mapping"]
