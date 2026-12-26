@@ -67,7 +67,7 @@ for t in STATES:
                 loss=(ce*w[:,K:].to(ce.dtype)*mask).sum()/mask.sum().clamp_min(1)
                 loss.backward(); opt.step(); opt.zero_grad(set_to_none=True)
             peft.eval()
-        res={'state':t,'ell':tab[t]['ell'],'dose':dose,'train_loss':loss}
+        res={'state':t,'ell':tab[t]['ell'],'dose':dose,'train_loss':None if loss is None else float(loss)}
         with torch.no_grad():
             for name,v in its.items():
                 s=score(peft,v['ids'],v['labels'])
