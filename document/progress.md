@@ -480,7 +480,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **P0-4 fresh-lead 完成（E61）**：自采样代码 ℓ paired 6/7 ≤6.91，但 fresh lead 下 0/7（7.58–71.56）；A1 的 6/315 本就是 fresh 口径，故 45× 不是同口径比较，已向外部指出。
 - **P1-3 已提交**：自采样扩到 60 状态（`--per-stratum 12`，作业 `2091654`，12h 上限）。
 - **P1-3 完成（E62）**：60 状态 → 17 条验证动作（10 状态，产出率 4.7%）；paired 代码 ℓ 8/17、fresh 3/17 ≤6.91；与 A1 fresh 6/315 同口径 OR=11.0×（p=0.0078），paired 才是 45×。扩样后效应回落。
-- 已写 `ducc_review/responses/2026-12-26b_response.md`，等外部确认。
+- **外部 bc7ef34 工作单**：P0-6 相关之差 bootstrap 差值 −0.805，0/19,328 反向但 95% CI [−1.484, 0.000] 触 0；P0-7 状态级 Fisher p=0.728（自采样 2/60 vs A1 5/124），E62 的 11× 按规则降级为方向性；P0-8 统一口径表（paired vs fresh 系统性落差）；P0-9 补齐 17 状态表。P1-4（2093923）与 P1-5（2093924）已提交。
+- 已写 `ducc_review/responses/2026-12-26c_response.md`，等外部裁定 P0-6 边界与 E62 写法。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
 ### 2026-12-23（协同进化剪枝主张的新颖性调研）

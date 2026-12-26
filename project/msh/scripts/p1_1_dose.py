@@ -1,5 +1,5 @@
 """P1-1: does more dose make the 3 perturbation-fragile actions survive a perturbed prefix?"""
-import json, copy, torch
+import argparse, json, copy, torch
 from pathlib import Path
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -8,7 +8,8 @@ from scripts.internalize_probe import _suffix_start, score
 from scripts.p1_1_prefix_gen import perturb
 
 MSH='/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH'
-STATES=['cf6abd2_1','60d0b5b_3','771d8fc_3']; STEPS=[32,64]
+ap=argparse.ArgumentParser(); ap.add_argument('--states',default='cf6abd2_1,60d0b5b_3,771d8fc_3'); ap.add_argument('--steps',default='32,64')
+A=ap.parse_args(); STATES=A.states.split(','); STEPS=[int(x) for x in A.steps.split(',')]
 
 tok=AutoTokenizer.from_pretrained(f'{MSH}/model/Qwen3-4B-theta0-merged',local_files_only=True)
 if tok.pad_token is None: tok.pad_token=tok.eos_token
