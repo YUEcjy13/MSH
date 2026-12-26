@@ -5,11 +5,14 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from scripts.train_sft import SFTDataset
 from scripts.internalize_probe import _suffix_start, score
-from scripts.p16_value_aug import code_block
 
 MSH='/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH'
 P1=json.load(open('runs/b2/s3/p11_prefix_gen_v2.json'))
 STATES=[t for t,v in P1.items() if v['orig']['exact']]
+def code_block(content):
+    i=content.find('```python'); j=content.rfind('```')
+    return content[i:j] if i>=0 and j>i else content
+
 QSTR=re.compile(r'"([^"\\]{2,40})"|\'([^\'\\]{2,40})\'')
 NAME=re.compile(r'\b([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b')
 

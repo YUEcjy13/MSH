@@ -483,6 +483,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **外部 bc7ef34 工作单**：P0-6 相关之差 bootstrap 差值 −0.805，0/19,328 反向但 95% CI [−1.484, 0.000] 触 0；P0-7 状态级 Fisher p=0.728（自采样 2/60 vs A1 5/124），E62 的 11× 按规则降级为方向性；P0-8 统一口径表（paired vs fresh 系统性落差）；P0-9 补齐 17 状态表。P1-4（2093923）与 P1-5（2093924）已提交。
 - **P1-4 完成（E64）**：近阈值 4 状态 32/64 步后扰动 NLL 全部降到 0.005–0.32（`771d8fc_3` 由失效转精确）；远阈值 2 状态仍失效——"剂量只在够得着时有用"方向一致。P1-5 运行中。
 - **P1-5 完成（E65）**：只追加 note 的扰动 13/13 全精确；失败完全由改数字驱动（`cf6abd2_1`/`60d0b5b_3` 64 步仍失效）；其余 11 个状态随剂量收敛。P0-6 的扰动 NLL 更像字面量依赖度。
+- **E66 重大更正**：一致改值变体（前缀+目标一起改）下，16 步 adapter 在 12/13 状态精确；E65 的"字面量绑定"是目标未更新的评分假象（`cf6abd2_1` 1.4e-4、`60d0b5b_3` 0.010）。P1-6 值增广的对照也精确，预测无法检验。已写 `ducc_review/responses/2026-12-26d_response.md` 并建议暂停基于 E65 的论文改写。
 - 已写 `ducc_review/responses/2026-12-26c_response.md`，等外部裁定 P0-6 边界与 E62 写法。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 

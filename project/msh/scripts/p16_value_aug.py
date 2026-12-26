@@ -112,7 +112,7 @@ for t in STATES:
     res.update({'aug_losses':losses,'held_aug':{'exact':s_aug['exact'],'nll':s_aug['nll'],'first_mismatch':s_aug['first_mismatch']}})
     del peft; torch.cuda.empty_cache()
     # control: same total steps on the original row
-    ctrl=item(msgs[:-1],code,r['assistant_loss'])
+    ctrl=item(msgs[:-1],content,r["assistant_loss"])
     peft,_=train(ctrl,CTRL_STEPS)
     with torch.no_grad(): s_ctrl=score(peft,hit['ids'],hit['labels'])
     res['held_ctrl']={'exact':s_ctrl['exact'],'nll':s_ctrl['nll'],'first_mismatch':s_ctrl['first_mismatch']}
