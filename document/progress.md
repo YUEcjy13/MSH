@@ -476,7 +476,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **P1-2 完成（E58）**：同一批 40 个 A1 动作，逐动作 4 步 8/40、**8 步 40/40**；这些动作 ℓ 25.6–91 全部 >6.91。门槛不是内化的必要条件，E54 的 4/33 应按每动作剂量不足解释。
 - **合并等价性 sanity check**：同一 prompt 上 `base + warmstart_adapter_3seed`（旧服务方式）与 `Qwen3-4B-theta0-merged`（新服务方式）logits `max_abs=0.0`、argmax 一致率 1.0，确认 P1-b 新 base 臂与旧 base 臂数值等价，差异只能来自 rollout 噪声。
 - **P1-b 重跑完成（E59）**：main base 5/68 → arm 9/68；control base 6/68 → arm 6/68。E50 的 control 0/68 作废（缺 θ0 伪结果）；main vs control vs base 均不显著。
-- 已写 `ducc_review/responses/2026-12-26_response.md`，等外部确认口径。
+- **外部 1645560 工作单的 P0 批**：确认 E53 的 main/control 是 E50 旧 rollouts 重排、已更正；E57 逐状态表确认 17/17 评训练行、base merged，预注册规则可套用；配对检验全不显著（p=0.55/1.0，bootstrap CI [−7.4,+17.7]）；AST 校准把 E56 的 arg_name 35.7% 改为 0.2%、ident 36.8%；E60 剂量 1:2 分裂（64 步只修好 ℓ=344 的状态）。
+- 已写 `ducc_review/responses/2026-12-26b_response.md`，等外部确认。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
 ### 2026-12-23（协同进化剪枝主张的新颖性调研）
