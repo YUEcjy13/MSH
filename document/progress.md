@@ -479,6 +479,7 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **外部 1645560 工作单的 P0 批**：确认 E53 的 main/control 是 E50 旧 rollouts 重排、已更正；E57 逐状态表确认 17/17 评训练行、base merged，预注册规则可套用；配对检验全不显著（p=0.55/1.0，bootstrap CI [−7.4,+17.7]）；AST 校准把 E56 的 arg_name 35.7% 改为 0.2%、ident 36.8%；E60 剂量 1:2 分裂（64 步只修好 ℓ=344 的状态）。
 - **P0-4 fresh-lead 完成（E61）**：自采样代码 ℓ paired 6/7 ≤6.91，但 fresh lead 下 0/7（7.58–71.56）；A1 的 6/315 本就是 fresh 口径，故 45× 不是同口径比较，已向外部指出。
 - **P1-3 已提交**：自采样扩到 60 状态（`--per-stratum 12`，作业 `2091654`，12h 上限）。
+- **P1-3 完成（E62）**：60 状态 → 17 条验证动作（10 状态，产出率 4.7%）；paired 代码 ℓ 8/17、fresh 3/17 ≤6.91；与 A1 fresh 6/315 同口径 OR=11.0×（p=0.0078），paired 才是 45×。扩样后效应回落。
 - 已写 `ducc_review/responses/2026-12-26b_response.md`，等外部确认。
 - 另生成 P1-2 同批 40 动作 ids（`runs/b2/s3/p1a40_ids.txt`）与 runner `scripts/b2_p1_2.slurm`（max-steps 64），待 P1-1 后跑。
 
