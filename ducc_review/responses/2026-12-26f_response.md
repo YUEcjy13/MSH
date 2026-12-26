@@ -35,13 +35,18 @@
 
 `runs/b2/s3/p0_16_grounding_table.json`：12 行（有值/有遮蔽结果的状态），字段含 `values`、`occurrences`、`types`（entity/constant）、`masked_exact`、`masked_nll`、`variant_exact`。与 E67 表一致：5/6 实体值状态遮蔽后失效，算法常数状态通过。
 
-## 3. P2-2：Mistral 换族（进行中）
+## 3. P2-2：Mistral 换族（已完成）
 
 - 模型：`model/Mistral-7B-Instruct-v0.3`（hf-mirror 下载，14GB，3 分片并行）。
 - 数据适配：AppWorld 轨迹每条都有 `user,user` 相邻且以 user 结尾，Mistral 模板要求严格交替；已写 `scripts/prep_alt_data.py` 只合并相邻 user 消息并重映射 `assistant_loss` 索引，assistant 内容不动。转换后的 `b2_warmstart_3seed_mistral.jsonl`、`per_level_repair_only_mistral.jsonl`、`a1_candidates_mistral.jsonl` 已生成。
 - `train_sft.SFTDataset` 的 `apply_chat_template(..., enable_thinking=False)` 已加 TypeError 回退（Qwen 专用参数）。
-- 作业 `2100076` 依次跑：warm-start SFT（同一批 b2 记录）→ ℓ → 17 行探针 → 40 A1 → own-lead 教师溢价。
-- **已知限制**：warm-start 数据是 4B 生成的（不是 Mistral 自己的 rollout），换族复现的是"同配方 SFT + 探针"，不是完整 warm-start 生成；若结果异常，需要补 Mistral 自己的 rollout。
+- 作业 `2100076` 完成，结果：
+
+**教师溢价 9/9，中位 5.06×**（Qwen 4B 6.0×、8B 5.99×）——**跨族复现**。逐对：4.95 / 4.07 / 15.35 / 496（低 ℓ 下溢）/ 53.8 / 4.55 / 1.63 / 5.06 / 6.99。
+
+**剂量侧不可比**：Mistral 17/17 在 8 步内记住（Qwen 13/17 at 16），A1 2 步 31/40（Qwen 0/40）、4 步 39/40（Qwen 8/40、8B 16/40）。这个速度差异**不能**当作"换族剂量更小"，因为 warm-start 数据来自 4B、tokenizer/架构不同。
+
+- **已知限制**：warm-start 数据是 4B 生成的（不是 Mistral 自己的 rollout），换族复现的是"同配方 SFT + 探针"，不是完整 warm-start 生成；剂量轴需要 Mistral 自己的 rollout。
 
 ## 4. P1-10 放弃
 
