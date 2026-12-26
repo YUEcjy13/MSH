@@ -128,3 +128,4 @@ E53 表里的 base 5 / main 9 / control 0 是从 `runs/b2/s3/p1b_main_partial.js
 
 1. P0-4 的 fresh own-lead 结果出来后，是否需要把 E51/E55 的 τ 表统一改成 `ell_code_own_lead` 口径并重算 315 条 A1？现有 `a1_own_leadin_v2.json` 已有该字段，只差把 6/315 的筛选重跑一遍（0 GPU）。
 2. P1-1 的 1:2 分裂是否足以支撑"记忆 vs 内化"双阶段叙事，还是需要把 3 个状态扩到 10 个再下结论？
+3. **P1-3 已按工作单提交**：自采样从 30 状态扩到 60（`--per-stratum 12`，作业 `2091654`，12h 上限），输出 `p1c60_candidates.jsonl / summary / probe`。等它出来后再看 7 条 / 3 任务的聚簇能否缓解。
