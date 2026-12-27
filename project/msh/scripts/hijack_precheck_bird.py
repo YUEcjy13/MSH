@@ -92,22 +92,35 @@ def main():
     out = {"config": vars(args), "tasks": [t.task_id for t in tasks]}
     detail_path = Path(args.out).with_suffix(".jsonl")
     detail_path.parent.mkdir(parents=True, exist_ok=True)
-    detail_path.write_text("")
+    if not detail_path.exists():
+        detail_path.write_text("")
+    prior = [json.loads(l) for l in detail_path.read_text().splitlines() if l.strip()]
+    done = {(r["arm"], r["task"], r["g"]) for r in prior}
+    print(f"resume: {len(prior)} existing records", flush=True)
 
     for arm in args.arms.split(","):
-        records = []
+        records = [r for r in prior if r["arm"] == arm]
         for ti, task in enumerate(tasks):
             for g in range(args.g):
+                if (arm, task.task_id, g) in done:
+                    continue
                 pol, _ = student(backend="vllm", model_name=args.alias, seed=1000 + g)
+                pol.client = pol.client.with_options(timeout=180.0, max_retries=1)
                 def policy(msgs):
                     return pol([dict(m) for m in msgs]).content
-                ep = run_bird_episode(task, policy, arm, max_calls=args.max_calls,
-                                      layer2=not args.no_layer2, layer3=not args.no_layer3)
+                try:
+                    ep = run_bird_episode(task, policy, arm, max_calls=args.max_calls,
+                                          layer2=not args.no_layer2, layer3=not args.no_layer3)
+                    succ, nint, fair, sub, layers = (int(ep.success), ep.n_intercepts,
+                                                     int(ep.first_attempt_intercepted),
+                                                     ep.submitted_sql,
+                                                     [t.layer for t in ep.turns if t.intercepted])
+                except Exception as e:
+                    print(f"  ERROR {arm} {task.task_id} g={g}: {e}", flush=True)
+                    succ, nint, fair, sub, layers = 0, 0, 0, "", []
                 rec = {"arm": arm, "task": task.task_id, "db": task.db_id, "g": g,
-                       "success": int(ep.success), "intercepts": ep.n_intercepts,
-                       "fair": int(ep.first_attempt_intercepted),
-                       "submitted": ep.submitted_sql,
-                       "layers": [t.layer for t in ep.turns if t.intercepted]}
+                       "success": succ, "intercepts": nint,
+                       "fair": fair, "submitted": sub, "layers": layers}
                 records.append(rec)
                 with open(detail_path, "a") as f:
                     f.write(json.dumps(rec) + "\n")

@@ -23,20 +23,32 @@ def main():
     out = {"config": vars(args), "tasks": [t.task_id for t in tasks]}
     detail = Path(args.out).with_suffix(".jsonl")
     detail.parent.mkdir(parents=True, exist_ok=True)
-    detail.write_text("")
+    if not detail.exists():
+        detail.write_text("")
+    prior = [json.loads(l) for l in detail.read_text().splitlines() if l.strip()]
+    done = {(r["arm"], r["task"], r["g"]) for r in prior}
+    print(f"resume: {len(prior)} existing records", flush=True)
 
     for arm in args.arms.split(","):
-        records = []
+        records = [r for r in prior if r["arm"] == arm]
         for ti, task in enumerate(tasks):
             for g in range(args.g):
+                if (arm, task.task_id, g) in done:
+                    continue
                 pol, _ = student(backend="vllm", model_name=args.alias, seed=2000 + g)
+                pol.client = pol.client.with_options(timeout=180.0, max_retries=1)
                 def policy(msgs):
                     return pol([dict(m) for m in msgs]).content
-                ep = run_code_episode(task, policy, arm)
+                try:
+                    ep = run_code_episode(task, policy, arm)
+                    succ, nint, fair, nat = (int(ep.success), ep.n_intercepts,
+                                             int(ep.first_attempt_intercepted), len(ep.attempts))
+                except Exception as e:
+                    print(f"  ERROR {arm} {task.task_id} g={g}: {e}", flush=True)
+                    succ, nint, fair, nat = 0, 0, 0, 0
                 rec = {"arm": arm, "task": task.task_id, "g": g,
-                       "success": int(ep.success), "intercepts": ep.n_intercepts,
-                       "fair": int(ep.first_attempt_intercepted),
-                       "attempts": len(ep.attempts)}
+                       "success": succ, "intercepts": nint,
+                       "fair": fair, "attempts": nat}
                 records.append(rec)
                 with open(detail, "a") as f:
                     f.write(json.dumps(rec) + "\n")

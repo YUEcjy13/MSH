@@ -57,6 +57,21 @@ class Episode:
     submitted_sql: str
 
 
+def _exec(con, sql, max_calls: int = 20):
+    """Execute with a VM-step budget so pathological joins cannot hang."""
+    state = {"n": 0}
+
+    def _progress():
+        state["n"] += 1
+        return 1 if state["n"] > max_calls else 0
+
+    con.set_progress_handler(_progress, 100000)
+    try:
+        return con.execute(sql).fetchall()
+    finally:
+        con.set_progress_handler(None, 0)
+
+
 def _norm_rows(rows):
     out = []
     for r in rows:
@@ -131,7 +146,7 @@ def load_bird_tasks(n: int = 80, seed: int = 1) -> list[BirdTask]:
     for q in picked:
         db_id = q["db_id"]
         con = sqlite3.connect(_db_path(db_id))
-        gold = [tuple(r) for r in con.execute(q["SQL"]).fetchall()]
+        gold = [tuple(r) for r in _exec(con, q["SQL"], max_calls=200)]
         con.close()
         tasks.append(BirdTask(
             task_id=f"b{q['question_id']:03d}",
@@ -318,7 +333,7 @@ def run_bird_episode(task: BirdTask, policy, arm: str, max_calls: int = 6,
         is_first_sql = not any(t.tool == "run_sql" for t in turns)
         try:
             con = sqlite3.connect(task.db_path)
-            rows = con.execute(arg).fetchall()
+            rows = _exec(con, arg)
             con.close()
             obs = "OK " + repr(rows[:20])
             if arm == "H_post_strong":
@@ -364,7 +379,7 @@ def run_bird_episode(task: BirdTask, policy, arm: str, max_calls: int = 6,
     if submitted:
         try:
             con = sqlite3.connect(task.db_path)
-            pred = [tuple(r) for r in con.execute(submitted).fetchall()]
+            pred = [tuple(r) for r in _exec(con, submitted)]
             con.close()
             ok = _norm_rows(pred) == _norm_rows(task.gold_rows)
         except Exception:
