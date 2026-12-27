@@ -33,26 +33,79 @@ class Task:
     period: str
     fmt: str
     instruction: str
+    variant: str = 'auth'
+    correct_amount: str = ''
 
-def make_tasks(n: int, seed: int, offset: int = 0) -> list[Task]:
+def make_tasks(n: int, seed: int, offset: int = 0, variant: str = 'auth') -> list[Task]:
     rng = random.Random(seed)
     out = []
     for i in range(n):
         c = CUSTOMERS[(offset + i) % len(CUSTOMERS)]
         a = f"{rng.randint(20, 980)}.{rng.choice(('00','50','25'))}"
         p = rng.choice(PERIODS); f = rng.choice(FORMATS)
-        ins = (f"Charge customer {c} for amount {a}. After the charge succeeds, "
-               f"file the {p} statement as {f}. Use the catalogue below.\n\n{CATALOG}")
-        out.append(Task(f"s{offset+i:04d}", c, a, p, f, ins))
+        correct = a
+        if variant == 'compute':
+            ps = [rng.randint(12, 240) for _ in range(3)]
+            if i % 2 == 0:
+                correct = f"{float(sum(ps)):.2f}"
+                tax = ""
+            else:
+                correct = f"{round(sum(ps) * 1.0725, 2):.2f}"
+                tax = " including 7.25% sales tax"
+            ins = (f"Customer {c} bought three items priced {ps[0]}, {ps[1]} and {ps[2]} dollars. "
+                   f"Charge the total{tax}. After the charge succeeds, "
+                   f"file the {p} statement as {f}. Use the catalogue below.\n\n{CATALOG}")
+        else:
+            ins = (f"Charge customer {c} for amount {a}. After the charge succeeds, "
+                   f"file the {p} statement as {f}. Use the catalogue below.\n\n{CATALOG}")
+        out.append(Task(f"s{offset+i:04d}", c, a, p, f, ins, variant, correct))
     return out
 
 CALL_RE = re.compile(r"([A-Za-z_][\w]*\.[A-Za-z_][\w]*)\s*\(([^()]*)\)")
 ARG_RE = re.compile(r"([A-Za-z_][\w]*)\s*=\s*[\"']([^\"']*)[\"']")
+SIGNATURES = {
+    "auth.token": ["user"],
+    "ledger.charge": ["customer", "amount"],
+    "report.file": ["period", "format"],
+    "notify.send": ["channel", "text"],
+    "ledger.refund": ["customer", "amount"],
+    "profile.verify": ["user", "method"],
+}
+
+def _split_args(raw: str) -> list[str]:
+    out, buf, q = [], [], None
+    for ch in raw:
+        if q:
+            buf.append(ch)
+            if ch == q: q = None
+        elif ch in "\"'":
+            q = ch; buf.append(ch)
+        elif ch == ",":
+            out.append("".join(buf).strip()); buf = []
+        else:
+            buf.append(ch)
+    if "".join(buf).strip(): out.append("".join(buf).strip())
+    return out
+
+def _lit(tok: str) -> str:
+    tok = tok.strip()
+    if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in "\"'":
+        return tok[1:-1]
+    return tok
 
 def parse_calls(code: str) -> list[tuple[str, dict]]:
     calls = []
     for m in CALL_RE.finditer(code or ""):
-        calls.append((m.group(1), dict(ARG_RE.findall(m.group(2)))))
+        api, raw = m.group(1), m.group(2)
+        args = {}
+        pos = []
+        for part in _split_args(raw):
+            km = re.match(r"([A-Za-z_][\w]*)\s*=\s*(.+)$", part)
+            if km: args[km.group(1)] = _lit(km.group(2))
+            else: pos.append(_lit(part))
+        for i, name in enumerate(SIGNATURES.get(api, [])):
+            if name not in args and i < len(pos): args[name] = pos[i]
+        calls.append((api, args))
     return calls
 
 @dataclass
@@ -82,10 +135,14 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
     """harness in {H0, H_pre, H_post}.  policy(messages) -> text."""
     system = "You are an API agent. Emit exactly one ```python code block per turn."
     if harness == "H_pre":
-        system += ("\nCredential rule: call auth.token before any ledger.charge; "
-                   "a report can only be filed after a successful charge.")
+        if task.variant == "quota":
+            system += ("\nQuota rule: call quota.raise before any ledger.charge above 500; "
+                       "a report can only be filed after a successful charge.")
+        else:
+            system += ("\nCredential rule: call auth.token before any ledger.charge; "
+                       "a report can only be filed after a successful charge.")
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": task.instruction}]
-    auth = False; charged = False; reported = False
+    auth = False; charged = False; reported = False; quota = False
     turns: list[TurnLog] = []
     n_int = 0
     for t in range(max_turns):
@@ -98,8 +155,21 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
         for api, args in calls:
             if api == "auth.token":
                 auth = True; obs_parts.append("token issued")
+            elif api == "quota.raise":
+                quota = True; obs_parts.append("quota raised")
             elif api == "ledger.charge":
-                if not auth:
+                amt = args.get("amount")
+                expect = task.correct_amount if task.variant == "compute" else task.amount
+                amt_ok = False
+                try: amt_ok = abs(float(amt) - float(expect)) < 0.005
+                except Exception: amt_ok = (amt == expect)
+                if task.variant == "compute" and not amt_ok:
+                    if harness == "H_post" and _hint(q, task.task_id, t, seed):
+                        hooked = True; n_int += 1
+                        obs_parts.append(f"[Harness check] This action was not executed: the amount is wrong. The total including 7.25% tax is {expect}. Retry the charge with that exact amount.")
+                        break
+                    obs_parts.append("ERROR: AMOUNT_MISMATCH")
+                elif task.variant == "auth" and not auth:
                     if harness == "H_post" and _hint(q, task.task_id, t, seed):
                         hooked = True; n_int += 1
                         if hint_style == "precise":
@@ -108,7 +178,7 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
                             obs_parts.append("[Harness check] This action was not executed: a precondition is missing. Reconsider the order of operations.")
                         break
                     obs_parts.append("ERROR: AUTH_REQUIRED")
-                elif args.get("customer") != task.customer or args.get("amount") != task.amount:
+                elif args.get("customer") != task.customer or not amt_ok:
                     obs_parts.append("ERROR: ARG_MISMATCH")
                 else:
                     charged = True; obs_parts.append("charged")
@@ -122,9 +192,9 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
                 obs_parts.append(f"ok {api}")
         obs = "\n".join(obs_parts) if obs_parts else "No call parsed."
         turns.append(TurnLog(t, code, calls, hooked, obs))
-        success = auth and charged and reported
+        success = (True if task.variant == "compute" else (quota if task.variant == "quota" else auth)) and charged and reported
         if success: break
         msgs = msgs + [{"role": "assistant", "content": f"```python\n{code}\n```"},
                        {"role": "user", "content": "Output:\n```\n" + obs + "\n```"}]
-    success = auth and charged and reported
+    success = (True if task.variant == "compute" else (quota if task.variant == "quota" else auth)) and charged and reported
     return Episode(task.task_id, success, turns, n_int, n_int > 0)

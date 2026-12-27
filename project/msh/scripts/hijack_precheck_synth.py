@@ -6,12 +6,12 @@ from msh.students import student
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument('--n',type=int,default=40); ap.add_argument('--g',type=int,default=4)
+    ap.add_argument('--n',type=int,default=40); ap.add_argument('--variant',default='auth'); ap.add_argument('--g',type=int,default=4)
     ap.add_argument('--max-turns',type=int,default=6); ap.add_argument('--seed',type=int,default=0)
     ap.add_argument('--alias',default='base')
     ap.add_argument('--out',default='runs/hijack_rl/precheck_synth.json')
     a=ap.parse_args()
-    tasks=make_tasks(a.n,seed=1)
+    tasks=make_tasks(a.n,seed=1,variant=a.variant)
     pol,_=student(backend='vllm',model_name=a.alias,seed=a.seed)
     def policy(msgs): return pol([dict(m) for m in msgs]).content
     configs=[('H0',None,None),('H_pre',None,None),
