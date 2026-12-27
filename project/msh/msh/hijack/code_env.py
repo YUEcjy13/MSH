@@ -75,11 +75,11 @@ def load_mbpp(n: int = 80, seed: int = 1) -> list[CodeTask]:
 
 def _limits():
     resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
-    resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
+    resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
     resource.setrlimit(resource.RLIMIT_NPROC, (64, 64))
 
 
-def _run_script(code: str, extra: str, imports: list, timeout: float = 12.0):
+def _run_script(code: str, extra: str, imports: list, timeout: float = 30.0):
     script = code + "\n" + "\n".join(imports) + "\n" + extra + "\n"
     with tempfile.TemporaryDirectory() as td:
         p = Path(td) / "sol.py"
@@ -92,7 +92,7 @@ def _run_script(code: str, extra: str, imports: list, timeout: float = 12.0):
                                preexec_fn=_limits)
             return r.returncode == 0, (r.stdout + "\n" + r.stderr)[-1200:]
         except subprocess.TimeoutExpired:
-            return False, "Timeout: your code did not finish within 12s."
+            return False, "Timeout: your code did not finish within 30s."
         except Exception as e:
             return False, f"Runner error: {e}"
 
@@ -161,7 +161,7 @@ def run_code_episode(task: CodeTask, policy, arm: str, max_attempts: int = 4) ->
         code = _extract_code(text)
         gate_pass, fb = _run_script(code, _explain_asserts(task.public), task.imports)
         attempts.append(Attempt(turn, code, gate_pass, fb))
-        if not gate_pass:
+        if not gate_pass and arm in ("H_post_weak", "H_post_strong"):
             n_int += 1
             if turn == 0:
                 first_int = True

@@ -2682,3 +2682,26 @@ Mann-Whitney 单侧（成功 < 失败）**p=0.759** ⇒ **ℓ 不预测轨迹脆
 - **未启动 Phase 0**。下一步需外部裁定：改 G0′ 口径 / 加长 schema 使 H_pre 降至 0.5–0.7 且错误反馈带来 p_rescue 提升 / 切候选 3 `public_test_codegen`。详见 `ducc_review/responses/2026-12-27g_step0d_response.md`。
 
 证据路径：`project/msh/runs/hijack_rl/precheck_sql_pilot{9,10,11}.json`。
+
+---
+
+## E89 v3.1 真实轨道 A（BIRD-SQL）Step-0：强拦截器显著负向，No-Go
+
+按 v3.1 手册，BIRD Mini-Dev 抽取 N=80 题 × G=4 = 320 条轨迹/臂，Qwen3-4B-Instruct-2507，temperature=1.0，四档：H0 / H_pre（通用 SQL 规范）/ H_post_weak（原生报错 + 免费重试）/ H_post_strong（三层拦截：EXPLAIN 语法与列名、非空全 NULL、显式约束；layer3 可关）。执行准确率按结果多重集比较；逐轨迹落盘 `runs/hijack_rl/precheck_bird_n80g4.jsonl`。
+
+| 臂 | R | 有效混合组 | q_err | p_rescue (95% CI) | p_clean (95% CI) | Δ (95% CI) | C_hijack | FAIR |
+|---|---:|---:|---:|---|---|---|---:|---:|
+| H0 | 0.281 | 26.3% | — | — | — | — | — | — |
+| H_pre | **0.359** | 31.3% | — | — | — | — | — | — |
+| H_post_weak | 0.259 | 31.3% | 15.0% | 0.083 [0.033, 0.196] | 0.290 [0.240, 0.347] | **−0.207 [−0.283, −0.084]** | +0.0035 | 14.1% |
+| H_post_strong | 0.294 | 28.8% | 28.4% | 0.165 [0.103, 0.254] | 0.345 [0.286, 0.409] | **−0.180 [−0.269, −0.073]** | **−0.0326** | 25.0% |
+
+- **三条 Go 条件全部不满足**：`p_rescue < p_clean` 且 Δ 的 95% CI 全在 0 以下；`C_hijack < 0`；有效混合组 28.8% < 35%。
+- `R(H_post_strong)=0.294 < R(H_pre)=0.359`，连“推理期更强”也不成立；weak 臂 R 反而低于 H0。
+- 机制：被拦截的 rollout 集中在本身更难的题（H0 下按库统计：superhero 0.75、codebase_community 0.03），救援只修语法/列名这一维，剩余语义维仍错；即“独立双错”在选择效应下的再现。
+- 诊断层早期还会帮倒忙：`how many → COUNT` 规则把合法的 BIRD 解引向 `COUNT(*)=0`；已移除，并把空集改为提示而非拦截。
+- 工程侧修掉一个会挂死作业的问题：模型生成的笛卡尔 SQL 在 BIRD 大库上无限执行；现加 SQLite VM 步数上限（约 2M 步）中断。
+
+**结论：轨道 A No-Go。未启动任何 RL 训练。**
+
+证据：`project/msh/runs/hijack_rl/precheck_bird_n80g4.{json,jsonl}`。

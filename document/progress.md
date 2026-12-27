@@ -473,6 +473,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-28（Track A BIRD-SQL Step-0 完成：No-Go）
+
+- BIRD N=80×G4 四档跑完（`precheck_bird_n80g4.json`）：H0 0.281、H_pre 0.359、weak 0.259、strong 0.294。
+- strong 臂 `p_rescue=0.165 < p_clean=0.345`，Δ=−18.0pp（95% CI [−0.269, −0.073]），`C_hijack=−0.033`，mixed 28.8% <35% ⇒ **三条 Go 条件全不满足，Track A No-Go**。
+- 机制：被拦截错误集中在更难的题（选择效应），钩子只修语法/列名，剩余语义维仍错。
+- 工程修复：移除误导性的 `how many→COUNT` 规则；空集改为提示；给 SQLite 加 VM 步数上限（防笛卡尔查询挂死作业）；预检支持按 `(arm,task,g)` 断点续跑。
+- Track B（MBPP+）首轮因 A6000 CPU 争用导致隐藏测试 12s 超时，全臂数据作废；已把子进程超时放宽到 30s/CPU 25s，正在 V100/A6000 重跑。
+- 未启动任何 RL 训练；H100 `gpuB` 仍全部被占，GitHub 仍被墙（Open-CLEANER/TACA 未 clone）。
+
 ### 2026-12-27（功劳劫持：v4 停止；候选 1 SQL 沙盒打通并校准出结构性上限）
 
 - 按 `ducc_review/work_order_2026-12-27f_URGENT_v4_stop.md` 停掉合成 v4（compute2，作业 2108577/2108578）：独立双错结构下 p_rescue ≤ p_clean，数学上不可能过 G0′。
