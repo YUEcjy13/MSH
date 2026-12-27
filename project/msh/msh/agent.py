@@ -221,6 +221,7 @@ class ReactCodeAgent:
                     # takes its place.  The step still costs a step on purpose.
                     out = blocked
                     traj.meta["before_action_blocks"] = traj.meta.get("before_action_blocks", 0) + 1
+                    traj.meta.setdefault("before_action_steps", []).append(len(traj.steps))
                 else:
                     out = world.execute(code) if code else "No code was provided. Write the next step as a ```python code block."
                     if self.obs_hook is not None:
@@ -241,6 +242,10 @@ class ReactCodeAgent:
         if hook is not None and hasattr(hook, "counts"):
             traj.meta["hook_counts"] = dict(getattr(hook, "counts", {}) or {})
             traj.meta["hook_fired"] = dict(getattr(hook, "fired", {}) or {})
+        bh = self.before_action_hook
+        if bh is not None and hasattr(bh, "stats"):
+            traj.meta["before_action"] = bh.stats()
+            traj.meta["before_action_fired"] = dict(getattr(bh, "fired", {}) or {})
         if not keep_outputs:
             shutil.rmtree(DATA_ROOT / "experiments" / "outputs" / exp, ignore_errors=True)
         return traj
