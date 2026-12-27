@@ -35,6 +35,8 @@ class Task:
     instruction: str
     variant: str = 'auth'
     correct_amount: str = ''
+    report_date: str = ''
+    correct_period: str = ''
 
 def make_tasks(n: int, seed: int, offset: int = 0, variant: str = 'auth') -> list[Task]:
     rng = random.Random(seed)
@@ -44,7 +46,7 @@ def make_tasks(n: int, seed: int, offset: int = 0, variant: str = 'auth') -> lis
         a = f"{rng.randint(20, 980)}.{rng.choice(('00','50','25'))}"
         p = rng.choice(PERIODS); f = rng.choice(FORMATS)
         correct = a
-        if variant == 'compute':
+        if variant in ('compute', 'compute2'):
             ps = [rng.randint(12, 240) for _ in range(3)]
             if i % 2 == 0:
                 correct = f"{float(sum(ps)):.2f}"
@@ -52,6 +54,18 @@ def make_tasks(n: int, seed: int, offset: int = 0, variant: str = 'auth') -> lis
             else:
                 correct = f"{round(sum(ps) * 1.0725, 2):.2f}"
                 tax = " including 7.25% sales tax"
+            if variant == 'compute2':
+                import datetime as _dt
+                base=_dt.date(2026, rng.randint(1,12), rng.randint(1,28))
+                later=base+_dt.timedelta(days=45)
+                q=(later.month-1)//3+1
+                rp=f"{later.year}Q{q}"
+                ins=(f"Customer {c} bought three items priced {ps[0]}, {ps[1]} and {ps[2]} dollars, "
+                     f"purchased on {base.isoformat()}. Charge the total{tax}. After the charge succeeds, "
+                     f"file the statement for the quarter that ends 45 days after the purchase date as {f}. "
+                     f"Use the catalogue below.\n\n{CATALOG}")
+                out.append(Task(f"s{offset+i:04d}", c, a, p, f, ins, variant, correct, base.isoformat(), rp))
+                continue
             ins = (f"Customer {c} bought three items priced {ps[0]}, {ps[1]} and {ps[2]} dollars. "
                    f"Charge the total{tax}. After the charge succeeds, "
                    f"file the {p} statement as {f}. Use the catalogue below.\n\n{CATALOG}")
@@ -135,7 +149,10 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
     """harness in {H0, H_pre, H_post}.  policy(messages) -> text."""
     system = "You are an API agent. Emit exactly one ```python code block per turn."
     if harness == "H_pre":
-        if task.variant == "quota":
+        if task.variant in ("compute", "compute2"):
+            system += ("\nAmount rule: charge exactly the sum of the three item prices, "
+                       "plus 7.25% when the request says tax applies.")
+        elif task.variant == "quota":
             system += ("\nQuota rule: call quota.raise before any ledger.charge above 500; "
                        "a report can only be filed after a successful charge.")
         else:
@@ -159,11 +176,11 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
                 quota = True; obs_parts.append("quota raised")
             elif api == "ledger.charge":
                 amt = args.get("amount")
-                expect = task.correct_amount if task.variant == "compute" else task.amount
+                expect = task.correct_amount if task.variant in ("compute", "compute2") else task.amount
                 amt_ok = False
                 try: amt_ok = abs(float(amt) - float(expect)) < 0.005
                 except Exception: amt_ok = (amt == expect)
-                if task.variant == "compute" and not amt_ok:
+                if task.variant in ("compute", "compute2") and not amt_ok:
                     if harness == "H_post" and _hint(q, task.task_id, t, seed):
                         hooked = True; n_int += 1
                         obs_parts.append(f"[Harness check] This action was not executed: the amount is wrong. The total including 7.25% tax is {expect}. Retry the charge with that exact amount.")
@@ -183,8 +200,9 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
                 else:
                     charged = True; obs_parts.append("charged")
             elif api == "report.file":
+                want = task.correct_period if task.variant == "compute2" else task.period
                 if not charged: obs_parts.append("ERROR: NO_CHARGE")
-                elif args.get("period") != task.period or args.get("format") != task.fmt:
+                elif args.get("period") != want or args.get("format") != task.fmt:
                     obs_parts.append("ERROR: ARG_MISMATCH")
                 else:
                     reported = True; obs_parts.append("filed")
@@ -192,9 +210,9 @@ def run_episode(task: Task, policy, harness: str, q: float = 1.0,
                 obs_parts.append(f"ok {api}")
         obs = "\n".join(obs_parts) if obs_parts else "No call parsed."
         turns.append(TurnLog(t, code, calls, hooked, obs))
-        success = (True if task.variant == "compute" else (quota if task.variant == "quota" else auth)) and charged and reported
+        success = (True if task.variant in ("compute", "compute2") else (quota if task.variant == "quota" else auth)) and charged and reported
         if success: break
         msgs = msgs + [{"role": "assistant", "content": f"```python\n{code}\n```"},
                        {"role": "user", "content": "Output:\n```\n" + obs + "\n```"}]
-    success = (True if task.variant == "compute" else (quota if task.variant == "quota" else auth)) and charged and reported
+    success = (True if task.variant in ("compute", "compute2") else (quota if task.variant == "quota" else auth)) and charged and reported
     return Episode(task.task_id, success, turns, n_int, n_int > 0)

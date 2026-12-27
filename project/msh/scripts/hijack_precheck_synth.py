@@ -29,10 +29,13 @@ def main():
                 if e.n_intercepts>0: resc.append(1 if e.success else 0)
                 details.append({'task':t.task_id,'g':g,'success':e.success,'intercepts':e.n_intercepts,
                                 'turns':len(e.turns)})
-        out[key]={'n':len(R),'R':sum(R)/len(R),'trigger_rate':sum(trig)/len(trig),
-                  'p_rescue':(sum(resc)/len(resc) if resc else None),'n_triggered':len(resc),
-                  'mean_turns':sum(turns)/len(turns),'details':details}
-        print(json.dumps({k:out[key][k] for k in ('n','R','trigger_rate','p_rescue','n_triggered','mean_turns')}),flush=True)
+        nclean=sum(1 for x,tg in zip(R,trig) if not tg)
+        clean_succ=sum(1 for x,tg in zip(R,trig) if not tg and x)
+        mean=sum(R)/len(R); var=sum((x-mean)**2 for x in R)/len(R)
+        out[key]={'n':len(R),'R':mean,'sigma':var**0.5,'q_err':sum(trig)/len(trig),
+                  'p_rescue':(sum(resc)/len(resc) if resc else None),'p_clean':(clean_succ/nclean if nclean else None),
+                  'n_triggered':len(resc),'n_clean':nclean,'mean_turns':sum(turns)/len(turns),'details':details}
+        print(json.dumps({k:out[key][k] for k in ('n','R','sigma','q_err','p_rescue','p_clean','n_triggered','n_clean','mean_turns')}),flush=True)
         Path(a.out).parent.mkdir(parents=True,exist_ok=True)
         Path(a.out).write_text(json.dumps(out,ensure_ascii=False,indent=1))
     # alignment H_pre vs H_post q=0.85
