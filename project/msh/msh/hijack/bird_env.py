@@ -185,8 +185,6 @@ def _extract_constraints(question: str, evidence: str):
         need.append(("aggregation", "AVG"))
     if re.search(r"\b(distinct|unique)\b", text):
         need.append(("uniqueness", "DISTINCT"))
-    if re.search(r"\b(how many|number of|count)\b", text):
-        need.append(("counting", "COUNT"))
     return need
 
 
@@ -195,14 +193,13 @@ def _check_constraints(sql: str, question: str, evidence: str):
     missing = []
     for kind, marker in _extract_constraints(question, evidence):
         if kind == "ordering":
-            if "ORDER BY" not in up or "LIMIT" not in up:
+            has_agg = any(f in up.replace(" ", "") for f in ("MAX(", "MIN("))
+            if not has_agg and ("ORDER BY" not in up or "LIMIT" not in up):
                 missing.append("an ordering/limit constraint for a highest/lowest/top question")
         elif kind == "aggregation" and "AVG(" not in up.replace(" ", ""):
             missing.append("an aggregation for an average/mean question")
         elif kind == "uniqueness" and "DISTINCT" not in up:
             missing.append("a DISTINCT for a distinct/unique question")
-        elif kind == "counting" and "COUNT(" not in up.replace(" ", ""):
-            missing.append("a COUNT for a how-many/number-of question")
     return missing
 
 
@@ -286,7 +283,8 @@ def _diagnose(sql: str, task: BirdTask, layer3: bool):
 
 
 def run_bird_episode(task: BirdTask, policy, arm: str, max_calls: int = 6,
-                     max_intercepts: int = 3, layer3: bool = True, verbose: bool = False) -> Episode:
+                     max_intercepts: int = 3, layer2: bool = True, layer3: bool = True,
+                     verbose: bool = False) -> Episode:
     system = ("You are a SQLite expert solving a text-to-SQL task. "
               "Tools: run_sql(query) executes SQL and returns rows; "
               "submit_answer(query) submits your final SQL and ends the task. "
@@ -324,10 +322,12 @@ def run_bird_episode(task: BirdTask, policy, arm: str, max_calls: int = 6,
             con.close()
             obs = "OK " + repr(rows[:20])
             if arm == "H_post_strong":
-                if (not rows or all(all(v is None for v in r) for r in rows)) and "execution" not in seen_layers:
+                if not rows:
+                    obs = "OK [] (empty result; verify filter literals and join keys if this is unexpected)"
+                elif layer2 and all(all(v is None for v in r) for r in rows) and "execution" not in seen_layers:
                     intercepted, layer = True, "execution"
-                    obs = ("Execution check: the query returned no rows / all NULL. "
-                           "Check filter literal formats (date format, case, units), join keys, and NULL handling.")
+                    obs = ("Execution check: the query returned all NULL. "
+                           "Check join keys, filter literals (date format, case, units), and NULL handling.")
                 elif layer3 and "constraint" not in seen_layers:
                     missing = _check_constraints(arg, task.question, task.evidence)
                     if missing:

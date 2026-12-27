@@ -83,6 +83,8 @@ def main():
     ap.add_argument("--out", default="runs/hijack_rl/precheck_bird.json")
     ap.add_argument("--max-calls", type=int, default=6)
     ap.add_argument("--no-layer3", action="store_true")
+    ap.add_argument("--no-layer2", action="store_true")
+    ap.add_argument("--arms", default="H0,H_pre,H_post_weak,H_post_strong")
     args = ap.parse_args()
 
     tasks = load_bird_tasks(args.n, seed=1)
@@ -92,7 +94,7 @@ def main():
     detail_path.parent.mkdir(parents=True, exist_ok=True)
     detail_path.write_text("")
 
-    for arm in ["H0", "H_pre", "H_post_weak", "H_post_strong"]:
+    for arm in args.arms.split(","):
         records = []
         for ti, task in enumerate(tasks):
             for g in range(args.g):
@@ -100,7 +102,7 @@ def main():
                 def policy(msgs):
                     return pol([dict(m) for m in msgs]).content
                 ep = run_bird_episode(task, policy, arm, max_calls=args.max_calls,
-                                      layer3=not args.no_layer3)
+                                      layer2=not args.no_layer2, layer3=not args.no_layer3)
                 rec = {"arm": arm, "task": task.task_id, "db": task.db_id, "g": g,
                        "success": int(ep.success), "intercepts": ep.n_intercepts,
                        "fair": int(ep.first_attempt_intercepted),
