@@ -463,6 +463,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-27（功劳劫持：v4 停止；候选 1 SQL 沙盒打通并校准出结构性上限）
+
+- 按 `ducc_review/work_order_2026-12-27f_URGENT_v4_stop.md` 停掉合成 v4（compute2，作业 2108577/2108578）：独立双错结构下 p_rescue ≤ p_clean，数学上不可能过 G0′。
+- 实现候选 1 `schema_sql_sandbox`（`project/msh/msh/hijack/sql_env.py`）：SQLite 四表、`run_sql`/`describe_tables`/`submit_answer`、单决策点三路互斥、H_pre/H_post 规则文本逐字一致、q 旋钮、逐轨迹落盘。
+- 修通三处链路问题：位置参数与三引号解析、free-retry 死循环（上限 2 次）、钩子吞掉原始 SQLite 错误导致模型重复 `EXTRACT`。
+- 三组 n=10 Step-0 校准（E88）：纯单表 H_pre=1.00（触顶）；纯退款 H_pre=0、p_rescue≤0.25（静默语义错救不了）；混合 50/50 H_pre=0.60、H_post q0.85=0.50、q_err=1.00、p_clean=0。
+- 结论：候选 1 在现有 G0′（H_post 只回放 H_pre 的 schema）下 A 档不可达——H_pre 已含全部隐藏信息，q<1 时 R(H_post) ≤ H_pre。H0=0 是 5 次调用预算所致，非协议失败。
+- 已写 `ducc_review/responses/2026-12-27g_step0d_response.md`，请外部裁定：改 G0′ 口径 / 加长 schema / 切候选 3。**未启动 Phase 0 训练。**
+
 ### 2026-12-26（P1-b / P1-1 两个独立错误；P0 批结果入 E53/E54）
 
 - **P0 批完成并记录**：P0-1 真实 `msh_s100` 在 33 条上精确发射 4/33（L0 2/2、L2 2/7、L4 0/17，θ0 1/33）→ E54；P0-2 逐状态整数 base 5/68、main 9/68、control 0/68 → E53；P0-3 确认 `p1a_mixed.py` 逐行 `opt.step()`、无 grad_accum，E52 的 40/80/160/320 总步数口径正确。

@@ -2648,3 +2648,37 @@ Mann-Whitney 单侧（成功 < 失败）**p=0.759** ⇒ **ℓ 不预测轨迹脆
 3. 若两者都难调，备选是把 AppWorld 4B phone auth 作为**左区真实对照点**跑短程，而右区仍用合成 compute（需先解决饱和/对齐）。
 
 **未做任何 Phase 0 RL 训练。** 数据集（MATH train L3–5 8890、MATH500 500、AMC23 40）已就绪。
+
+---
+
+## E88 候选 1 SQL 沙盒：三组 Step-0 校准与结构性上限
+
+按 `work_order_2026-12-27f_URGENT_v4_stop.md` 停掉 v4（compute2）后，实现并校准候选 1 `schema_sql_sandbox`（`msh/hijack/sql_env.py`）。全部为 n=10、G=1 的预检，**未启动 RL**。
+
+### 环境
+
+- SQLite 四表：`users(usr_ref_id, full_name, signup_date)`、`orders(ord_id, usr_ref_id, net_cents, stat_cd∈{CMP,PND,CNL}, created_at)`、`refunds(ord_id, amt_cents, stat_cd)`、`items(...)`；金额以分为单位，题面不给 schema。
+- 工具 `describe_tables()`（消耗 1 次）、`run_sql(query)`、`submit_answer(value)`；预算 5 次。
+- H_pre：系统提示逐字含 schema；H_post：仅被钩子判为 caught 的错误按 q 触发，钩子返回“原始 SQLite 错误 + 同一段 schema”，前 2 次拦截免费。
+- 三路互斥：正确 SQL（不触发）/ 列名或语法错（触发）/ 语义错（静默，不触发）。
+
+### 结果
+
+| 任务集 | H0 R | H_pre R | H_post q0.2 | H_post q0.85 | H_post q1.0 | 判定 |
+|---|---:|---:|---|---|---|---|
+| 纯单表（pilot9） | 0.00 | **1.00** | R=0.30，q_err=0.40，p_rescue=0.75，p_clean=0 | R=0.90，q_err=1.00，p_rescue=0.90 | R=1.00，p_rescue=1.00 | H_pre 触顶，违反 ≤0.70 |
+| 纯退款扣减（pilot10） | 0.00 | 0.00 | R=0.10，q_err=0.40，p_rescue=0.25 | R=0.10，q_err=1.00，p_rescue=0.10 | R=0.00，p_rescue=0.00 | 静默语义错，钩子救不了 |
+| 混合 50/50（pilot11） | 0.00 | **0.60** | R=0.00，q_err=0.50，p_rescue=0.00 | R=0.50，q_err=1.00，p_rescue=0.50，p_clean 无样本 | R=0.50，p_rescue=0.50 | A 档差 10pp，B 档差 7pp |
+
+混合集逐题：5 道单表题在 H_post q0.85 下全部 int=1 且全部救回；5 道退款题 int=2–5、全部失败（H_pre 仅 1/5 侥幸）。
+
+### 结论
+
+- **协议与三路结构已打通**：`usr_ref_id` 去歧义后 H_pre 从 0 恢复到 0.60；钩子回放原始错误后单表题一次修复。
+- **结构性上限**：H_pre 已含全部隐藏信息（schema），钩子只多给错误文本；q<1 时
+  R(H_post) ≈ q·p_rescue + (1−q)·p_clean ≤ p_rescue ≈ H_pre，
+  因此 A 档 `R(H_post) ≥ R(H_pre)` 在现有 G0′ 定义下不可达。实测 q0.85 为 0.50 < 0.60。
+- H0=0 是 5 次调用预算导致（无 schema 时第 4 次才 describe、第 5 次才查对，已无调用提交），不是协议失败。
+- **未启动 Phase 0**。下一步需外部裁定：改 G0′ 口径 / 加长 schema 使 H_pre 降至 0.5–0.7 且错误反馈带来 p_rescue 提升 / 切候选 3 `public_test_codegen`。详见 `ducc_review/responses/2026-12-27g_step0d_response.md`。
+
+证据路径：`project/msh/runs/hijack_rl/precheck_sql_pilot{9,10,11}.json`。

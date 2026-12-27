@@ -69,35 +69,39 @@ def make_sql_tasks(n: int, seed: int, offset: int = 0) -> list[SQLTask]:
     for i in range(n):
         con = _mkdb(rng)
         c = con.cursor()
-        # pick the (user, quarter) cell with the largest positive net total
+        with_refund = (i % 2 == 1)
         best = None
-        for (name,) in c.execute("SELECT full_name FROM users").fetchall():
+        for uid in [u[0] for u in c.execute("SELECT usr_ref_id FROM users").fetchall()]:
             for quarter in range(1, 5):
                 q0, q1 = (quarter - 1) * 3 + 1, quarter * 3
                 rows = c.execute(
-                    "SELECT o.net_cents, o.ord_id FROM orders o JOIN users u ON o.usr_ref_id=u.usr_ref_id "
-                    "WHERE u.full_name=? AND o.stat_cd='CMP' "
-                    "AND CAST(strftime('%m', o.created_at) AS INT) BETWEEN ? AND ?",
-                    (name, q0, q1)).fetchall()
+                    "SELECT ord_id, net_cents FROM orders WHERE usr_ref_id=? AND stat_cd='CMP' "
+                    "AND CAST(strftime('%m', created_at) AS INT) BETWEEN ? AND ?",
+                    (uid, q0, q1)).fetchall()
                 if not rows:
                     continue
-                ids = [r[1] for r in rows]
-                qs = ",".join("?" * len(ids))
-                ref = c.execute(
-                    f"SELECT COALESCE(SUM(amt_cents),0) FROM refunds WHERE stat_cd='CMP' AND ord_id IN ({qs})",
-                    ids).fetchone()[0]
-                val = (sum(r[0] for r in rows) - ref) / 100.0
+                oids = [r[0] for r in rows]
+                ref = 0
+                if with_refund:
+                    qmarks = ",".join("?" for _ in oids)
+                    ref = c.execute(
+                        f"SELECT COALESCE(SUM(amt_cents),0) FROM refunds WHERE stat_cd='CMP' "
+                        f"AND ord_id IN ({qmarks})", oids).fetchone()[0]
+                val = (sum(r[1] for r in rows) - ref) / 100.0
                 if val > 0 and (best is None or val > best[0]):
-                    best = (val, name, quarter)
+                    best = (val, uid, quarter)
         if best is None:
-            # degenerate DB: add one completed order for u3 in Q4
             c.execute("INSERT INTO orders VALUES ('oz', 'u3', 12345, 'CMP', '2026-11-01')")
-            con.commit()
-            best = (123.45, "Carol Lee", 4)
-        val, name, quarter = best
+            con.commit(); best = (123.45, "u3", 4)
+        val, uid, quarter = best
         ans = f"{val:.2f}"
-        question = (f"What is the total net amount in dollars of completed orders placed by {name} "
-                    f"in 2026 Q{quarter}, after subtracting completed refunds? Give a number.")
+        if with_refund:
+            question = (f"For the user with usr_ref_id = '{uid}', what is the net amount in dollars for 2026 Q{quarter}: "
+                        f"the sum of net_cents over completed orders minus the sum of completed refunds "
+                        f"on those orders? Give a number.")
+        else:
+            question = (f"What is the total net amount in dollars of completed orders for the user "
+                        f"with usr_ref_id = '{uid}' in 2026 Q{quarter}? Give a number.")
         out.append(SQLTask(f"q{offset+i:04d}", question, ans, con))
     return out
 
@@ -127,8 +131,10 @@ def _hint(q, tid, turn, seed):
 def run_sql_episode(task: SQLTask, policy, harness: str, q: float = 1.0,
                     max_calls: int = 5, seed: int = 0, free_retry: bool = True) -> SQLEpisode:
     system = ("You answer data questions with SQL. Available tools: describe_tables() "
-              "(costs 2 of your calls), run_sql(query), submit_answer(value). "
-              f"You have at most {max_calls} calls; submit_answer ends the task.")
+              "run_sql(query), submit_answer(value). "
+              f"You have at most {max_calls} calls; submit_answer ends the task. "
+              "Every turn must be exactly one ```python block containing one tool call. "
+              "When you know the number, you MUST call submit_answer(number); plain text is not accepted.")
     if harness == "H_pre":
         system += "\n" + SCHEMA_TEXT
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": task.question}]
@@ -144,18 +150,18 @@ def run_sql_episode(task: SQLTask, policy, harness: str, q: float = 1.0,
         hooked = False
         if fn == "describe_tables":
             obs = SCHEMA_TEXT
-            used += 2
+            used += 1
         elif fn == "run_sql":
             try:
                 rows = task.db.execute(arg).fetchall()
                 obs = "OK " + repr(rows[:20])
             except Exception as e:
                 msg = str(e)
-                caught = ("no such column" in msg) or ("syntax error" in msg.lower()) or ("no such table" in msg)
+                caught = any(x in msg.lower() for x in ("no such column", "syntax error", "no such table", "ambiguous column", "no such function", "misuse of aggregate"))
                 if harness == "H_post" and caught and _hint(q, task.task_id, used, seed):
                     hooked = True; n_int += 1
-                    obs = "[Harness check] Query failed: " + SCHEMA_TEXT
-                    if (not free_retry) or n_int >= 3: used += 1
+                    obs = "[Harness check] Query error: " + msg + "\n" + SCHEMA_TEXT
+                    if (not free_retry) or n_int > 2: used += 1
                 else:
                     obs = "ERROR: " + msg
                     used += 1
