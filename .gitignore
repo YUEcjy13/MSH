@@ -21,6 +21,11 @@ extension/appworld-dev/root/data/
 extension/appworld-dev/root/data/tasks/
 paper/
 code/
+# Cloned reference repos (Open-CLEANER, TACA, veRL, ...). Read-only, never uploaded.
+third_party/
+# Benchmark databases and raw download caches (BIRD DBs, KodCode dumps, ...)
+downloads/
+data_cache/
 
 # Large documents and binaries
 document/*.pdf
