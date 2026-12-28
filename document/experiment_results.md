@@ -2725,3 +2725,47 @@ MBPP+ 378 题抽 N=80 × G=4（320 轨迹/臂），Qwen3-4B-Instruct-2507，temp
 - 工程记录：A6000 上隐藏测试子进程在节点争用下系统性超时（同代码在 V100 可复现 H0=0.57、weak p_clean=1.0）；最终 Track B 全部改在 V100 单一节点完成。**未启动任何 RL 训练。**
 
 证据：`project/msh/runs/hijack_rl/precheck_code_n80g4.{json,jsonl}`。
+
+---
+
+## E91 Step 1 组内配对重算：BIRD 欠功效、MBPP+ 硬 No-Go
+
+按 `work_order_2026-12-28.md` §2，用 `scripts/hijack_within_group.py` 对 E89/E90 的逐轨迹日志做组内重算。有效 n = 同时有触发样本与 clean 样本的混合组数。
+
+| 臂 | 池化 Δ | 混合组 | 有信息组 | 组内 Δ (cluster bootstrap 95% CI) | 符号 (pos/neg) | 组内 C_hijack |
+|---|---:|---:|---:|---|---|---:|
+| BIRD weak | −0.207 | 25 | 5 | 0.000 [−0.733, 0.733] | 2/3, p=1.0 | −0.213 |
+| BIRD strong | −0.180 | 23 | **4** | **+0.042 [−0.667, 0.750]** | 2/2, p=1.0 | +0.019 |
+| MBPP+ weak | −0.672 | 17 | 9 | −0.907 [−1.000, −0.778] | 0/9, p=0.0039 | −1.754 |
+| MBPP+ strong | −0.617 | 16 | **7** | **−0.929 [−1.000, −0.786]** | 0/7, p=0.0156 | **−1.826** |
+
+- **BIRD 不能判 No-Go**：只有 4 个有信息组，组内 Δ 的 CI 横跨 0；正确表述是“G=4、N=80 下欠功效”。
+- **MBPP+ 硬 No-Go 成立**：7/7 组负向，符号检验 p=0.0156，效应量极大。
+- 池化缺口主要是难度混淆（BIRD confound_share≈1.2；MBPP+ 为负，说明其负值不是难度造成的）。
+
+证据：`runs/hijack_rl/within_{bird,code}.json`；回复 `ducc_review/responses/2026-12-28b_step1_response.md`。
+
+## E92 Step 2 Positive Control：STOP_LOSS
+
+环境 `policy_router_guard`（正确取整 / 未取整被拦截并 80% 修复 / 漏手续费静默），N=40×G=8 的 Step-0 三项全过：
+
+| 量 | 实测 | 门槛 |
+|---|---:|---:|
+| 组内 C_hijack | +0.265 | > +0.15 |
+| 组内 p_rescue−p_clean | +0.583 [0.435, 0.713] | ≥ +20pp |
+| 有信息组 | 26（25/26 为正） | ≥ 25 |
+
+训练：3 臂 × 3 seed × 50 步，miggpuB 同硬件，全臂 kl=0。
+
+| 臂 | FAIR 首→末 | R_bare 首→末 | ΔFAIR | ΔR_bare |
+|---|---|---|---:|---:|
+| Vanilla | 0.41–0.86 → 0.00 | 0.14–0.59 → 1.00 | −0.571 | +0.571 |
+| RGA-Zero | 0.43–0.85 → 0.00 | 0.15–0.58 → 1.00 | −0.571 | +0.571 |
+| RGA-Mask | 0.43–0.75 → 0.00 | 0.25–0.58 → 1.00 | −0.537 | +0.537 |
+
+- **0/3 seed 出现 FAIR 上升**，三个臂 FAIR 都在 10–20 步内归零，R_bare 全部升到 1.00。
+- 按预注册止损线（Vanilla FAIR 不升且 R_bare 上升）⇒ **STOP_LOSS**。
+- 归因：good 路线（`round(expr,2)`）对 4B 太容易学，GRPO 直接学它，而不是利用 0.8 的救援；劫持需要“可达的 good 成功率 < p_rescue”。Step-0 只保证了初始 C>0，没有保证优化后仍满足该不等式。
+- 未启动 BIRD/MBPP+ Phase 1–3。若外部要再试，唯一有信息量的是“hard-good”控制（正确目标不可从 prompt 推导，使 p_good 长期 <0.8），需批准后再跑。
+
+证据：`runs/hijack_rl/precheck_router.json`、`within_router.json`、`grpo_{vanilla,rga_zero,rga_mask}_s{0,1,2}.json`；回复 `ducc_review/responses/2026-12-28c_step2_response.md`。

@@ -480,6 +480,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 核实两处 provenance：AppWorld 1.2% = E27（作业 2051290，1/85）；MATH 23.5% = E87（4/17，n=20 G=1，原记录已注明欠功效，**不能当硬证据**）。
 - Step 2：实现 `policy_router_guard`（正确 / 未取整被 validator 拦截并 80% 修复 / 漏手续费静默错）。Step-0（N=40×G=8）合格：**C_hijack=+0.265、组内 Δ=+0.583（CI [0.435,0.713]）、有信息组 26**，25/26 组为正（p≈8e-7）。
 - 已提交 3 臂 × 3 seed × 50 步的 GRPO（vanilla / RGA-Zero / RGA-Mask，全部 kl=0），运行在 `miggpuB`（H100 MIG 3g.40gb）。修复了 trl 安装把 transformers 升到 5.x 导致 vLLM tokenizer 崩溃的问题（回退 4.57.6）。
+- **Step 2 完成，STOP_LOSS**：3 臂 × 3 seed × 50 步全部跑完。Vanilla/RGA-Zero/RGA-Mask 的 FAIR 都从 0.41–0.86 在 10–20 步内塌到 0，R_bare 全部升到 1.00；0/3 seed 出现 FAIR 上升。按预注册止损线判定 **STOP_LOSS**，未启动 BIRD/MBPP+ Phase 1–3。
+- 归因：good 路线（按两位小数取整）对 4B 太容易学，GRPO 直接学会它而不是利用 0.8 的救援；Step-0 的 C>0.15 只保证初始有正信用，不保证优化后仍满足 p_good < p_rescue。
 - BIRD/MBPP+ 的 Phase 1 仍未启动，未用 H100 整卡。
 
 ### 2026-12-28（Track A BIRD-SQL Step-0 完成：No-Go）
