@@ -93,6 +93,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--eval-every", type=int, default=10)
     ap.add_argument("--eval-n", type=int, default=40)
+    ap.add_argument("--correct-cap", type=int, default=0,
+                    help="max successful rollouts per step that contribute to the gradient (0=off)")
+    ap.add_argument("--no-hook", action="store_true",
+                    help="train without the reactive rescue (Arm 0)")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -118,7 +122,8 @@ def main():
         texts = rollout(model, tok, batch, args.g, seed=args.seed * 10000 + step)
         rewards, intercepted = [], []
         for (t, text) in zip([t for t in batch for _ in range(args.g)], texts):
-            rew, hit, route, _ = router_reward(t, text, "train_vanilla", p_rescue=args.p_rescue)
+            arm_reward = "H0" if args.no_hook else "train_vanilla"
+            rew, hit, route, _ = router_reward(t, text, arm_reward, p_rescue=args.p_rescue)
             rewards.append(rew)
             intercepted.append(hit)
         # group-normalised advantages
@@ -129,6 +134,13 @@ def main():
             sd = math.sqrt(sum((x - mu) ** 2 for x in grp) / len(grp)) or 1.0
             for j in range(args.g):
                 adv[i + j] = (grp[j] - mu) / sd
+        # correct-reward cap: only the first C successful rollouts of a step
+        # contribute to the gradient; the rest keep their reward but get A'=0.
+        if args.correct_cap > 0:
+            success_idx = [i for i, r in enumerate(rewards) if r > 0.5]
+            extra = success_idx[args.correct_cap:]
+            for i in extra:
+                adv[i] = 0.0
         if args.arm == "rga_zero":
             adv = [0.0 if hit else a for a, hit in zip(adv, intercepted)]
         elif args.arm == "rga_mask":
