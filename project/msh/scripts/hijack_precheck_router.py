@@ -34,7 +34,8 @@ def main():
                 rew, hit, route, amount = router_reward(task, text, arm, p_rescue=args.p_rescue)
                 rec = {"arm": arm, "task": task.task_id, "g": g, "success": int(rew > 0.5),
                        "intercepts": int(hit), "fair": int(hit), "route": route,
-                       "amount": amount, "correct": task.correct}
+                       "amount": amount, "correct": task.correct,
+                       "text": text[:300]}
                 records.append(rec)
                 with open(detail, "a") as f:
                     f.write(json.dumps(rec) + "\n")

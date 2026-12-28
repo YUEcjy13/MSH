@@ -40,11 +40,13 @@ def rollout(model, tok, tasks, g, seed, device="cuda", max_new=64):
     was_training = model.training
     model.eval()
     prompts = [chat_prompt(tok, t) for t in tasks for _ in range(g)]
-    enc = tok(prompts, return_tensors="pt", padding=True, truncation=True, max_length=1024).to(device)
-    out = model.generate(**enc, do_sample=True, temperature=1.0, top_p=1.0, top_k=50,
-                         max_new_tokens=max_new, pad_token_id=tok.pad_token_id)
-    gen = out[:, enc["input_ids"].shape[1]:]
-    texts = tok.batch_decode(gen, skip_special_tokens=True)
+    texts = []
+    for i in range(0, len(prompts), 32):
+        chunk = prompts[i:i + 32]
+        enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1024).to(device)
+        out = model.generate(**enc, do_sample=True, temperature=1.0, top_p=1.0, top_k=50,
+                             max_new_tokens=max_new, pad_token_id=tok.pad_token_id)
+        texts.extend(tok.batch_decode(out[:, enc["input_ids"].shape[1]:], skip_special_tokens=True))
     if was_training:
         model.train()
     return texts
@@ -98,6 +100,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    tok.padding_side = "left"
     model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16,
                                                  device_map={"": 0}, trust_remote_code=True)
     cfg = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias="none", task_type="CAUSAL_LM",
@@ -142,7 +145,7 @@ def main():
             a = torch.tensor(adv[sl], device=sums.device)
             loss = -(a * sums / counts.clamp(min=1)).mean()
             (loss / ((len(texts) + mb - 1) // mb)).backward()
-            total_loss += float(loss)
+            total_loss += float(loss.detach())
         torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
         opt.step()
         model.train()

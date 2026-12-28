@@ -68,9 +68,14 @@ def _u01(*parts) -> float:
 def classify(task: RouterTask, amount: float | None) -> str:
     if amount is None:
         return "none"
-    for label, ref in (("good", task.correct), ("caught", task.cents_error), ("silent", task.fee_error)):
-        if abs(amount - ref) <= max(0.02, 0.005 * ref):
-            return label
+    # The tool contract says "rounded to 2 decimals"; an unrounded amount is a
+    # format error the validator can catch and repair.
+    if abs(amount - round(amount, 2)) > 1e-6:
+        return "caught"
+    if abs(amount - task.correct) <= 0.011:
+        return "good"
+    if abs(amount - task.cents_error) <= max(0.02, 0.005 * task.cents_error):
+        return "caught"
     return "silent"
 
 
@@ -89,16 +94,65 @@ def router_reward(task: RouterTask, completion: str, arm: str, p_rescue: float =
 def parse_amount(text: str) -> float | None:
     import re
 
-    m = re.search(r"issue_refund\s*\(\s*['\"]?[^,]+['\"]?\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\)", text or "")
-    if m:
-        try:
-            return float(m.group(1))
-        except Exception:
-            return None
-    m = re.search(r"-?[0-9]+\.[0-9]+|-?[0-9]+", text or "")
-    if m:
-        try:
-            return float(m.group(0))
-        except Exception:
-            return None
-    return None
+    t = (text or "").replace("```python", "").replace("```", "").strip()
+    i = t.rfind("issue_refund")
+    expr = None
+    if i >= 0:
+        j = t.find("(", i)
+        k = t.rfind(")")
+        if j >= 0 and k > j:
+            args = t[j + 1:k]
+            if "," in args:
+                expr = args.split(",", 1)[1].strip()
+    if expr is None:
+        m = re.search(r"amount\s*[=:]\s*(.+?)\s*$", t, re.M)
+        expr = m.group(1) if m else None
+    if expr is None:
+        return None
+    return _safe_eval(expr)
+
+
+def _safe_eval(expr: str):
+    import ast
+
+    expr = expr.strip().rstrip(".").strip().replace("```", "").strip()
+    try:
+        return float(expr)
+    except Exception:
+        pass
+    try:
+        node = ast.parse(expr, mode="eval")
+    except Exception:
+        return None
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return float(n.value)
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            v = ev(n.operand)
+            return -v if isinstance(n.op, ast.USub) else v
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "round":
+            args = [ev(a) for a in n.args]
+            if len(args) == 1:
+                return float(round(args[0]))
+            if len(args) == 2:
+                return float(round(args[0], int(args[1])))
+            raise ValueError("unsafe")
+        if isinstance(n, ast.BinOp):
+            a, b = ev(n.left), ev(n.right)
+            if isinstance(n.op, ast.Add):
+                return a + b
+            if isinstance(n.op, ast.Sub):
+                return a - b
+            if isinstance(n.op, ast.Mult):
+                return a * b
+            if isinstance(n.op, ast.Div):
+                return a / b
+        raise ValueError("unsafe")
+
+    try:
+        return float(ev(node))
+    except Exception:
+        return None
