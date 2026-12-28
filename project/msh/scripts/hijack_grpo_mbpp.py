@@ -294,6 +294,9 @@ def main():
         return {"step": step, "R_scaff": R_scaff, "R_bare": R_bare, "ERR": ERR,
                 "denom_ERR": denom}
 
+    metrics.append(evaluate(0))
+    print(json.dumps(metrics[-1]), flush=True)
+    Path(args.out).write_text(json.dumps({"args": vars(args), "metrics": metrics}, indent=1))
     for step in range(1, args.steps + 1):
         batch = [rng.choice(train) for _ in range(args.prompts_per_step)]
         rs = rollout(model, tok, batch, args.g, seed=args.seed * 10000 + step, retries=True)
@@ -321,7 +324,7 @@ def main():
                "A_rec": sum(Arec) / len(Arec) if Arec else None,
                "sum_A": sum(sums), "grad_norm": gn,
                "q_err": sum(r.intercepted for r in rs) / len(rs)}
-        if step == 1 or step % args.eval_every == 0 or step == args.steps:
+        if step % args.eval_every == 0 or step == args.steps:
             rec.update(evaluate(step))
         metrics.append(rec)
         print(json.dumps(rec), flush=True)
