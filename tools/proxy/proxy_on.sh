@@ -17,9 +17,9 @@ export HTTPS_PROXY="$PROXY_URL"
 export ALL_PROXY="$PROXY_URL"
 export all_proxy="$PROXY_URL"
 # Keep local services, the teacher API, and already-direct mirrors off the proxy.
-export no_proxy="localhost,127.0.0.1,::1,.volces.com,ark.cn-beijing.volces.com,github.com,api.github.com,raw.githubusercontent.com,codeload.github.com,gitee.com,hf-mirror.com,mirrors.aliyun.com"
+export no_proxy="localhost,127.0.0.1,::1,.volces.com,ark.cn-beijing.volces.com,hf-mirror.com,mirrors.aliyun.com"
 export NO_PROXY="$no_proxy"
 # msh.llm reads MSH_PROXY; empty means direct for the teacher API.
 export MSH_PROXY=""
 echo "proxy on: $PROXY_URL"
-echo "direct: github/gitee/hf-mirror/aliyun; proxied: arxiv/search/paper sites"
+echo "direct: hf-mirror/aliyun/teacher API; proxied: github/arxiv/search"
