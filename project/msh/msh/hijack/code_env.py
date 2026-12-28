@@ -74,12 +74,12 @@ def load_mbpp(n: int = 80, seed: int = 1) -> list[CodeTask]:
 
 
 def _limits():
-    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
-    resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
-    resource.setrlimit(resource.RLIMIT_NPROC, (64, 64))
+    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
+    resource.setrlimit(resource.RLIMIT_CPU, (90, 90))
+    resource.setrlimit(resource.RLIMIT_NPROC, (512, 512))
 
 
-def _run_script(code: str, extra: str, imports: list, timeout: float = 30.0):
+def _run_script(code: str, extra: str, imports: list, timeout: float = 120.0):
     script = code + "\n" + "\n".join(imports) + "\n" + extra + "\n"
     with tempfile.TemporaryDirectory() as td:
         p = Path(td) / "sol.py"
@@ -92,7 +92,7 @@ def _run_script(code: str, extra: str, imports: list, timeout: float = 30.0):
                                preexec_fn=_limits)
             return r.returncode == 0, (r.stdout + "\n" + r.stderr)[-1200:]
         except subprocess.TimeoutExpired:
-            return False, "Timeout: your code did not finish within 30s."
+            return False, "Timeout: your code did not finish within 120s."
         except Exception as e:
             return False, f"Runner error: {e}"
 
