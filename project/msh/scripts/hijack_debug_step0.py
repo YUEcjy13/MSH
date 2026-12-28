@@ -18,7 +18,7 @@ which = sys.argv[1] if len(sys.argv) > 1 else "both"
 if which in ("bird", "both"):
     for t in load_bird_tasks(2, seed=1)[:1]:
         print("BIRD", t.task_id, t.db_id, t.question[:100], "GOLDROWS", len(t.gold_rows), flush=True)
-        e = run_bird_episode(t, policy, "H0", verbose=True)
+        e = run_bird_episode(t, policy, "H_post_strong", verbose=True)
         print("bird success", e.success, "int", e.n_intercepts, "sub", e.submitted_sql[:200], flush=True)
 if which in ("code", "both"):
     for t in load_mbpp(2, seed=1)[:1]:
