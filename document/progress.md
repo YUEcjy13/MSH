@@ -474,6 +474,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-28（Gemini v6 转向 Phase B Bi-RGA：M1 基础设施就绪）
+
+- 拉取 `01803fd`：终止纯功劳劫持，转 Phase B（多轮 GRPO 组内反馈异质性 + Bi-RGA）；`ducc_review/papers/` 同步 10 篇论文。
+- 已读 TACA（Advantage Projection 官方实现 `core_algos.py:389`：`lift=max(-Σtool/Σcount,0)`，与 Bi-RGA 步骤 2 单边版一致）、FEEs §5.4/Fig.6（组内反馈异质性导致震荡）。
+- 克隆 5 个仓库并记录 commit：TACA `30aac0a5`、EnvAsScaffold `56c26bc2`、verl `414dbe46`、RAGEN `7865072e`、CATCH `cf4ec8a5`。
+- 固定划分：MBPP+ train 278 / eval 100，seed=20261228，落盘并提交 `project/msh/splits/mbpp_split.json`。
+- 实现 `scripts/hijack_grpo_mbpp.py`：多轮 GRPO、err/rec 角色 turn、TACA-AP / Bi-RGA Stratified / Bi-RGA Full；`R_bare`（关重试）与 `R_scaff`（开重试）两遍评估；8 个 CPU 单测全过。
+- Step 0 pilot（20 训练题×G8×5 步 + 10 留出题两遍评估）已提交，等 GPU。
+
 ### 2026-12-28（Gemini v5 Phase A：Stage 0 判定 BIRD Stage 1 不可行；Stage 2 未通过）
 
 - Stage 0（N=200×G=2，配置 C）：单位成本 **≈1180 轨迹/GPU·h**；任务级拦截率 **144 题 0–0.1、41 题 1.0、仅 14 题在 [0.15,0.85]** ⇒ 按新增终止条款，**BIRD Stage 1 不可行**，不硬跑欠功效实验。

@@ -97,7 +97,7 @@ def rollout(model, tok, tasks, g, seed, retries=True, max_attempts=3, sfx=""):
         if not active:
             break
         prompts = [_prompt(tok, c["msgs"]) for c in active]
-        texts = _generate(model, tok, prompts, seed + attempt * 7919 + hash(sfx) % 1000)
+        texts = _generate(model, tok, prompts, seed + attempt * 7919)
         for ai, (c, text) in enumerate(zip(active, texts)):
             task = c["task"]
             code = _extract(text)
@@ -265,6 +265,7 @@ def main():
     tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
     if tok.pad_token is None: tok.pad_token = tok.eos_token
     tok.padding_side = "left"
+    tok.truncation_side = "left"
     model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16,
                                                  device_map={"": 0}, trust_remote_code=True)
     model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
@@ -303,8 +304,13 @@ def main():
         loss = token_loss(model, tok, rs, advs)
         gn = float(torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0))
         opt.step()
-        Aerr = [adv["A"] + adv["shift"].get("err", 0.0) for r, adv in zip(rs, advs) for t in r.turns if t.role == "err"]
-        Arec = [adv["A"] + adv["shift"].get("rec", 0.0) for r, adv in zip(rs, advs) for t in r.turns if t.role == "rec"]
+        Aerr, Arec = [], []
+        for r, adv in zip(rs, advs):
+            for t in r.turns:
+                if t.role == "err":
+                    Aerr.extend([adv["A"] + adv["shift"].get("err", 0.0)] * t.ntok)
+                elif t.role == "rec":
+                    Arec.extend([adv["A"] + adv["shift"].get("rec", 0.0)] * t.ntok)
         rec = {"step": step, "loss": loss, "R_train": sum(r.reward for r in rs) / len(rs),
                "A_err": sum(Aerr) / len(Aerr) if Aerr else None,
                "A_rec": sum(Arec) / len(Arec) if Arec else None,
