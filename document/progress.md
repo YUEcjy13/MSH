@@ -474,6 +474,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-28（执行 Gemini v4 裁定：Step 1 组内重算 + Step 2 Positive Control）
+
+- 按 `work_order_2026-12-28.md` 执行 Step 1（0 GPU）：BIRD strong 只有 **4 个有信息组**，组内 Δ=+0.042（CI [−0.667,0.750]），符号 2:2 ⇒ **BIRD 欠功效、不能判 No-Go**；MBPP+ strong 有 **7 个有信息组，7/7 全负**，Δ=−0.929（CI [−1.000,−0.786]，p=0.0156），C_hijack=−1.83 ⇒ **硬 No-Go 成立**。池化缺口被难度混淆（confound_share≈1.2 / −0.5）。回复 `2026-12-28b_step1_response.md`。
+- 核实两处 provenance：AppWorld 1.2% = E27（作业 2051290，1/85）；MATH 23.5% = E87（4/17，n=20 G=1，原记录已注明欠功效，**不能当硬证据**）。
+- Step 2：实现 `policy_router_guard`（正确 / 未取整被 validator 拦截并 80% 修复 / 漏手续费静默错）。Step-0（N=40×G=8）合格：**C_hijack=+0.265、组内 Δ=+0.583（CI [0.435,0.713]）、有信息组 26**，25/26 组为正（p≈8e-7）。
+- 已提交 3 臂 × 3 seed × 50 步的 GRPO（vanilla / RGA-Zero / RGA-Mask，全部 kl=0），运行在 `miggpuB`（H100 MIG 3g.40gb）。修复了 trl 安装把 transformers 升到 5.x 导致 vLLM tokenizer 崩溃的问题（回退 4.57.6）。
+- BIRD/MBPP+ 的 Phase 1 仍未启动，未用 H100 整卡。
+
 ### 2026-12-28（Track A BIRD-SQL Step-0 完成：No-Go）
 
 - BIRD N=80×G4 四档跑完（`precheck_bird_n80g4.json`）：H0 0.281、H_pre 0.359、weak 0.259、strong 0.294。
