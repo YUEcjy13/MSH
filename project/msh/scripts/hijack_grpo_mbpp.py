@@ -100,6 +100,8 @@ def rollout(model, tok, tasks, g, seed, retries=True, max_attempts=3, sfx=""):
             break
         prompts = [_prompt(tok, c["msgs"]) for c in active]
         texts = _generate(model, tok, prompts, seed + attempt * 7919)
+        if os.environ.get("MSH_DEBUG_TEXT"):
+            print("RAW_COMPLETION:", repr(texts[0])[:600], flush=True)
         for ai, (c, text) in enumerate(zip(active, texts)):
             task = c["task"]
             code = _extract(text)
