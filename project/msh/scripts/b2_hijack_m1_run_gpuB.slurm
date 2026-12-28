@@ -4,8 +4,8 @@
 #SBATCH -N 1 -n 1 -c 6
 #SBATCH --gres=gpu:1
 #SBATCH --time=06:00:00
-#SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/hijack_m1_smoke_%x_%j.out
-#SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/hijack_m1_smoke_%x_%j.err
+#SBATCH -o /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/hijack_m1_run_%x_%j.out
+#SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/hijack_m1_run_%x_%j.err
 set -euo pipefail
 MSH=/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

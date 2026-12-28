@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import math
 import random
 import re
@@ -64,7 +65,8 @@ def _prompt(tok, messages):
 
 
 @torch.no_grad()
-def _generate(model, tok, prompts, seed, max_new=192, chunk=4):
+def _generate(model, tok, prompts, seed, max_new=192, chunk=None):
+    chunk = chunk or int(os.environ.get("MSH_GEN_CHUNK", "4"))
     random.seed(seed); torch.manual_seed(seed)
     was = model.training; model.eval()
     out = []
@@ -208,7 +210,8 @@ def group_advantages(rollouts, arm, eta=2.0):
     return out, mu, sd
 
 
-def token_loss(model, tok, rollouts, advs, mb=1, max_len=1024):
+def token_loss(model, tok, rollouts, advs, mb=None, max_len=1024):
+    mb = mb or int(os.environ.get("MSH_TRAIN_MB", "1"))
     total, cnt = 0.0, 0
     for i in range(0, len(rollouts), mb):
         ids, labels, weights = [], [], []
