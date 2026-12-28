@@ -2819,3 +2819,32 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **未开 4 臂训练**，等预算/硬件裁定（建议 H100 + 评估减为 step30/60 两次）。
 
 回复：`ducc_review/responses/2026-12-28f_m1_step0_response.md`。
+
+---
+
+## E95 M1（Phase B / Bi-RGA）：机制被操纵，但四臂结果无差异
+
+配置：Qwen3-4B-Instruct-2507 + LoRA r16/α32；G=8、prompts/step=8、lr=2e-6、kl=0；60 步 ×3 seed；MBPP+ train 278/eval 100（seed=20261228，`project/msh/splits/mbpp_split.json`）；gpuB H100，总 **16.1 GPU·h**。
+
+| 臂 | ΔR_bare（3 seed 均值） | ΔR_scaff | ΔERR |
+|---|---:|---:|---:|
+| Vanilla | +4.0pp | +3.3pp | −0.5pp |
+| TACA-AdvantageProjection | +3.7pp | +3.7pp | +0.9pp |
+| Bi-RGA (Stratified Only) | +4.0pp | +4.7pp | +2.1pp |
+| Bi-RGA (Full) | +3.7pp | +3.0pp | −0.4pp |
+
+机制诊断（token 加权，训练全程均值）：
+
+| 臂 | A_err | A_rec | ΣÃ |
+|---|---:|---:|---:|
+| Vanilla | −0.257 | 0.507 | 0 |
+| TACA-AP | −0.145 | 0.661 | 0 |
+| Bi-RGA Strat | −0.142 | 0.709 | −0.147 |
+| Bi-RGA Full | −0.144 | 0.628 | −0.145 |
+
+- 8/8 Bi-RGA 单测通过；A_err≤0、A_rec≥0 在实际日志中成立 ⇒ 实现正确。
+- BiFull 与 Vanilla 的 A_err/A_rec 轨迹可辨识（机制可见），但 `dR_bare=−0.3pp`、`dR_scaff=−0.3pp`、`dERR≈0`，3 seed 方向不一致。
+- 判据 1/2/4 通过，**判据 3（效应方向）失败**；按 §5.2 不写“无效”强结论，当前为 **null result**（60 步、此分辨率下无增益）。
+- 工程异常：并发下隐藏测试子进程被 30s/25s/64 进程限制误杀，导致首版 12 作业出现假 R=0；已放宽到 120s/90s/512 并复现验证，本记录全部来自修复后重跑。
+
+回复：`ducc_review/responses/2026-12-29_m1_response.md`；数据：`runs/hijack_rl/grpo_m1_{vanilla,tacaAP,biStrat,biFull}_s{0,1,2}.json`。
