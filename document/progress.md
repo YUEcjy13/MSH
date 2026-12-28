@@ -474,6 +474,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-29（M1 审计 + Phase C C0：步骤 2 双侧空转，EnvAsScaffold 接口摸清）
+
+- 外部逐行审计 M1：实现无错；但 **Vanilla 的 A_err>0 仅 1/179 步（0.56%）、A_rec<0 仅 4/157 步（2.5%）** ⇒ Bi-RGA 双边投影两侧几乎全程空转，M1 的 null 是“机制前提不成立”而非样本量。
+- 补齐 P0-1～P0-4：12 run 完整曲线（step 15 起四臂纠缠）、每 5 步动力学（q_err 四臂相同、ΣÃ 摆动）、Vanilla A_err 原始值；确认 R_bare 是采样解码（非贪心），与 R_scaff 共享首轮 seed。
+- Phase C C0 摸底 EnvAsScaffold `56c26bc2`：SciWorld val 128/pool 1661，BFCL val 400（代码是 BFCL v4）；V7/V8 反馈开关在 `env_manager.py:365/570`，BFCL 在 `bfcl/envs.py:200-205`；advantage 入口 `ray_trainer.py:244`；batch 缺 feedback/tool_error 字段，C0-2 需补。
+- Java 1.8、SciWorld jar、BFCL v4 数据均就绪；单卡不可照搬 8 卡全参数配置。
+- 按工作单**未开任何 GPU 训练**，等外部裁决/C0-2 接口。
+
 ### 2026-12-29（M1 四臂 ×3 seed 完成：机制被操纵、结果 null）
 
 - 12 个 H100 run（4 臂×3 seed×60 步）全部完成，总 **16.1 GPU·h**；固定划分 278/100。

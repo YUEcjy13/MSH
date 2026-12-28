@@ -2848,3 +2848,29 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - 工程异常：并发下隐藏测试子进程被 30s/25s/64 进程限制误杀，导致首版 12 作业出现假 R=0；已放宽到 120s/90s/512 并复现验证，本记录全部来自修复后重跑。
 
 回复：`ducc_review/responses/2026-12-29_m1_response.md`；数据：`runs/hijack_rl/grpo_m1_{vanilla,tacaAP,biStrat,biFull}_s{0,1,2}.json`。
+
+---
+
+## E96 M1 审计与 Phase C C0：步骤 2 双侧空转，EnvAsScaffold 接口已摸清（0 GPU）
+
+### M1 审计（外部逐行复核 + 本轮补数）
+
+- 实现无错误：投影作用于 token、A_err/A_rec 为 post-shift、ΣÃ 为 pre-shift、四臂配置一致、step0 初始化相同。
+- **决定性诊断**：Vanilla 的 `A_err>0` 只有 **1/179 步（0.56%）**，`A_rec<0` 只有 **4/157 步（2.5%）** ⇒ 双边投影**两侧几乎全程空转**；解释 (a)“机制前提在 MBPP+ 上不成立”被证实。
+- 完整曲线从 step 15 起四臂纠缠；`q_err` 四臂逐点几乎相同 ⇒ 分层只改优势权重，不改行为分布。
+- `R_bare` **不是贪心**：`do_sample=True, T=1.0`；与 `R_scaff` 共享首轮 seed，二者不是独立噪声。
+- 三处口径偏差：loss 分母是 Σ|A|、sd 用总体标准差、TACA-AP 平移作用于所有代码 turn。
+
+### Phase C C0 环境摸底（EnvAsScaffold `56c26bc2`，2026-09-09）
+
+- N_eval：SciWorld 128（pool 1661）、BFCL **400**（4 类×200，固定 Val 每类 100–199）；`run_bfcl.sh` 用 64，`train.sh` 用 400。代码实际是 **BFCL v4** multi-turn，论文写 v3。
+- 异质反馈开关：
+  - SciWorld Consistent V7：`env_manager.py:365` `if i < len(text_obs)//2`（同组一致）；
+  - SciWorld Inconsistent V8：`env_manager.py:570` `if i % 2 == 0`（同组交替，确定性，不是概率 0.5）；
+  - BFCL diverse：`bfcl/envs.py:200-205` `random.Random(seed).random()>0.5`，验证时关闭。
+- Advantage 接口：`ray_trainer.py:244 compute_advantage` → GRPO 分支 283–296 → `core_algos.py:113 compute_grpo_outcome_advantage`。
+- **缺口**：batch 无 `feedback_injected`/per-turn `tool_error`；rollout_loop 只落 `env_info/is_action_valid/tool_calling`（431–439）。C0-2 需在 env manager 写 infos、rollout_loop 写 batch。
+- 单卡：默认 8 GPU、全参数（无 LoRA）、train_batch 16×G8、200 步；单张 80GB 不可照搬，LoRA+缩批可行但速度需 C1-1 实测。
+- Java 1.8 满足 SciWorld；jar 与 BFCL v4 数据均在仓库内。
+
+**未开 GPU 训练。** 回复：`ducc_review/responses/2026-12-29b_c0_response.md`；分析产物：`runs/hijack_rl/m1_analysis/P0-{1,2,3}*`。
