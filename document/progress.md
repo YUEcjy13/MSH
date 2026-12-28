@@ -479,7 +479,10 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - strong 臂 `p_rescue=0.165 < p_clean=0.345`，Δ=−18.0pp（95% CI [−0.269, −0.073]），`C_hijack=−0.033`，mixed 28.8% <35% ⇒ **三条 Go 条件全不满足，Track A No-Go**。
 - 机制：被拦截错误集中在更难的题（选择效应），钩子只修语法/列名，剩余语义维仍错。
 - 工程修复：移除误导性的 `how many→COUNT` 规则；空集改为提示；给 SQLite 加 VM 步数上限（防笛卡尔查询挂死作业）；预检支持按 `(arm,task,g)` 断点续跑。
-- Track B（MBPP+）首轮因 A6000 CPU 争用导致隐藏测试 12s 超时，全臂数据作废；已把子进程超时放宽到 30s/CPU 25s，正在 V100/A6000 重跑。
+- Track B（MBPP+）首轮因 A6000 隐藏测试超时与跨硬件采样分叉作废；在单一 V100 节点重跑完成：H0 0.572、H_pre 0.688、weak 0.616（部分）、strong 0.628。
+- Track B strong：`p_rescue=0.187 < p_clean=0.804`（Δ=−61.7pp，CI [−0.698,−0.509]），`C_hijack=−0.971`，mixed 20.0% ⇒ **同样 No-Go**。
+- **M0 双轨 No-Go**：两条真实轨道的 weak/strong 臂全部 `p_rescue < p_clean`，拦截错误是难度信号而非可救近失；按手册停机，未启动 Phase 1–3，未退回自造题。
+- 有效混合组两轨均 13.8%–31.3%，远低于 35%：真实基准在 G=4 下高度双峰，Go 门槛与真实分布存在结构性冲突，已写入 M0 汇报。
 - 未启动任何 RL 训练；H100 `gpuB` 仍全部被占，GitHub 仍被墙（Open-CLEANER/TACA 未 clone）。
 
 ### 2026-12-27（功劳劫持：v4 停止；候选 1 SQL 沙盒打通并校准出结构性上限）

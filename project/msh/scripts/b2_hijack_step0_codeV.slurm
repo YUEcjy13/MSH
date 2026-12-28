@@ -18,5 +18,5 @@ PID=""; cleanup(){ [ -n "$PID" ] && kill -9 "$PID" 2>/dev/null || true; }; trap 
 PID=$!
 for i in $(seq 1 120); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; kill -0 "$PID" 2>/dev/null || { tail -60 "$LOG"; exit 1; }; sleep 5; done
 cd "$MSH/project/msh"
-"$TPY" -m scripts.hijack_precheck_code --n 80 --g 4 --out runs/hijack_rl/precheck_code_n80g4.json
+"$TPY" -m scripts.hijack_precheck_code --n 80 --g 4 --arms H_post_strong,H_pre,H0,H_post_weak --out runs/hijack_rl/precheck_code_n80g4.json
 echo "=== codeV done ==="

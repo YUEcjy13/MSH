@@ -25,8 +25,13 @@ def main():
     detail.parent.mkdir(parents=True, exist_ok=True)
     if not detail.exists():
         detail.write_text("")
-    prior = [json.loads(l) for l in detail.read_text().splitlines() if l.strip()]
-    done = {(r["arm"], r["task"], r["g"]) for r in prior}
+    _tmp = {}
+    for l in detail.read_text().splitlines():
+        if l.strip():
+            r = json.loads(l)
+            _tmp[(r["arm"], r["task"], r["g"])] = r
+    prior = list(_tmp.values())
+    done = set(_tmp)
     print(f"resume: {len(prior)} existing records", flush=True)
 
     for arm in args.arms.split(","):
