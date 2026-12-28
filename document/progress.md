@@ -466,8 +466,9 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 ### 2026-12-27（v3.1 转向真实开源基准：BIRD-SQL + MBPP+ 基础设施就绪）
 
 - 拉取远端 `6040aaa`（v3.1 交接 + 手册 + `.gitignore`）：正式放弃自造合成环境与候选 1 SQL 沙盒，转向真实开源基准 + 真实反应式脚手架。新增 `ducc_review/new_direction_v31_real_benchmarks.md`、`credit_hijacking_playbook_v31.md`。
+- **P0-4（PV-SQL 引用）**：已核实为真实工作——*PV-SQL: Synergizing Database Probing and Rule-based Verification for Text-to-SQL Agents*，Findings of ACL 2026（`aclanthology.org/2026.findings-acl.1286`），非 arXiv。
 - **P0-1（H100）**：`gpuB` 5 个节点（h002/h003/h004/h008 全 8 卡 + h005 drain）当前全部 `ALLOCATED`，队列无空闲；Step-0 按手册用 A6000/L20。
-- **P0-2（参考库）**：GitHub 直连被墙（`github.com`、arXiv、Semantic Scholar 均超时）；`third_party/` 的 Open-CLEANER / TACA 尚未取得，待代理恢复。
+- **P0-2（参考库）**：`github.com` 直连已恢复；`third_party/` 已 clone **Open-CLEANER**（SAAR: `enable_tool_rollback=True`, `rollback_probability=0.7`）、**TACA**（turn-level `cell/pp|pm|mp|mm` 统计）与 **PV-SQL**（ACL 2026 Findings 官方实现）。arXiv/Google 仍被墙。
 - **P0-3（数据）**：BIRD Mini-Dev 500 题 + 11 个 SQLite 库已下载并验证（官方 OSS 北京端点 `minidev.zip` 800MB，gold SQL 可执行）；MBPP+ 378 题（含 2 条公开 + 扩展隐藏单测）已下载。
 - **实现**：`msh/hijack/bird_env.py`（H0/H_pre/H_post_weak/H_post_strong 四档、三层拦截、可关 layer3、执行准确率判分、逐轨迹落盘）；`msh/hijack/code_env.py`（公开单测门禁 + 隐藏边界单测、三路互斥）；`scripts/hijack_precheck_{bird,code}.py` 输出 7 指标 + Wilson/Newcombe CI + `C_hijack`。
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
