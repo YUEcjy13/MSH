@@ -474,6 +474,12 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-28（M1 Step 0 pilot 完成：字段齐全，预算需重估）
+
+- pilot 在 V100 fp16：step1（含两遍评估）10 min、step2（160 训练条）21 min ⇒ **480–1080 条/GPU·h**；每臂 4640 条、4 臂×3 seed = 55,680 条 ⇒ **52–85 GPU·h**，远高于工作单的 15.7（未乘 3 seed）。
+- 已验证 `R_bare`（关重试）/`R_scaff`（开重试）/`ERR`+分母/`A_err`/`A_rec`/`ΣÃ`/`grad_norm`/`q_err` 字段；8 个 Bi-RGA 单测全过；5 个参考库 commit 已记录。
+- 按工作单“先 pilot 再确认预算”，**未开 4 臂训练**；建议 H100 + 评估减为 step30/60 两次，待裁定。
+
 ### 2026-12-28（Gemini v6 转向 Phase B Bi-RGA：M1 基础设施就绪）
 
 - 拉取 `01803fd`：终止纯功劳劫持，转 Phase B（多轮 GRPO 组内反馈异质性 + Bi-RGA）；`ducc_review/papers/` 同步 10 篇论文。

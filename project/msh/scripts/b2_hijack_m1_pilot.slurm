@@ -8,6 +8,7 @@
 #SBATCH -e /seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/project/msh/runs/hijack_m1_pilot_%j.err
 set -euo pipefail
 MSH=/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export HOME="$MSH/envs/home" TMPDIR="$MSH/tmp" HF_HOME="$MSH/envs/cache/hf" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 MSH_PROXY=""
 cd "$MSH/project/msh"
 "$MSH/envs/vllm/bin/python" -m scripts.hijack_grpo_mbpp --arm vanilla --seed 0 \

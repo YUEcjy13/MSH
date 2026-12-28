@@ -2805,3 +2805,17 @@ MBPP+ 378 题抽 N=80 × G=4（320 轨迹/臂），Qwen3-4B-Instruct-2507，temp
 Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、无 FAIR 上升。按永久终止规则：**Stage 3 不启动，功劳劫持方向终止**。若外部要再试，唯一有信息量的控制是“显式要求 round → 初始 FAIR≈0.1，再 α=0.6 训练”，需明确批准。
 
 证据：`runs/hijack_rl/stage0_bird_C.json`、`grpo2_*_s0.json`；回复 `ducc_review/responses/2026-12-28d/e_*.md`。
+
+---
+
+## E94 M1 Step 0 pilot：字段齐全，实测预算 50–85 GPU·h
+
+- 固定划分：MBPP+ train 278 / eval 100，seed=20261228，`project/msh/splits/mbpp_split.json`。
+- 训练器：`scripts/hijack_grpo_mbpp.py`；8 个 Bi-RGA CPU 单测全过。
+- pilot（20 题×G8×5 步，10 留出题两遍评估）在 V100 fp16：step1（含评估）10 min、step2（160 训练条）21 min ⇒ **约 480–1080 条/GPU·h**。
+- 每臂 4640 条、4 臂×3 seed = 55,680 条 ⇒ **52–85 GPU·h（V100）**；工作单 15.7 是按 4 臂且未乘 3 seed 的估算。
+- 字段验证：`R_bare`（关重试）、`R_scaff`（开重试）、`ERR`+`denom_ERR`、`A_err`/`A_rec`、`sum_A`、`grad_norm`、`q_err` 均可落盘。
+- 已克隆 TACA/EnvAsScaffold/verl/RAGEN/CATCH 并记录 commit；TACA AP 官方实现与 `tacaAP` 一致。
+- **未开 4 臂训练**，等预算/硬件裁定（建议 H100 + 评估减为 step30/60 两次）。
+
+回复：`ducc_review/responses/2026-12-28f_m1_step0_response.md`。

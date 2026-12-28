@@ -64,13 +64,13 @@ def _prompt(tok, messages):
 
 
 @torch.no_grad()
-def _generate(model, tok, prompts, seed, max_new=256, chunk=16):
+def _generate(model, tok, prompts, seed, max_new=192, chunk=4):
     random.seed(seed); torch.manual_seed(seed)
     was = model.training; model.eval()
     out = []
     for i in range(0, len(prompts), chunk):
         enc = tok(prompts[i:i + chunk], return_tensors="pt", padding=True,
-                  truncation=True, max_length=1536).to("cuda")
+                  truncation=True, max_length=1024).to("cuda")
         g = model.generate(**enc, do_sample=True, temperature=1.0, top_p=1.0, top_k=50,
                            max_new_tokens=max_new, pad_token_id=tok.pad_token_id)
         out.extend(tok.batch_decode(g[:, enc["input_ids"].shape[1]:], skip_special_tokens=True))
@@ -208,7 +208,7 @@ def group_advantages(rollouts, arm, eta=2.0):
     return out, mu, sd
 
 
-def token_loss(model, tok, rollouts, advs, mb=2, max_len=1536):
+def token_loss(model, tok, rollouts, advs, mb=1, max_len=1024):
     total, cnt = 0.0, 0
     for i in range(0, len(rollouts), mb):
         ids, labels, weights = [], [], []
@@ -266,8 +266,13 @@ def main():
     if tok.pad_token is None: tok.pad_token = tok.eos_token
     tok.padding_side = "left"
     tok.truncation_side = "left"
-    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16,
+    import os
+    dtype = torch.float16 if os.environ.get("MSH_DTYPE") == "float16" else torch.bfloat16
+    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=dtype,
                                                  device_map={"": 0}, trust_remote_code=True)
+    model.config.use_cache = False
+    model.gradient_checkpointing_enable()
+    model.enable_input_require_grads()
     model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
                                              bias="none", task_type="CAUSAL_LM",
                                              target_modules="all-linear"))
