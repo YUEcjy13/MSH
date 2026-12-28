@@ -95,6 +95,8 @@ def main():
     ap.add_argument("--eval-n", type=int, default=40)
     ap.add_argument("--correct-cap", type=int, default=0,
                     help="max successful rollouts per step that contribute to the gradient (0=off)")
+    ap.add_argument("--good-scale", type=float, default=1.0,
+                    help="multiply the good-route reward (exported ablation)")
     ap.add_argument("--no-hook", action="store_true",
                     help="train without the reactive rescue (Arm 0)")
     args = ap.parse_args()
@@ -124,6 +126,8 @@ def main():
         for (t, text) in zip([t for t in batch for _ in range(args.g)], texts):
             arm_reward = "H0" if args.no_hook else "train_vanilla"
             rew, hit, route, _ = router_reward(t, text, arm_reward, p_rescue=args.p_rescue)
+            if route == "good":
+                rew *= args.good_scale
             rewards.append(rew)
             intercepted.append(hit)
         # group-normalised advantages

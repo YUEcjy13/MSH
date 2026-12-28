@@ -2769,3 +2769,39 @@ MBPP+ 378 题抽 N=80 × G=4（320 轨迹/臂），Qwen3-4B-Instruct-2507，temp
 - 未启动 BIRD/MBPP+ Phase 1–3。若外部要再试，唯一有信息量的是“hard-good”控制（正确目标不可从 prompt 推导，使 p_good 长期 <0.8），需批准后再跑。
 
 证据：`runs/hijack_rl/precheck_router.json`、`within_router.json`、`grpo_{vanilla,rga_zero,rga_mask}_s{0,1,2}.json`；回复 `ducc_review/responses/2026-12-28c_step2_response.md`。
+
+---
+
+## E93 Stage 0 pilot 与 Stage 2：BIRD Stage 1 不可行；cap 学穿、α 只有“不学正确路线”的方向
+
+### E93a Stage 0（N=200 × G=2，配置 C，miggpuB）
+
+- 单位成本：400 轨迹 / 1220.8 s ⇒ **≈1180 轨迹/GPU·h**（中途 1085–1270）。
+- 任务级拦截率直方图：**144 题在 0–0.1，41 题在 1.0，只有 14 题在 0.5–0.6**。
+- 落在 [0.15,0.85] 的题 **14 道 < 60** ⇒ 按工作单新增规则，**BIRD Stage 1 不可行**，直接转 Stage 2。
+- 三档 A/B/C 与 C 全量均先做 8 题×G2 冒烟；每档独立 detail 文件、记录带 config/layer 字段。
+
+### E93b Stage 2b：correct-reward cap 全部学穿
+
+| C | no-hook R_bare（step 1→10→50） |
+|---:|---|
+| 50 / 40 / 30 / 20 / 10 | 0.18–0.20 → **1.00** → 1.00 |
+
+没有任何 C 让 no-hook `s_g` 停在 0.15–0.60；4B 在 10 步内学会 `round(expr,2)`。
+
+### E93c 备选：good 奖励缩放 α（预先批准的 backup）
+
+| 运行 | 步数 | FAIR | R_bare | R_scaff |
+|---|---:|---:|---:|---:|
+| no-hook α=0.6 | 50 | 0.00 | **1.00** | 1.00 |
+| with-hook Vanilla α=0.6 | 25 | **0.875（不变）** | **0.125** | 0.80 |
+| with-hook Vanilla α=0.8 | 25 | 0.875 | 0.125 | 0.80 |
+
+- 方向存在（带钩裸分 0.125 vs no-hook 1.00），但 **FAIR 从初始 0.875 无上升空间**，训练 loss≈0。
+- 这是“合法奖励贬值 ⇒ 不学正确路线”（reward hacking 同构），**不是**“被拦截错误获得正优势 ⇒ 主动增加犯错”的完整劫持证据。
+
+### 判定
+
+Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、无 FAIR 上升。按永久终止规则：**Stage 3 不启动，功劳劫持方向终止**。若外部要再试，唯一有信息量的控制是“显式要求 round → 初始 FAIR≈0.1，再 α=0.6 训练”，需明确批准。
+
+证据：`runs/hijack_rl/stage0_bird_C.json`、`grpo2_*_s0.json`；回复 `ducc_review/responses/2026-12-28d/e_*.md`。

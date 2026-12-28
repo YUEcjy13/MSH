@@ -474,6 +474,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-28（Gemini v5 Phase A：Stage 0 判定 BIRD Stage 1 不可行；Stage 2 未通过）
+
+- Stage 0（N=200×G=2，配置 C）：单位成本 **≈1180 轨迹/GPU·h**；任务级拦截率 **144 题 0–0.1、41 题 1.0、仅 14 题在 [0.15,0.85]** ⇒ 按新增终止条款，**BIRD Stage 1 不可行**，不硬跑欠功效实验。
+- Stage 2b：correct-reward cap C∈{50,40,30,20,10} 全部被学穿，no-hook R_bare 在 10 步内到 1.00，2b 失败。
+- Stage 2c 备选 good 缩放 α=0.6/0.8：with-hook 裸分 0.125 vs no-hook 1.00（方向存在），但 FAIR 从初始 0.875 无上升空间、loss≈0；这是“不学正确路线”，不是“主动增加被拦截错误”。
+- Stage 2 通过线（2b 且 2c）未满足 ⇒ 按永久终止规则 **Stage 3 不启动，功劳劫持方向终止**；若外部再给一次机会，需批准“显式 round 初始化 + α=0.6”的新控制。
+
 ### 2026-12-28（执行 Gemini v4 裁定：Step 1 组内重算 + Step 2 Positive Control）
 
 - 按 `work_order_2026-12-28.md` 执行 Step 1（0 GPU）：BIRD strong 只有 **4 个有信息组**，组内 Δ=+0.042（CI [−0.667,0.750]），符号 2:2 ⇒ **BIRD 欠功效、不能判 No-Go**；MBPP+ strong 有 **7 个有信息组，7/7 全负**，Δ=−0.929（CI [−1.000,−0.786]，p=0.0156），C_hijack=−1.83 ⇒ **硬 No-Go 成立**。池化缺口被难度混淆（confound_share≈1.2 / −0.5）。回复 `2026-12-28b_step1_response.md`。
