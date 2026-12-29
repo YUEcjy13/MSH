@@ -2874,3 +2874,18 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - Java 1.8 满足 SciWorld；jar 与 BFCL v4 数据均在仓库内。
 
 **未开 GPU 训练。** 回复：`ducc_review/responses/2026-12-29b_c0_response.md`；分析产物：`runs/hijack_rl/m1_analysis/P0-{1,2,3}*`。
+
+---
+
+## E97 C1-A 探针（P2 移植）：环境跑通，但动作生成不可用，探针不可解释
+
+- **max_steps 语义确认**：`rollout_loop.py:340` 的 `env.max_steps` 是单条 episode 交互上限（SciWorld 15 / BFCL 50）；训练步数是 `trainer.total_training_steps=200`。
+- **P2 实现**：`scripts/hijack_grpo_sciworld.py` 把 EnvAsScaffold V7/V8 接到单卡 HF+LoRA GRPO；补充 `scienceworld/omegaconf/gymnasium/py4j`，复制便携 JDK 到 `tools/java`（计算节点无 Java），JVM 限堆 512m，评估分 32×4 块避免 OOM。
+- **试跑（各 5–6 步，未到 step10 评估）**：
+  - V7 consistent：step1 R=.219、step3 R=.313，step4–6 R=0、q_err .91–1.00；
+  - V8 inconsistent：step2 出现 `A_err=−.160、A_rec=−.279`（一次），但 step4–5 R→0、q_err→.94；
+  - 从第 4–6 步起模型退化为非法动作（空串/`<pocket>`），优势全 0、梯度 0。
+- **判定**：C1-A 在 P2 下不可解释——不是“无病灶”，而是动作非法导致探针测不到信用结构。建议改 P1（官方 verl + 8 GPU 原配置）或先做动作格式 warm-start；未开 C1-B。
+- 确认外部撤回：per-group `ΣÃ≈−0.018`（约 1.8–3.6%），非 15–30%。
+
+回复：`ducc_review/responses/2026-12-29c_c1a_response.md`；数据：`runs/hijack_rl/sci_c1a_{consistent,inconsistent}.json`。

@@ -474,6 +474,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-29（C1-0/C1-A：SciWorld P2 移植跑通环境，但动作生成不可用）
+
+- 确认 `max_steps` 是 episode 交互上限（SciWorld 15/BFCL 50），200 才是训练步数。
+- P2 实现 `hijack_grpo_sciworld.py`：V7/V8 接入单卡 GRPO；解决计算节点无 Java（便携 JDK）、JVM 堆、128 评估 env OOM（分块）。
+- 试跑 5–6 步：V8 step2 出现一次 `A_rec=−.279`，但 1/5<30%；step4–6 模型退化为非法动作，R→0、q_err→1、优势全 0。
+- 判定 C1-A 在 P2 下不可解释（动作非法，不是无病灶）；建议 P1 官方 verl+8 GPU 或先做动作 warm-start。**未开 C1-B。**
+- 确认 per-group `ΣÃ≈−0.018`（1.8–3.6%），外部“15–30%”已撤回。
+
 ### 2026-12-29（M1 审计 + Phase C C0：步骤 2 双侧空转，EnvAsScaffold 接口摸清）
 
 - 外部逐行审计 M1：实现无错；但 **Vanilla 的 A_err>0 仅 1/179 步（0.56%）、A_rec<0 仅 4/157 步（2.5%）** ⇒ Bi-RGA 双边投影两侧几乎全程空转，M1 的 null 是“机制前提不成立”而非样本量。
