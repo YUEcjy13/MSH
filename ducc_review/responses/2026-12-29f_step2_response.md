@@ -2,6 +2,7 @@
 
 按 `work_order_2026-12-29f.md` 执行。**Step 2 的三件事（2a CoT 长度分布 / 2b 吞吐 / 2c 八个诊断数）已全部拿到。**
 C1-Diag 门控：`parse_fail / env_rejected / hint` 三项在 4096 下通过，**`frac_degenerate_groups = 1.0` 不通过**。
+**并且 3 条完整样本暴露了更根本的问题：模型会引用 prompt 里的 `example: <action>focus on door</action>`，而上游口径取第一个 `<action>` ⇒ 真实动作被引用顶掉（§5）。这个问题不解决，调预算没有意义。**
 
 ---
 
@@ -77,10 +78,35 @@ C1-Diag 门控：`parse_fail / env_rejected / hint` 三项在 4096 下通过，*
 
 1/20 = 5%，Wilson 95% 区间约 [0.9%, 23.6%]，**n=20 的评估本身不足以区分 5% 与 23.58%**。其余可能：我们跑的是 **V8（交替注入 hint）**而不是标准 SciWorld；`generalization_level=0 + simplifications_preset="easy"` 是否与 FEEs 一致尚未核对。
 
-## 5. 解析口径的两个事实（都与上游一致，但会影响读数）
+## 5. 【新增，重要】3 条完整样本揭示：**模型会引用示例 `<action>`，上游口径把引用当动作**
 
-1. **上游 `projection.py:8-20` 取第一个 `<action>…</action>`**，我们的 `parse_action` 完全相同。**CoT 里引用提示中的 `example: <action>focus on door</action>` 会被当成动作**——这是上游自身的怪癖，我们刻意不"修"，否则就偏离基准。
-2. 因此 `env_rejected=0.22` 里有一部分是"引用被当成动作"，不是模型不会动作。**是否要把"引用"排除掉，是一个会改变基准的设定问题，交由你们决定**（我建议先保持与上游一致，在报告里注明）。
+导出的 3 条完整样本（`vllm_dump3.json`，4096 采样）里，**3/3 都在推理早期引用了 prompt 里的示例**，真正动作在其后：
+
+| 样本 | `</think>` | 文本里 `<action>` 出现次序 | 上游会取到的动作 |
+|---|---|---|---|
+| 0（种子形状遗传） | ❌ 4096 内未闭合 | `['focus on door']` | `focus on door`（引用） |
+| 1（熔点测量） | ✅ 11687 字符 | `['focus on door', 'focus on door', 'go hallway']` | `focus on door`（引用） |
+| 2（杏导电性） | ✅ 8494 字符 | `['focus on apricot', 'focus on apricot']` | `focus on apricot`（引用） |
+
+上游 `projection.py:8-20` 是 `find("<action>")` + `find("</action>")`，**取第一个**；我们的 `parse_action` 与之逐字一致。**所以模型真正选择的动作（`go hallway` / 末尾的 `focus on apricot`）被丢弃，环境拿到的是引用的 "focus on door"，回 `No known action matches that input.`，该轮被判为 err。**
+
+这解释了三件此前看着矛盾的事：
+
+1. `env_rejected = 0.221 @4096` —— 大头是"引用被当动作"，不是模型不会动作；
+2. 2a 里 `action_tok` 的 p50（1155）**小于** `think_end_tok` 的 p50（1740）——因为"第一个 `<action>`"大多出现在 think 内部；
+3. `frac_degenerate_groups = 1.0` —— 每一轮几乎都被判成 err，奖励几乎只由任务是否碰巧可解决定。
+
+**⇒ 这不是"再调预算"能解决的问题：在当前 prompt 下（含 `example: <action>focus on door</action>` 这一行），上游口径会系统性地把动作替换成引用。** 这一行来自官方 `env_packages/sciworld/envs.py:41`，不是我们加的。FEEs 的模型可能不引用它，`Qwen3-4B-Thinking-2507` 会引用。
+
+### 5.1 三个候选处置（都会构成与上游的偏差，必须明示）
+
+| 方案 | 做法 | 代价 |
+|---|---|---|
+| **A（保守）** | 保持上游口径，接受 err 率被引用污染 | 基准保真，但实验测的是"引用"不是"动作"，而且退化组必为 1.0 |
+| **B（改解析）** | 取**最后一个** `<action>…</action>`，或 `</think>` 之后的第一个 | 与上游一行代码不同；改动小、可回滚，需要你们批准 |
+| **C（改 prompt）** | 删掉 `example: <action>focus on door</action>` 这一行 | 改的是两臂共用部分，等于换了任务设定，风险最大 |
+
+我倾向 **B**，并在报告里明确写"解析口径偏离上游一处：取 `</think>` 后第一个 `<action>`，原因是本模型会引用示例标签"。**但这属于研究设定，等你们定。**
 
 ## 6. 成本推算（决定 C1-Probe 规模）
 
@@ -94,6 +120,7 @@ C1-Diag 门控：`parse_fail / env_rejected / hint` 三项在 4096 下通过，*
 
 ## 7. 请裁决
 
+0. **【新增，最高优先】解析口径**：是否采纳 §5.1 方案 B（取 `</think>` 之后第一个 `<action>`）？不解决它，退化组恒为 1.0，C1-Probe 无论跑多少步都不会有梯度。
 1. **预算**：确认用 **4096**（我们 2a 显示 1024 只有 40% 动作率、2048 为 77.5%）？
 2. **退化组**：C1-Probe 用 **16 prompts × G8**（≈48 GPU·h，对齐 FEEs 规模）还是先做一次 **16 prompts × 1 步**（≈40 min）验证退化组是否降到 <0.5？
 3. **解析口径**：是否保持上游"取第一个 `<action>`"（含引用怪癖）？我建议保持。

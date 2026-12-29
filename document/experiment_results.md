@@ -2933,7 +2933,7 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 
 - **门控**：4096 下 `parse_fail`/`env_rejected`/`hint_turn_frac` 三项通过，`frac_degenerate_groups=1.0` **不通过** ⇒ 判 FAIL，未开 C1-Probe。
 - **根因（本轮最重要）**：`R_train=0.25` 但 4 个组全部组内同分 ⇒ **成功集中在"抽到哪个任务"，不是策略随机性**。组内零方差 ⇒ GRPO 优势恒 0，`A_err`/`A_rec` 无从定义。**4 prompts 的规模下问不出"病灶在不在"，测到的是"没有梯度"。** 这与 C1-A 的 `R→0、优势全 0` 是同一现象。
-- **解析口径**：上游 `projection.py:8-20` 取第一个 `<action>…</action>`，我们的 `parse_action` 完全一致；CoT 中引用提示里的 `example: <action>focus on door</action>` 会被当成动作（上游怪癖，刻意不修）。`env_rejected=0.22` 里有一部分来自这种引用。
+- **解析口径（3 条完整样本证实，是最严重的一处）**：上游 `projection.py:8-20` 取第一个 `<action>…</action>`，我们的 `parse_action` 完全一致；但 `Qwen3-4B-Thinking-2507` **3/3 样本都在 CoT 里引用了 prompt 的 `example: <action>focus on door</action>`**，于是真实动作（如 `go hallway`）被引用顶掉，环境回 `No known action matches` ⇒ 该轮判 err。这解释了 `env_rejected=0.221`、`action_tok` p50(1155) < `think_end_tok` p50(1740)、以及退化组 1.0。候选处置：A 保持上游口径／B 取 `</think>` 后第一个 `<action>`／C 删 prompt 示例行；倾向 B，待外部裁定。
 - **KL 已实现**（工作单 §3 选项 a）：k3 `clamp(exp(ref−pol)−d−1,−10,10)` × 0.01，参考策略用 `model.disable_adapter()`，只多一次前向；2 个单测，`tests/` 180 passed / 4 skipped。**尚未在 GPU 上跑过训练步**。
 - **成本**：4096 下 32 eps/步 = 604 s；60 步 + 12 次 20 条评估 ≈ 10.5 GPU·h；若对齐 FEEs 的 16 prompts ≈ 48 GPU·h。
 - 产物：`runs/hijack_rl/vllm_{cot40,diag_1024,diag_2048,diag_4096,dump3}.json`；日志 `runs/sci_vllm_diag_2122159.*`；回复 `ducc_review/responses/2026-12-29f_step2_response.md`。

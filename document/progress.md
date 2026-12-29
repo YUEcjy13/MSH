@@ -470,7 +470,8 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - **2a（40 任务，T=1.0）**：`</think>` 闭合率 @1024/2048/4096 = 22.5% / 60.0% / 92.5%，`<action>` 比例 40% / 77.5% / 100% ⇒ **1024 和 2048 都不够**，§2 矛盾解决。
 - **2b**：vLLM 1453 tok/s vs HF 210 tok/s（≈7×），单卡 4096 下 32 eps/步 604 s，60 步 ≈ 10.5 GPU·h（16 prompts ≈ 48 GPU·h）。
 - **2c**：4096 下 parse_fail 0.061、env_rejected 0.221、hint 0.230 三项过门控，但 **退化组 1.0** ⇒ FAIL。根因是成功由任务难度决定（8/8 集中在一个 prompt），组内零方差 ⇒ 优势恒 0。4 prompts 的规模问不出病灶。
-- 产物与裁决请求见 `ducc_review/responses/2026-12-29f_step2_response.md`（预算、退化组、解析口径、评估规模、KL smoke 五项）。
+- **3 条完整样本导出（作业 2123745）暴露最严重问题**：模型 3/3 在 CoT 里引用 prompt 的 `example: <action>focus on door</action>`，上游口径取第一个 `<action>` ⇒ 真实动作被引用顶掉 ⇒ 该轮被环境拒绝。这同时解释了 env_rejected=0.221、`action_tok` p50 小于 `think_end_tok` p50、以及退化组 1.0。候选：A 保持上游／B 取 `</think>` 后第一个 `<action>`／C 删 prompt 示例行，倾向 B，待裁定。
+- 产物与裁决请求见 `ducc_review/responses/2026-12-29f_step2_response.md`（解析口径、预算、退化组、评估规模、KL smoke 五项）。
 
 ### 2026-12-29（C1-Diag2：换对 Thinking-2507 后 2048 仍截断；贪心解码是确定性打转；HF 吞吐不可行）
 
