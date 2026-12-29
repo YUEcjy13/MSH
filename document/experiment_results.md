@@ -2937,3 +2937,28 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **KL 已实现**（工作单 §3 选项 a）：k3 `clamp(exp(ref−pol)−d−1,−10,10)` × 0.01，参考策略用 `model.disable_adapter()`，只多一次前向；2 个单测，`tests/` 180 passed / 4 skipped。**尚未在 GPU 上跑过训练步**。
 - **成本**：4096 下 32 eps/步 = 604 s；60 步 + 12 次 20 条评估 ≈ 10.5 GPU·h；若对齐 FEEs 的 16 prompts ≈ 48 GPU·h。
 - 产物：`runs/hijack_rl/vllm_{cot40,diag_1024,diag_2048,diag_4096,dump3}.json`；日志 `runs/sci_vllm_diag_2122159.*`；回复 `ducc_review/responses/2026-12-29f_step2_response.md`。
+
+---
+
+## E101 C1 Step 3（工作单 2026-12-29h）：KL 冒烟结构性无效（改用直接检查通过）；16 prompts 体检 FAIL，且发现动作语法问题
+
+- **A（KL）**：指定配置在 HF 训练器上要数小时；更关键的是**它在结构上无法验证 KL**——1024 下 `parse_fail` 0.8+ ⇒ 优势全 0 ⇒ `loss=0` ⇒ 梯度 0 ⇒ LoRA 不动 ⇒ policy≡ref ⇒ `kl_loss` 恒 0（两步实测均 0）。改用 `scripts/kl_check.py`：LoRA B=0 时 `kl_loss` 精确为 0；人为扰动后有 3.064，且 `loss` 差 +0.0306 = 0.01×3.064，梯度有限（17.2/99.7）⇒ **接线正确**。
+- **B（16 prompts × G8 = 128 eps）**：
+
+| 量 | 4096 | 2048 |
+|---|---:|---:|
+| `frac_mixed_groups` | **0.1875** | 0.1875 |
+| `frac_degenerate_groups` | 0.8125 | 0.8125 |
+| `R_train_hint` / `R_train_no_hint` | 0.141 / 0.125 | 0.078 / 0.078 |
+| `action_before_think_frac` | **0.668** | 0.311 |
+| `reading_differs_rate` | **0.319** | 0.133 |
+| `parse_fail` / `env_rejected` | **0.042 / 0.533** | 0.353 / 0.547 |
+| `hint_turn_frac` | 0.163 | 0.159 |
+| `R_train` / `eval_R` | 0.133 / 0.150 | 0.078 / 0.100 |
+| 128 eps 训练 / 20 条评估 | 2036 s / 590 s | 1284 s / 340 s |
+
+- **门控 FAIL**：`mixed=0.1875<0.25` 且 `R_train_hint≈R_train_no_hint`（4096 仅差 1 条 episode）⇒ 主因是"hint 未制造奖励层面异质性"，不只是"没有混合组"。
+- **新发现：动作语法**。解析修好后 `parse_fail` 0.389→0.042，但 `env_rejected` 反而 0.221→0.533。模型真实动作如 `go hallway`（合法形式 `go to hallway`）被环境拒绝 ⇒ **一半以上的轮次被判 err，`A_err` 退化为"平均每轮"**。与"引用示例"是两个独立问题。
+- **混合组的定量下限**：若组内独立、`p=0.133`，混合组应有 ≈0.68；实测 0.1875（低 3.6 倍）⇒ 组内强相关于任务身份，组均值主要在区分任务难度。16 并行环境只是缓解。
+- **成本**：4096 每步 2036 s ⇒ 60 步 + 每 5 步评估 ≈ **37 GPU·h**；2048 ≈ 24 GPU·h（不含训练的第二遍前向与反向，约 +15%）。
+- 产物：`runs/hijack_rl/{vllm_diag16_4096,vllm_diag16_2048,kl_check,sci_kl_smoke}.json`；回复 `ducc_review/responses/2026-12-29h_response.md`。

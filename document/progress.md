@@ -463,6 +463,17 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-29（C1 Step 3：KL 冒烟结构性无效→直接检查通过；16 prompts 体检 FAIL；动作语法问题）
+
+- 拉取 `82a0354`（Gemini v7.3 五项：`--action-after-think`、`action_before_think_frac`、未闭合 think 判失败、`R_train_hint/no_hint`、等价性单测）与工作单 `2026-12-29h`；集群单测 28 passed（两文件）。
+- **A 的 KL 冒烟无法成立**：1024 下 `parse_fail` 0.8+ ⇒ 优势全 0 ⇒ `loss=0` ⇒ 梯度 0 ⇒ LoRA 不动 ⇒ KL 恒 0（两步实测皆 0）。改用 `scripts/kl_check.py`：初始 `kl_loss` 精确 0，扰动后 3.064，loss 差 +0.0306=0.01×3.064，梯度有限 ⇒ 接线正确。
+- **B（16×G8=128 eps）FAIL**：`frac_mixed_groups` 0.1875（<0.25）、`R_train_hint` 0.141 vs `no_hint` 0.125（差 1 条）、`action_before_think_frac` 0.668、`reading_differs_rate` 0.319、`env_rejected` 0.533（>0.5）、`hint_turn_frac` 0.163 ✅。2048 对照：`parse_fail` 0.353，其余同量级更差。
+- **新发现**：解析修好后 `env_rejected` 反而从 0.221 升到 0.533——模型真动作如 `go hallway`（合法 `go to hallway`）不被环境识别 ⇒ 一半以上轮次判 err，`A_err` 退化。
+- **混合组定量**：若独立、p=0.133，应有 0.68 混合组，实测 0.1875 ⇒ 组内强相关于任务身份。
+- **成本**：4096 每步 2036 s ⇒ 60 步 ≈37 GPU·h（2048 ≈24）。
+- 一次作废重跑：`args.allow_unclosed_think` 笔误导致两次 diag 启动即崩（作业 2124461），修复后 2125195 成功；已加静态参数核查与"输出缺失即失败"。
+- 回复 `ducc_review/responses/2026-12-29h_response.md`。
+
 ### 2026-12-29（C1 Step 2：vLLM rollout-only 双诊断；4096 格式门控通过但退化组 1.0）
 
 - 拉取 `d53bd89`：外部模型撤回三处（2048、贪心、thinking 预算），评估解码改为上游 `temperature=0.4 + do_sample`；工作单 2026-12-29f 要求先做 vLLM rollout-only 诊断。

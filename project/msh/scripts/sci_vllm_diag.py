@@ -141,7 +141,9 @@ def mode_diag(llm, args):
         obs_text = list(obs["text"])
         n = len(obs_text)
         recs = [{"turns": 0, "reward": 0.0, "won": False, "parse_fail": 0, "format_bad": 0,
-                 "unavailable": 0, "env_rejected": 0, "hint": 0} for _ in range(n)]
+                 "unavailable": 0, "env_rejected": 0, "hint": 0, "reading_differs": 0,
+                 "before_think": 0, "any_hint": False,
+                 "hint_success": 0, "nohint_success": 0} for _ in range(n)]
         active = [True] * n
         for t in range(args.max_steps):
             cur = [i for i in range(n) if active[i]]
@@ -150,14 +152,16 @@ def mode_diag(llm, args):
             prompts = [tok.apply_chat_template([{"role": "user", "content": obs_text[i]}],
                                                tokenize=False, add_generation_prompt=True) for i in cur]
             texts, _dt, _ntok = gen(llm, prompts, args, args.train_temperature)
-            parsed = [parse_action(x) for x in texts]
+            parsed = [parse_action(x, after_think=not args.upstream_parser,
+                                   require_closed_think=args.require_closed_think)
+                      for x in texts]
             full = ["wait"] * n
             for j, i in enumerate(cur):
                 full[i] = parsed[j][0]
             nobs, _rew, dones, infos = mgr.step(full)
             anchor = nobs.get("anchor") if isinstance(nobs, dict) else None
             for j, i in enumerate(cur):
-                act, has_tag, no_think, cjk = parsed[j]
+                act, has_tag, no_think, cjk, agree, before_think = parsed[j]
                 obs_after = anchor[i] if anchor is not None else (anchor if isinstance(anchor, str) else "")
                 rejected = REJECT_RE.search(str(obs_after) or "") is not None
                 hint = ("[Caution!]" in obs_text[i]) or ("[Hint]" in obs_text[i])
@@ -168,6 +172,10 @@ def mode_diag(llm, args):
                 r["unavailable"] += int(not bool(infos[i].get("action_available", False)))
                 r["env_rejected"] += int(rejected)
                 r["hint"] += int(hint)
+                r["reading_differs"] += int(not agree)
+                r["before_think"] += int(before_think)
+                if hint:
+                    r["any_hint"] = True
                 if dones[i]:
                     r["won"] = bool(infos[i].get("won", False))
                     r["reward"] = 1.0 if r["won"] else 0.0
@@ -176,6 +184,11 @@ def mode_diag(llm, args):
                 obs_text[i] = nobs["text"][i]
     finally:
         mgr.close()
+    for r in recs:
+        if r["any_hint"]:
+            r["hint_success"] = 1 if r["reward"] > 0 else 0
+        else:
+            r["nohint_success"] = 1 if r["reward"] > 0 else 0
     train_s = time.time() - t_start
     turns = sum(r["turns"] for r in recs) or 1
 
@@ -198,7 +211,9 @@ def mode_diag(llm, args):
             prompts = [tok.apply_chat_template([{"role": "user", "content": obs_text[i]}],
                                                tokenize=False, add_generation_prompt=True) for i in cur]
             texts, _dt, _ntok = gen(llm, prompts, args, args.eval_temperature)
-            parsed = [parse_action(x) for x in texts]
+            parsed = [parse_action(x, after_think=not args.upstream_parser,
+                                   require_closed_think=args.require_closed_think)
+                      for x in texts]
             full = ["wait"] * n
             for j, i in enumerate(cur):
                 full[i] = parsed[j][0]
@@ -217,6 +232,7 @@ def mode_diag(llm, args):
 
     groups = [recs[i:i + args.g] for i in range(0, len(recs), args.g)]
     degenerate = sum(1 for g in groups if len({r["reward"] for r in g}) == 1)
+    mixed = len(groups) - degenerate
     return {
         "mode": "diag", "model": args.model, "max_new": args.max_new,
         "sampling": {"train_temperature": args.train_temperature,
@@ -230,7 +246,16 @@ def mode_diag(llm, args):
         "env_rejected_rate": sum(r["env_rejected"] for r in recs) / turns,
         "q_err": sum(1 for r in recs if r["env_rejected"]) / max(len(recs), 1),
         "hint_turn_frac": sum(r["hint"] for r in recs) / turns,
+        "action_before_think_frac": sum(r["before_think"] for r in recs) / turns,
+        "reading_differs_rate": sum(r["reading_differs"] for r in recs) / turns,
+        "R_train_hint": (sum(r["hint_success"] for r in recs if r["any_hint"]) /
+                         max(1, sum(1 for r in recs if r["any_hint"]))),
+        "R_train_no_hint": (sum(r["nohint_success"] for r in recs if not r["any_hint"]) /
+                            max(1, sum(1 for r in recs if not r["any_hint"]))),
+        "n_hint_traj": sum(1 for r in recs if r["any_hint"]),
+        "n_nohint_traj": sum(1 for r in recs if not r["any_hint"]),
         "frac_degenerate_groups": degenerate / max(len(groups), 1),
+        "frac_mixed_groups": mixed / max(len(groups), 1),
         "eval_R": sum(won) / max(len(won), 1), "eval_n": len(won),
         "eval_parse_fail_rate": ev_parse / max(ev_turns, 1),
         "cost": {"train_s": train_s, "eval_s": eval_s,
@@ -266,6 +291,11 @@ def main():
     ap.add_argument("--max-model-len", type=int, default=8192)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--dtype", default="bfloat16", help="fp16 on V100 (no bf16 support)")
+    ap.add_argument("--upstream-parser", action="store_true",
+                    help="use upstream's first-<action>-overall reading")
+    ap.add_argument("--allow-unclosed-think", dest="require_closed_think",
+                    action="store_false", default=True,
+                    help="fall back to upstream when </think> never closes")
     ap.add_argument("--dump-n", type=int, default=0,
                     help="cot mode: store the first N full prompt/completion pairs verbatim")
     ap.add_argument("--out", required=True)
