@@ -248,14 +248,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-new", type=int, default=DEFAULT_MAX_NEW,
                     help="response token budget; EnvAsScaffold uses 2048")
+    ap.add_argument("--model", default=MODEL, help="HF model path")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
     random.seed(args.seed); torch.manual_seed(args.seed)
-    tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
+    tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
     if tok.pad_token is None: tok.pad_token = tok.eos_token
     tok.padding_side = "left"; tok.truncation_side = "left"
-    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16,
+    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16,
                                                  device_map={"": 0}, trust_remote_code=True)
     model.config.use_cache = False
     model.gradient_checkpointing_enable(); model.enable_input_require_grads()
@@ -330,7 +331,7 @@ def main():
 
         n_turns = sum(len(r["turns"]) for r in recs) or 1
         Aerr, Arec = mean_role("err"), mean_role("rec")
-        rec = {"step": step, "loss": loss, "R_train": sum(r["reward"] for r in recs) / len(recs),
+        rec = {"step": step, "global_step_count": getattr(train_mgr, "global_step_count", None), "loss": loss, "R_train": sum(r["reward"] for r in recs) / len(recs),
                "A_err": Aerr, "A_rec": Arec, "A_clean": mean_role("norm"),
                # heterogeneous-feedback split (drives Bi-RGA step 1)
                "A_hint": mean_by_hint(True), "A_no_hint": mean_by_hint(False),

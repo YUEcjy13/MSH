@@ -474,6 +474,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - Smoke 修复：SQL 字符串转义（`ast.literal_eval`）、schema 中含空格标识符加引号并在 syntax check 给出“需要双引号”的定向诊断、layer2/3 每层只拦一次、code gate 打印断言两侧真实值、函数名对所有臂可见。
 - 全量 Step-0（N=80 × G=4，A6000/L20）已提交（2110669 / 2110668），排队中。
 
+### 2026-12-29（C1-Fix/C1-Diag：换 thinking Qwen3-4B，2048 token 仍被 CoT 耗尽）
+
+- 拉取 C1-Fix `3878910`：官方 `is_action_valid/action_available`、`A_hint/A_no_hint`、退化组计数、token-mean 分母等；18 个单测全过。
+- 发现模型选错：Instruct-2507 是非 thinking，永远没有 `<think>`；已下载 `Qwen/Qwen3-4B`（thinking，8GB），脚本加 `--model`。
+- C1-Diag：`q_err=1.0`、`parse_fail_rate=1.0`；原始输出是 2048 token 的 `<think>`，`<action>` 被截断；单步未在时限内完成。
+- 建议 max_new 4096 / 短 CoT 指令 / 官方 vLLM rollout；parse_fail<0.15 前不进 C1-Probe。
+
 ### 2026-12-29（C1-0/C1-A：SciWorld P2 移植跑通环境，但动作生成不可用）
 
 - 确认 `max_steps` 是 episode 交互上限（SciWorld 15/BFCL 50），200 才是训练步数。

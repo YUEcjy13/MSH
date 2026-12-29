@@ -2889,3 +2889,13 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - 确认外部撤回：per-group `ΣÃ≈−0.018`（约 1.8–3.6%），非 15–30%。
 
 回复：`ducc_review/responses/2026-12-29c_c1a_response.md`；数据：`runs/hijack_rl/sci_c1a_{consistent,inconsistent}.json`。
+
+---
+
+## E98 C1-Diag：thinking 模型下 2048 token 仍被 CoT 耗尽，parse_fail=1.0
+
+- 拉取 C1-Fix（`3878910`），18 个相关单测全过（10 个新 SciWorld 单测 + 8 个 Bi-RGA）。
+- 发现此前用错模型：`Qwen3-4B-Instruct-2507` 是 non-thinking，官方 README 明确不生成 `<think>`；已下载 `Qwen/Qwen3-4B`（thinking，8.0GB，shard 与远端 content-length 一致），脚本加 `--model`。
+- C1-Diag（Qwen3-4B thinking，1 step，4×G8，max_new=2048）：`q_err=1.0`、`parse_fail_rate=1.0`、`cjk=0`；原始输出为 2048 token 的 `<think>`，`<action>` 被截断；单步未在作业时限内完成，其余 4 个量未测。
+- 结论：不是 max_new=256 的问题，也不是模型不会动作；**2048 仍不足以让 4B 的 CoT 收尾**。建议 max_new 4096 / 短 CoT 指令 / 官方 vLLM rollout，parse_fail<0.15 前不进 C1-Probe。
+- 产物：`runs/hijack_sci_c1diag_2121218.{out,err}`；回复 `2026-12-29d_c1diag_response.md`。
