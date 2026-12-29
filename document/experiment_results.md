@@ -2962,3 +2962,14 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **混合组的定量下限**：若组内独立、`p=0.133`，混合组应有 ≈0.68；实测 0.1875（低 3.6 倍）⇒ 组内强相关于任务身份，组均值主要在区分任务难度。16 并行环境只是缓解。
 - **成本**：4096 每步 2036 s ⇒ 60 步 + 每 5 步评估 ≈ **37 GPU·h**；2048 ≈ 24 GPU·h（不含训练的第二遍前向与反向，约 +15%）。
 - 产物：`runs/hijack_rl/{vllm_diag16_4096,vllm_diag16_2048,kl_check,sci_kl_smoke}.json`；回复 `ducc_review/responses/2026-12-29h_response.md`。
+
+---
+
+## E102 BFCL v4 对齐核查（工作单 2026-12-30 子任务 A）：全部通过；但 **hint 是组级变量，组内异质恒为 0**
+
+- **移植**：新增 `scripts/bfcl_probe.py`（messages 列表提示 + 原始文本动作 + 上游 `clean_model_output`/`default_decode_execute_prompting`）。补依赖：`gym` 用 gymnasium 垫片、`tree_sitter_languages` 垫片、`tenacity` 从基础 conda 复制；BFCL `step` 需全长动作列表；`max_model_len` ≥40960（有一条 32869 token 的 long-context prompt）。
+- **A 的 5 项**：① BFCL 无 `<action>` 标签，靠 `clean_model_output` 截断，**天然免疫引用问题**；② `parse_fail`：2048 = 0.147、**4096 = 0.025** ⇒ 用 4096；③ hint 真值已从 env `info` 透传（上游 `bfcl/envs.py:222-227` 加只读字段）；④ `env_rejected` = `"Error:"` 前缀或 JSON `{"error": ...}`，2048 0.113 / 4096 0.100；⑤ 4 条完整轨迹人工检查：无截断、无误解析、报错真实（文件不存在）。
+- **决定性发现**：`BFCLMultiProcessEnv.reset` 用 `seeds = np.repeat(base_seeds, group_n)`，同组同 seed ⇒ `rng.random() > 0.5` 的 hint 抽取**组内恒等**。CPU 实测三组 `[F×8|T×8|T×8|T×8]`、`[F×8|T×8|F×8|T×8]`、`[F×8|F×8|F×8|F×8]`；GPU 探针 `hint_uniform_within_group=1.0`。
+- **⇒ 后果**：Bi-RGA 的分层收缩基线在 BFCL 上没有对象；`frac_mixed_groups` 只能反映任务难度；`R_train_hint` vs `no_hint` 退化为组间对比。与 SciWorld V8（按 `i%2` 注入、组内天然异质，`hint_turn_frac=0.16`）不同。
+- **未跑子任务 B（256 eps）**：其两条门控都度量 hint 造成的组内异质，结构恒为 0；且实测单条 70–75 s，256 条约 5.0–5.3 GPU·h（高于工作单估的 3.8）。已请外部模型裁决（跳过 / 缩小到 64 条 / 或允许改种子 `seed+i` 制造组内异质）。
+- 成本 ≈ 0.75 GPU·h（含 4 次移植失败重跑）。产物：`runs/hijack_rl/bfcl_probe_{2048,4096}.json`；回复 `ducc_review/responses/2026-12-30_response.md`。

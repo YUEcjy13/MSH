@@ -1,0 +1,228 @@
+"""BFCL v4 rollout-only probe and diagnostic (work order 2026-12-30, subtasks A/B).
+
+Why a separate file: BFCL differs from SciWorld in three ways that a shared
+rollout cannot paper over.
+
+  * the observation is a *list of chat messages*, not a formatted string, so the
+    chat template must be applied to the message list (upstream
+    rollout_loop.py:95-106 does exactly this);
+  * the action is the raw completion -- ``clean_model_output`` strips the
+    ``</think>`` prefix inside the env, so there is no ``<action>`` tag to parse;
+  * success and "this turn errored" come from executing the call: the env
+    appends ``"Error: ..."`` tool messages when a call fails.
+
+Diagnostics used, all read from upstream code rather than re-implemented:
+  * parse ok        -> ``default_decode_execute_prompting`` returns a non-empty list
+  * env_rejected    -> a tool message added this turn starts with "Error:"
+  * hint            -> ``info["is_diverse"] / ["action_guidance"] / ["observation_enrichment"]``,
+                       the worker's own draw (exposed by a diagnostic-only patch
+                       in envs.py), never guessed from the prompt text
+
+Modes
+  probe  4 episodes worth of turns, dumps every trajectory verbatim (subtask A).
+  diag   P prompts x G rollouts, nine diagnostics + cost (subtask B).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+MSH = Path(__file__).resolve().parents[3]
+REPO = MSH / "third_party/EnvAsScaffold"
+BFCL_ROOT = REPO / "agent_system/environments/env_package/bfcl/berkeley_function_call_leaderboard"
+SHIM = MSH / "project/msh/scripts/_gymshim"   # classic gym + tree_sitter stubs
+for p in (str(SHIM), str(REPO), str(MSH / "project/msh"), str(BFCL_ROOT)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+
+def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps):
+    from omegaconf import OmegaConf
+    return OmegaConf.create({
+        "env": {"env_name": env_name, "seed": seed, "max_steps": max_steps,
+                "rollout": {"n": g},
+                "resources_per_worker": {"num_cpus": 0.1}},
+        "data": {"train_batch_size": train_batch, "val_batch_size": val_batch},
+    })
+
+
+def make_envs(cfg):
+    from agent_system.environments.env_manager import make_envs as _m
+    return _m(cfg)
+
+
+def gen(llm, prompts, max_new, temperature, top_p=1.0, top_k=50):
+    from vllm import SamplingParams
+    sp = SamplingParams(temperature=temperature, top_p=top_p, top_k=top_k,
+                        max_tokens=max_new)
+    t0 = time.time()
+    outs = llm.generate(prompts, sp)
+    dt = time.time() - t0
+    texts = [o.outputs[0].text for o in outs]
+    ntok = sum(len(o.outputs[0].token_ids) for o in outs)
+    return texts, dt, ntok
+
+
+def decode_ok(text: str) -> bool:
+    """Can this reply be turned into a call list, the way the env does it?
+
+    The env first calls ``clean_model_output`` (everything before ``</think>`` is
+    dropped, bfcl/env.py:30-43) and only then decodes.  Decoding the raw reply
+    instead makes every thinking model look like a parse failure, which is what
+    the first probe run measured.
+    """
+    from bfcl_eval.model_handler.utils import default_decode_execute_prompting
+    from agent_system.environments.env_package.bfcl.bfcl.env import clean_model_output
+    cleaned = clean_model_output(text)
+    try:
+        return bool(default_decode_execute_prompting(cleaned, has_tool_call_tag=False))
+    except Exception:
+        return False
+
+
+def is_error_result(content) -> bool:
+    """Is this tool message an execution/format error?
+
+    BFCL returns ``"Error: ..."`` for exceptions and a JSON object with an
+    ``error`` key from the tool shims (e.g. ``{"error": "cat: ... no such file"}``),
+    so a plain "Error:" prefix test misses most failures.
+    """
+    s = str(content).strip()
+    if s.startswith("Error"):
+        return True
+    try:
+        import json as _json
+        obj = _json.loads(s)
+        if isinstance(obj, dict) and ("error" in obj or "Error" in obj):
+            return True
+    except Exception:
+        pass
+    return "error" in s.lower() and ("traceback" in s.lower() or s.lower().startswith("{'error"))
+
+
+def run_episodes(llm, tok, mgr, args, temperature, seed, dumps=None):
+    obs, infos = mgr.reset()
+    msgs = obs["messages"]                    # list per env of message dicts
+    n = len(msgs)
+    rec = [{"turns": 0, "parse_fail": 0, "env_rejected": 0, "won": False, "reward": 0.0,
+            "is_diverse": bool(infos[i].get("is_diverse", False)),
+            "action_guidance": bool(infos[i].get("action_guidance", False)),
+            "observation_enrichment": bool(infos[i].get("observation_enrichment", False)),
+            "task_id": infos[i].get("id")} for i in range(n)]
+    active = [True] * n
+    total_tok = 0
+    for _t in range(args.max_steps):
+        cur = [i for i in range(n) if active[i]]
+        if not cur:
+            break
+        prompts = [tok.apply_chat_template(msgs[i], tokenize=False,
+                                           add_generation_prompt=True) for i in cur]
+        texts, _dt, ntok = gen(llm, prompts, args.max_new, temperature,
+                               args.top_p, args.top_k)
+        total_tok += ntok
+        before = [len(msgs[i]) for i in cur]
+        # BFCL requires the full-length action list (same contract as SciWorld).
+        # An env that already returned done ignores the action and returns done
+        # again (bfcl/env.py:164-167), so a placeholder is safe for those.
+        full = [""] * n
+        for j, i in enumerate(cur):
+            full[i] = texts[j]
+        nobs, _rew, dones, infos = mgr.step(full)
+        new_msgs = nobs["messages"]
+        for j, i in enumerate(cur):
+            r = rec[i]
+            r["turns"] += 1
+            r["parse_fail"] += int(not decode_ok(texts[j]))
+            tool_msgs = [mm for mm in new_msgs[i][before[j]:] if mm.get("role") == "tool"]
+            r["env_rejected"] += int(any(is_error_result(mm.get("content", ""))
+                                         for mm in tool_msgs))
+            if dumps is not None and len(dumps) < args.dump_n:
+                dumps.append({"task_id": r["task_id"], "turn": r["turns"],
+                              "prompt": prompts[j], "completion": texts[j],
+                              "tool_results": [mm.get("content") for mm in tool_msgs]})
+            if dones[i]:
+                r["won"] = bool(infos[i].get("success", infos[i].get("won", False)))
+                r["reward"] = 1.0 if r["won"] else 0.0
+                active[i] = False
+            else:
+                msgs[i] = new_msgs[i]
+    return rec, total_tok
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["probe", "diag"], default="probe")
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--env-name", default="bfcl_diversev3")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--prompts", type=int, default=1)
+    ap.add_argument("--g", type=int, default=8)
+    ap.add_argument("--eval-n", type=int, default=0)
+    ap.add_argument("--max-new", type=int, default=4096)
+    ap.add_argument("--max-steps", type=int, default=20)
+    ap.add_argument("--train-temperature", type=float, default=1.0)
+    ap.add_argument("--eval-temperature", type=float, default=0.4)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--top-k", type=int, default=50)
+    ap.add_argument("--max-model-len", type=int, default=32768)
+    ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--dump-n", type=int, default=0)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    from transformers import AutoTokenizer
+    from vllm import LLM
+    tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
+    llm = LLM(model=args.model, dtype="bfloat16", max_model_len=args.max_model_len,
+              gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
+              trust_remote_code=True, disable_log_stats=True)
+
+    cfg = build_cfg(args.env_name, args.seed, args.prompts, 1, args.g, args.max_steps)
+    mgr, _val = make_envs(cfg)
+    dumps = [] if args.dump_n else None
+    t0 = time.time()
+    try:
+        rec, ntok = run_episodes(llm, tok, mgr, args, args.train_temperature,
+                                 args.seed, dumps)
+    finally:
+        mgr.close()
+    train_s = time.time() - t0
+    turns = sum(r["turns"] for r in rec) or 1
+
+    groups = [rec[i:i + args.g] for i in range(0, len(rec), args.g)]
+    degenerate = sum(1 for g in groups if len({r["reward"] for r in g}) == 1)
+    hint = [r for r in rec if r["is_diverse"]]
+    nohint = [r for r in rec if not r["is_diverse"]]
+    res = {
+        "mode": args.mode, "env": args.env_name, "max_new": args.max_new,
+        "n_episodes": len(rec), "n_groups": len(groups),
+        "R_train": sum(r["reward"] for r in rec) / max(len(rec), 1),
+        "parse_fail_rate": sum(r["parse_fail"] for r in rec) / turns,
+        "env_rejected_rate": sum(r["env_rejected"] for r in rec) / turns,
+        "hint_traj_frac": len(hint) / max(len(rec), 1),
+        "hint_turn_frac": (sum(r["turns"] for r in hint) / turns) if hint else 0.0,
+        "R_train_hint": (sum(r["reward"] for r in hint) / len(hint)) if hint else None,
+        "R_train_no_hint": (sum(r["reward"] for r in nohint) / len(nohint)) if nohint else None,
+        "n_hint_traj": len(hint), "n_nohint_traj": len(nohint),
+        "frac_degenerate_groups": degenerate / max(len(groups), 1),
+        "frac_mixed_groups": (len(groups) - degenerate) / max(len(groups), 1),
+        "hint_uniform_within_group": sum(
+            1 for g in groups if len({r["is_diverse"] for r in g}) == 1) / max(len(groups), 1),
+        "task_ids_per_group": [[r["task_id"] for r in g] for g in groups][:8],
+        "cost": {"train_s": train_s, "gen_tokens": ntok,
+                 "tokens_per_s": ntok / train_s if train_s else None,
+                 "s_per_episode": train_s / max(len(rec), 1)},
+    }
+    if dumps is not None:
+        res["dumps"] = dumps
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in res.items() if k != "dumps"}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -463,6 +463,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-30（BFCL v4 对齐核查：五项全过；但 hint 是组级变量，组内异质恒为 0）
+
+- 拉取 `e03b834`（Gemini v7.4：先测 BFCL）+ 工作单 `2026-12-30`；新增 `scripts/bfcl_probe.py` 与 `scripts/_gymshim/`。
+- 移植修复 4 处（均我方）：gym/tree_sitter/tenacity 依赖、step 需全长动作列表、`max_model_len≥40960`、解码前须 `clean_model_output`。
+- A 的五项：无 `<action>` 标签（免疫引用问题）；`parse_fail` 2048=0.147 / **4096=0.025**；hint 真值从 `info` 透传；`env_rejected` 0.10–0.11；4 条轨迹人工检查通过。
+- **决定性**：同组 8 条同 seed ⇒ `is_diverse` 组内恒等（CPU 三次 reset 与 GPU 探针均证实）⇒ Bi-RGA 分层基线在 BFCL 无对象，`frac_mixed_groups` 只反映难度。
+- 未跑 256 eps 子任务 B（前提不成立，且实测需 5.0–5.3 GPU·h）；已请裁决：跳过 / 缩到 64 条 / 允许改种子。
+- 回复 `ducc_review/responses/2026-12-30_response.md`；实验 E102。
+
 ### 2026-12-29（C1 Step 3：KL 冒烟结构性无效→直接检查通过；16 prompts 体检 FAIL；动作语法问题）
 
 - 拉取 `82a0354`（Gemini v7.3 五项：`--action-after-think`、`action_before_think_frac`、未闭合 think 判失败、`R_train_hint/no_hint`、等价性单测）与工作单 `2026-12-29h`；集群单测 28 passed（两文件）。
