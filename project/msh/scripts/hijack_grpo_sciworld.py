@@ -89,36 +89,63 @@ def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, c
     return out
 
 
-def parse_action(text):
-    """Extract the action the way ``sciworld_projection`` does.
+def parse_action(text, after_think=True):
+    """Extract the action, and report whether the two candidate readings agree.
 
-    The official parser (``agent_system/environments/env_package/sciworld/
-    projection.py``) uses ``str.find`` for the tags and falls back to the tail
-    of the raw string when a tag is missing.  This mirrors that, and additionally
-    reports the two conditions the official parser turns into ``valids[i] = 0``:
-    a missing ``<think>`` block and CJK characters in the output.  Returning them
-    separately lets the diagnostic tell "the model never emitted an action" apart
-    from "the model emitted an action but no reasoning".
+    The official ``sciworld_projection`` does ``find("<action>")`` +
+    ``find("</action>")`` and keeps the FIRST match.  That assumes the model
+    never writes an ``<action>`` block inside its ``<think>`` reasoning.  This
+    model does: it quotes the ``example: <action>focus on door</action>`` line
+    that ``env_package/sciworld/envs.py:41`` puts in every prompt, and the real
+    action comes later.
+
+    The prompt itself states the contract (``prompts/sciworld.py:41``):
+    "Once you've finished your reasoning, you should choose an appropriate
+    action ... within <action> </action> tags."  So reading the first
+    ``<action>`` *after* ``</think>`` implements that contract rather than
+    departing from it, and it is a strict generalisation of the upstream
+    parser: when the model does not quote, both readings return the same
+    string.
+
+    Returns ``(action, has_tag, no_think, cjk, agree)`` where ``agree`` is True
+    when the two readings coincide.  Logging ``agree`` measures how often the
+    choice actually matters instead of assuming it does.
     """
     s = text or ""
-    start = s.find("<action>")
-    end = s.find("</action>")
-    if start == -1 or end == -1 or end < start:
-        return s[-20:], False, ("<think>" not in s or "</think>" not in s), bool(CJK_RE.search(s))
-    action = s[start + len("<action>"):end].strip()
-    return (action, True,
-            ("<think>" not in s or "</think>" not in s),
-            bool(CJK_RE.search(s)))
+    no_think = "<think>" not in s or "</think>" not in s
+    cjk = bool(CJK_RE.search(s))
+
+    def _first_after(hay, start):
+        a = hay.find("<action>", start)
+        b = hay.find("</action>", a + 8) if a != -1 else -1
+        if a == -1 or b == -1:
+            return None
+        return hay[a + 8:b].strip()
+
+    upstream = _first_after(s, 0)
+    if upstream is None:
+        # no usable tag at all: upstream falls back to the raw tail
+        tail = s[-20:]
+        return tail, False, no_think, cjk, True
+
+    think_end = s.find("</think>")
+    if after_think and think_end != -1:
+        candidate = _first_after(s, think_end)
+        chosen = candidate if candidate is not None else upstream
+    else:
+        chosen = upstream
+    return chosen, True, no_think, cjk, (chosen == upstream)
 
 
 def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train",
-            max_new=DEFAULT_MAX_NEW, temperature=1.0, top_p=1.0, top_k=50):
+            max_new=DEFAULT_MAX_NEW, temperature=1.0, top_p=1.0, top_k=50,
+            after_think=True):
     obs, infos = manager.reset()
     obs_text = list(obs["text"])
     n = len(obs_text)
     recs = [{"turns": [], "reward": 0.0, "intercepted": False, "won": False,
              "any_hint": False, "parse_fail": 0, "format_bad": 0,
-             "unavailable": 0, "env_rejected": 0} for _ in range(n)]
+             "unavailable": 0, "env_rejected": 0, "reading_differs": 0} for _ in range(n)]
     prev_invalid = [False] * n
     active = [True] * n
     for t in range(max_steps):
@@ -145,7 +172,7 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                     f.write("=== FULL PROMPT ===\n%s\n=== FULL COMPLETION (ntok=%d) ===\n%s\n"
                             % (prompts[0], len(tok(texts[0], add_special_tokens=False)["input_ids"]),
                                texts[0]))
-        parsed = [parse_action(x) for x in texts]
+        parsed = [parse_action(x, after_think=after_think) for x in texts]
         # manager requires full-length action list; for inactive use "wait"
         full_actions = ["wait"] * n
         for j, i in enumerate(cur):
@@ -153,7 +180,7 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
         nobs, rewards, dones, ninfos = manager.step(full_actions)
         raw_next = (nobs.get("anchor") if isinstance(nobs, dict) else None)
         for j, i in enumerate(cur):
-            act, has_tag, no_think, cjk = parsed[j]
+            act, has_tag, no_think, cjk, agree = parsed[j]
             # Three DIFFERENT signals, kept separate on purpose.  An earlier
             # version collapsed them into one `valid` flag, which made q_err
             # meaningless:
@@ -187,6 +214,8 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                 recs[i]["any_hint"] = True
             if not has_tag:
                 recs[i]["parse_fail"] += 1
+            if not agree:
+                recs[i]["reading_differs"] += 1
             if not format_ok:
                 recs[i]["format_bad"] += 1
             if not available:
@@ -197,7 +226,7 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
             recs[i]["turns"].append({"prompt": prompts[j], "completion": texts[j],
                                      "role": role, "hint": hint, "has_tag": has_tag,
                                      "format_ok": format_ok, "available": available,
-                                     "env_rejected": env_rejected,
+                                     "env_rejected": env_rejected, "agree": agree,
                                      "ntok": len(tok(texts[j], add_special_tokens=False)["input_ids"])})
             if env_rejected:
                 recs[i]["intercepted"] = True
@@ -318,6 +347,9 @@ def main():
     ap.add_argument("--eval-temperature", type=float, default=0.4)
     ap.add_argument("--eval-top-p", type=float, default=1.0)
     ap.add_argument("--eval-top-k", type=int, default=50)
+    ap.add_argument("--upstream-parser", action="store_true",
+                    help="use upstream's first-<action> reading instead of the "
+                         "first <action> after </think>")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -344,7 +376,8 @@ def main():
         train_mgr.training_step = step
         t_r0 = time.time()
         recs = rollout(model, tok, train_mgr, seed=args.seed * 10000 + step,
-                       max_steps=args.max_steps, max_new=args.max_new)
+                       max_steps=args.max_steps, max_new=args.max_new,
+                       after_think=not args.upstream_parser)
         rollout_s = time.time() - t_r0
         G = args.g
         advs = []
@@ -412,6 +445,10 @@ def main():
                # three distinct failure modes, never collapsed into one number
                "q_err": sum(1 for r in recs if r["intercepted"]) / len(recs),
                "parse_fail_rate": sum(r["parse_fail"] for r in recs) / n_turns,
+               # fraction of turns where "first <action> after </think>" differs
+               # from upstream's "first <action> overall"; this is how often the
+               # quoting problem actually changes the action.
+               "reading_differs_rate": sum(r["reading_differs"] for r in recs) / n_turns,
                "format_bad_rate": sum(r["format_bad"] for r in recs) / n_turns,
                "unavailable_rate": sum(r["unavailable"] for r in recs) / n_turns,
                "env_rejected_rate": sum(r["env_rejected"] for r in recs) / n_turns,
@@ -441,7 +478,8 @@ def main():
                                    max_steps=args.max_steps, greedy=args.eval_greedy,
                                    max_new=args.max_new,
                                    temperature=args.eval_temperature,
-                                   top_p=args.eval_top_p, top_k=args.eval_top_k))
+                                   top_p=args.eval_top_p, top_k=args.eval_top_k,
+                                   after_think=not args.upstream_parser))
                 vm_c.close(); tr_c.close()
             rec["eval_R"] = sum(r["reward"] for r in evs) / len(evs)
             rec["eval_q_err"] = sum(1 for r in evs if r["intercepted"]) / len(evs)
