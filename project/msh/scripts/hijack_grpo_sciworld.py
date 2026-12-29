@@ -66,7 +66,8 @@ def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps):
 
 
 @torch.no_grad()
-def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, chunk=8):
+def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, chunk=8,
+             temperature=1.0, top_p=1.0, top_k=50):
     random.seed(seed); torch.manual_seed(seed)
     was = model.training; model.eval()
     out = []
@@ -77,7 +78,7 @@ def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, c
         if greedy:
             kw.update(do_sample=False)
         else:
-            kw.update(do_sample=True, temperature=1.0, top_p=1.0, top_k=50)
+            kw.update(do_sample=True, temperature=temperature, top_p=top_p, top_k=top_k)
         g = model.generate(**enc, **kw)
         if os.environ.get("MSH_DEBUG_TEXT") and i == 0:
             print("DBG len_in", enc["input_ids"].shape[1], "len_gen", g.shape[1]-enc["input_ids"].shape[1],
@@ -111,7 +112,7 @@ def parse_action(text):
 
 
 def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train",
-            max_new=DEFAULT_MAX_NEW):
+            max_new=DEFAULT_MAX_NEW, temperature=1.0, top_p=1.0, top_k=50):
     obs, infos = manager.reset()
     obs_text = list(obs["text"])
     n = len(obs_text)
@@ -132,7 +133,8 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
             [{"role": "user", "content": obs_text[i]}],
             tokenize=False, add_generation_prompt=True) for i in cur]
         texts = generate(model, tok, prompts, seed + t * 7919, greedy=greedy,
-                         max_new=max_new, chunk=8 if model.training else 16)
+                         max_new=max_new, chunk=8 if model.training else 16,
+                         temperature=temperature, top_p=top_p, top_k=top_k)
         if os.environ.get("MSH_DEBUG_TEXT"):
             print("RAW_ACTION:", repr(texts[0])[:400], flush=True)
             # full prompt + full completion of trajectory 0, first turn only:
@@ -278,6 +280,16 @@ def main():
     ap.add_argument("--max-new", type=int, default=DEFAULT_MAX_NEW,
                     help="response token budget; EnvAsScaffold uses 2048")
     ap.add_argument("--model", default=MODEL, help="HF model path")
+    # EnvAsScaffold's run_sciworld.sh evaluates with
+    #   val_kwargs.temperature=0.4, val_kwargs.do_sample=True
+    # Greedy decoding is degenerate for Qwen3-4B-Thinking-2507 on SciWorld: the
+    # chain of thought loops ("Wait, ..." / "Alternatively, ...") and never
+    # closes </think>, even at 4096 tokens, so every eval turn fails to parse.
+    ap.add_argument("--eval-greedy", action="store_true",
+                    help="use greedy for eval (upstream does NOT; it is degenerate here)")
+    ap.add_argument("--eval-temperature", type=float, default=0.4)
+    ap.add_argument("--eval-top-p", type=float, default=1.0)
+    ap.add_argument("--eval-top-k", type=int, default=50)
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -398,8 +410,10 @@ def main():
                 tr_c, vm_c = make_envs(ccfg)
                 vm_c.training_step = 10 ** 6
                 evs.extend(rollout(model, tok, vm_c, seed=args.seed * 100 + step + start,
-                                   max_steps=args.max_steps, greedy=True,
-                                   max_new=args.max_new))
+                                   max_steps=args.max_steps, greedy=args.eval_greedy,
+                                   max_new=args.max_new,
+                                   temperature=args.eval_temperature,
+                                   top_p=args.eval_top_p, top_k=args.eval_top_k))
                 vm_c.close(); tr_c.close()
             rec["eval_R"] = sum(r["reward"] for r in evs) / len(evs)
             rec["eval_q_err"] = sum(1 for r in evs if r["intercepted"]) / len(evs)
