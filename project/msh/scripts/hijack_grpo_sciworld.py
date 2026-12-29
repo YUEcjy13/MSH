@@ -14,6 +14,7 @@ import os
 import random
 import re
 import sys
+import time
 from pathlib import Path
 
 import torch
@@ -134,6 +135,14 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                          max_new=max_new, chunk=8 if model.training else 16)
         if os.environ.get("MSH_DEBUG_TEXT"):
             print("RAW_ACTION:", repr(texts[0])[:400], flush=True)
+            # full prompt + full completion of trajectory 0, first turn only:
+            # the only way to see whether <action> was cut off by the budget
+            dbg = os.environ.get("MSH_DEBUG_FILE")
+            if dbg and t == 0 and not greedy:
+                with open(dbg, "w") as f:
+                    f.write("=== FULL PROMPT ===\n%s\n=== FULL COMPLETION (ntok=%d) ===\n%s\n"
+                            % (prompts[0], len(tok(texts[0], add_special_tokens=False)["input_ids"]),
+                               texts[0]))
         parsed = [parse_action(x) for x in texts]
         # manager requires full-length action list; for inactive use "wait"
         full_actions = ["wait"] * n
@@ -293,8 +302,10 @@ def main():
     metrics = []
     for step in range(1, args.steps + 1):
         train_mgr.training_step = step
+        t_r0 = time.time()
         recs = rollout(model, tok, train_mgr, seed=args.seed * 10000 + step,
                        max_steps=args.max_steps, max_new=args.max_new)
+        rollout_s = time.time() - t_r0
         G = args.g
         advs = []
         n_degenerate = 0
@@ -371,8 +382,15 @@ def main():
                "sum_A": sum(advs), "grad_norm": gn,
                # No projection is implemented in this probe, so these are unknown,
                # not zero.  The previous version logged 0.0, which read as data.
-               "err_shift_frac": None, "rec_shift_frac": None}
+               "err_shift_frac": None, "rec_shift_frac": None,
+               # cost instrumentation: decides whether C1-Probe needs vLLM rollout
+               "rollout_s": rollout_s,
+               "n_episodes": len(recs),
+               "s_per_episode": rollout_s / max(len(recs), 1),
+               "peak_gib": (torch.cuda.max_memory_allocated() / 2**30
+                            if torch.cuda.is_available() else None)}
         if step % args.eval_every == 0 or step == args.steps:
+            t_e0 = time.time()
             evs = []
             for start in range(0, args.eval_n, eval_chunk):
                 n_chunk = min(eval_chunk, args.eval_n - start)
@@ -390,6 +408,8 @@ def main():
             rec["eval_format_bad_rate"] = sum(r["format_bad"] for r in evs) / ev_turns
             rec["eval_env_rejected_rate"] = sum(r["env_rejected"] for r in evs) / ev_turns
             rec["eval_hint_turn_frac"] = sum(1 for r in evs for t in r["turns"] if t["hint"]) / ev_turns
+            rec["eval_s"] = time.time() - t_e0
+            rec["eval_s_per_episode"] = rec["eval_s"] / max(len(evs), 1)
         metrics.append(rec)
         print(json.dumps(rec), flush=True)
         Path(args.out).write_text(json.dumps({"args": vars(args), "metrics": metrics}, indent=1))
