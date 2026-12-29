@@ -1,0 +1,152 @@
+diff --git a/agent_system/environments/env_manager.py b/agent_system/environments/env_manager.py
+index 1ac7e18..7edf1be 100644
+--- a/agent_system/environments/env_manager.py
++++ b/agent_system/environments/env_manager.py
+@@ -666,9 +666,19 @@ def make_envs(config):
+     name = config.env.env_name.lower()
+     if name in ("bfcl", "bfcl_diversev3"):
+         from agent_system.environments.env_package.bfcl.envs import build_bfcl_envs
++        # Work order 2026-12-30c: hint status is a group-level constant upstream
++        # (same seed across the group).  "balanced" assigns it by within-group
++        # parity so each group has 4 hinted / 4 clean rollouts and Bi-RGA's
++        # stratified baseline has something to stratify; "random" keeps upstream.
++        _bfcl = config.env.get("bfcl", None) if hasattr(config.env, "bfcl") else None
++        diverse_mode = (_bfcl or {}).get("diverse_mode", "balanced") if _bfcl else "balanced"
++        _categories = (_bfcl or {}).get("categories", None) if _bfcl else None
++        print(f"[bfcl] diverse_mode = {diverse_mode} categories = {_categories}")
+         train = build_bfcl_envs(config.env.seed, config.data.train_batch_size, group_n,
+                                is_train=True, resources_per_worker=resources,
+-                               is_diverse=name == "bfcl_diversev3")
++                               is_diverse=name == "bfcl_diversev3",
++                               diverse_mode=diverse_mode,
++                               category_filter=list(_categories) if _categories else None)
+         val = build_bfcl_envs(config.env.seed + 1000, config.data.val_batch_size, 1,
+                              is_train=False, resources_per_worker=resources)
+         projection = lambda actions: (actions, [True] * len(actions))
+diff --git a/agent_system/environments/env_package/bfcl/envs.py b/agent_system/environments/env_package/bfcl/envs.py
+index ec23251..ad7aae4 100644
+--- a/agent_system/environments/env_package/bfcl/envs.py
++++ b/agent_system/environments/env_package/bfcl/envs.py
+@@ -170,7 +170,11 @@ class BFCLWorker:
+     def set_training_step(self, step: int):
+         self.training_step = step
+ 
+-    def reset(self, seed: int = None):
++    def reset(self, seed: int = None, force_diverse: bool = None):
++        # ``seed`` has three uses in this method: picking the task, drawing the
++        # hint, and seeding the inner env.  ``force_diverse`` overrides ONLY the
++        # hint draw, so the group keeps one shared task while the hint status can
++        # differ within the group (work order 2026-12-30c).
+         self.global_step_count = getattr(self, "training_step", self.global_step_count + 1)
+         print("global_step_count:", self.global_step_count)
+ 
+@@ -197,11 +201,14 @@ class BFCLWorker:
+             print(f"Validation mode reset: choose data {selected_id}")
+         
+ 
+-        is_diverse = False
+-        if self.is_train and self.is_diverse:
+-            rng = random.Random(seed)
+-            if rng.random() > 0.5:
+-                is_diverse = True
++        if force_diverse is not None:
++            is_diverse = bool(force_diverse)
++        else:
++            is_diverse = False
++            if self.is_train and self.is_diverse:
++                rng = random.Random(seed)
++                if rng.random() > 0.5:
++                    is_diverse = True
+         is_diverse = is_diverse if self.is_train else False #  验证的时候强制关闭提示
+ 
+ 
+@@ -218,7 +225,14 @@ class BFCLWorker:
+         self.env = self.env_class(current_data, current_gt, action_guidance=action_guidance,observation_enrichment=observation_enrichment)
+         
+         obs, info = self.env.reset(seed=seed)
+-        
++
++        # Diagnostic only (work order 2026-12-30, item 3): expose the hint draw
++        # that this worker actually made, so callers read the real flag instead
++        # of guessing from prompt text.  Behaviour is unchanged.
++        info["is_diverse"] = bool(is_diverse)
++        info["action_guidance"] = bool(action_guidance)
++        info["observation_enrichment"] = bool(observation_enrichment)
++
+         return obs, info
+ 
+     def step(self, action: str):
+@@ -250,6 +264,7 @@ class BFCLMultiProcessEnv(gym.Env):
+                  resources_per_worker={"num_cpus": 1},
+                  is_train=True,
+                  is_diverse=False,
++                 diverse_mode="balanced",
+                  env_kwargs=None):
+         
+         super().__init__()
+@@ -257,6 +272,8 @@ class BFCLMultiProcessEnv(gym.Env):
+             ray.init()
+             
+         self.is_train = is_train
++        self.is_diverse = is_diverse       # whether hints are on at all for this split
++        self.diverse_mode = diverse_mode   # "balanced" (4/4 per group) or "random"
+         self.group_n = group_n
+         self.env_num = env_num
+         self.num_processes = env_num * group_n
+@@ -311,9 +328,21 @@ class BFCLMultiProcessEnv(gym.Env):
+         else:
+             base_seeds = np.random.randint(2**16, 2**32 - 1, size=self.env_num)
+ 
++        # NOTE: np.repeat is load-bearing -- it is what makes every worker in a
++        # group see the same task.  Do not "improve" it by mixing the index in.
+         seeds = np.repeat(base_seeds, self.group_n).tolist()
+ 
+-        futures = [worker.reset.remote(s) for worker, s in zip(self.workers, seeds)]
++        if self.is_train and self.is_diverse and self.diverse_mode == "balanced":
++            # Balanced heterogeneity: inside every group even indices get the hint
++            # and odd ones do not -> strictly 4/4, zero allocation variance.  Same
++            # logic as SciWorld V8 (env_manager.py:570).
++            flags = [j % 2 == 0 for _ in base_seeds for j in range(self.group_n)]
++            assert len(flags) == len(seeds) == self.num_processes, (len(flags), len(seeds))
++            assert flags[:self.group_n] == [j % 2 == 0 for j in range(self.group_n)]
++            futures = [worker.reset.remote(s, force_diverse=f)
++                       for worker, s, f in zip(self.workers, seeds, flags)]
++        else:
++            futures = [worker.reset.remote(s) for worker, s in zip(self.workers, seeds)]
+         results = ray.get(futures)
+         
+         obs_list, info_list = [], []
+@@ -337,6 +366,8 @@ def build_bfcl_envs(
+         is_train=True,
+         env_kwargs=None,
+         is_diverse=False,
++        diverse_mode="balanced",
++        category_filter=None,
+         **kwargs):
+     
+     from bfcl_eval.utils import load_dataset_entry
+@@ -357,6 +388,16 @@ def build_bfcl_envs(
+     valid_pool_ids = [tid for tid in pool_ids if tid in data_map and tid in gt_map]
+     if len(valid_pool_ids) != len(pool_ids):
+         raise ValueError("BFCL data or ground truth is incomplete for the requested split")
++    if category_filter:
++        # Work order 2026-12-30c asks for the ``base`` split: long_context prompts
++        # are 32k tokens and cost 70-75 s per episode.  Deliberately applied after
++        # the completeness check above, which compares against the full pool.
++        # Note the name: the function body rebinds ``categories`` to its own
++        # four-element list, so a parameter of that name would be shadowed.
++        valid_pool_ids = [tid for tid in valid_pool_ids
++                          if any(tid.startswith(c) for c in category_filter)]
++        if not valid_pool_ids:
++            raise ValueError(f"category_filter={category_filter} left an empty pool")
+     
+     fixed_ids_list = None
+     if not is_train:
+@@ -376,6 +417,7 @@ def build_bfcl_envs(
+         resources_per_worker=resources_per_worker,
+         is_train=is_train,
+         is_diverse=is_diverse,
++        diverse_mode=diverse_mode,
+         env_kwargs=env_kwargs
+     )
+     
