@@ -463,6 +463,16 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-30（BFCL balanced 注入：A′ 四项全过；B′ 判 BORDERLINE；60 步成本 77 GPU·h）
+
+- 拉取 `a826833`/工作单 `2026-12-30c`：外部模型承认其 seed 改法有 bug（会改任务选择），给出最小补丁——保留 `np.repeat`，只加 `force_diverse`。
+- 落地 `diverse_mode="balanced"`（组内 `j%2` 严格 4/4），补丁导出为 `ducc_review/patches/envasscaffold_bfcl_hint.patch`。
+- A′（CPU）：同组同题、`hint_uniform=0.0`、每组 [4,4,4,4]、整体 0.50 全过；base 类 id 正确。
+- 实现踩坑两处：`categories` 局部变量覆盖参数（改名 `category_filter`）、完整性检查须在过滤前。
+- B′（128 eps，1.29 GPU·h）：`parse_fail=0.094`、`env_rejected=0.113`、`R_train=0.086`、`mixed=0.3125`、hint 差 **−0.016**（−0.45 SE）、`A_err=−0.166`、`A_rec=−0.129`、触发率 0.25 ⇒ **BORDERLINE**。
+- 关键：BFCL 无"拦截—重试—救回"，`A_err` 天然为负；60 步 C1-Probe ≈77 GPU·h。
+- 回复 `ducc_review/responses/2026-12-30c_response.md`；实验 E103。
+
 ### 2026-12-30（BFCL v4 对齐核查：五项全过；但 hint 是组级变量，组内异质恒为 0）
 
 - 拉取 `e03b834`（Gemini v7.4：先测 BFCL）+ 工作单 `2026-12-30`；新增 `scripts/bfcl_probe.py` 与 `scripts/_gymshim/`。

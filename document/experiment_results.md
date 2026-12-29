@@ -2973,3 +2973,17 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **⇒ 后果**：Bi-RGA 的分层收缩基线在 BFCL 上没有对象；`frac_mixed_groups` 只能反映任务难度；`R_train_hint` vs `no_hint` 退化为组间对比。与 SciWorld V8（按 `i%2` 注入、组内天然异质，`hint_turn_frac=0.16`）不同。
 - **未跑子任务 B（256 eps）**：其两条门控都度量 hint 造成的组内异质，结构恒为 0；且实测单条 70–75 s，256 条约 5.0–5.3 GPU·h（高于工作单估的 3.8）。已请外部模型裁决（跳过 / 缩小到 64 条 / 或允许改种子 `seed+i` 制造组内异质）。
 - 成本 ≈ 0.75 GPU·h（含 4 次移植失败重跑）。产物：`runs/hijack_rl/bfcl_probe_{2048,4096}.json`；回复 `ducc_review/responses/2026-12-30_response.md`。
+
+---
+
+## E103 BFCL balanced 注入（工作单 2026-12-30c）：A′ 四项 CPU 校验全过；B′ 判 BORDERLINE
+
+- **补丁**（`ducc_review/patches/envasscaffold_bfcl_hint.patch`）：`BFCLWorker.reset(force_diverse=None)` 只覆盖 hint 判定，`np.repeat` 不动 ⇒ 同组同题不变；`diverse_mode="balanced"` 时组内按 `j%2` 严格 4/4（与 SciWorld V8 同构），断言 `len(flags)==len(seeds)==num_processes`。
+- **A′（CPU，0 GPU）**：同组同题 ✅、`hint_uniform_within_group=0.0` ✅、每组严格 `[4,4,4,4]`、整体 `hint_traj_frac=0.50`，base 类 id 为 `multi_turn_base_{30,51,70}`。
+- **实现中踩的两坑**：`build_bfcl_envs` 内部同名局部变量 `categories` 覆盖参数（改名 `category_filter`）；完整性检查须在过滤之前。
+- **计时**：base 类 79 s/episode（前测），实际 128 条 36.3 s/episode（多数 episode 提前结束）；long_context 108 s/ep。
+- **B′（16 prompts × G8 = 128 eps，base，4096，balanced，1.29 GPU·h）**：`R_train=0.086`（11/128）、`parse_fail=0.094` ✅、`env_rejected=0.113` ✅、`hint_traj_frac=0.50`、`hint_turn_frac=0.50`、`R_train_hint=0.078` vs `no_hint=0.094`（配对差 **−0.016**，−0.45 SE）、`A_hint=−0.016` / `A_no_hint=+0.016`、`A_err=−0.166`、`A_rec=−0.129`、`frac_mixed=0.3125`（5/16，95%CI[0.09,0.54]）、`frac_degenerate=0.6875`、投影触发率 0.25。
+- **判定 BORDERLINE**（mixed <0.35 且 hint 差 <0.10 且触发率 <0.30，但 mixed ≥0.25 且触发率 ≥0.10）。
+- **关键解读**：BFCL 没有"拦截—重试—救回"，`A_err` 天然为负 ⇒ `p_rescue>p_clean` 前提不存在；group 内相关仍强（iid 应有 0.51 混合组，实测 0.31）。
+- **成本**：BFCL 60 步 C1-Probe ≈ **77 GPU·h**（16 prompts）/ 39 GPU·h（8 prompts），远高于 SciWorld 的 37 GPU·h。
+- 产物：`runs/hijack_rl/bfcl_diag_base_128.json`、`bfcl_seed_check.json`、`bfcl_timing_base.json`；回复 `ducc_review/responses/2026-12-30c_response.md`。
