@@ -188,3 +188,36 @@ def test_three_validity_signals_are_distinct_fields():
     # "never emitted an action" from "emitted one without reasoning".
     _, has_tag2, no_think2, _ = M.parse_action("<action>look around</action>")
     assert has_tag2 is True and no_think2 is True
+
+
+
+
+# ------------------------------------------------------------- KL regulariser
+def _real_torch():
+    """The module was loaded with a stubbed torch; swap in the real one."""
+    import torch
+    M.torch = torch
+    return torch
+
+
+def test_low_var_kl_is_zero_when_policy_equals_reference():
+    """k3 estimator: at policy == ref the per-token KL must be exactly 0."""
+    torch = _real_torch()
+    lp = torch.log(torch.tensor([[0.5, 0.3, 0.2]]))
+    assert torch.allclose(M.low_var_kl(lp, lp), torch.zeros(1, 3), atol=1e-6)
+
+
+def test_low_var_kl_matches_k3_and_clamps():
+    """kld = clamp(exp(ref-policy) - (ref-policy) - 1, -10, 10), same as verl."""
+    torch = _real_torch()
+    pol = torch.log(torch.tensor([0.5]))
+    ref = torch.log(torch.tensor([0.25]))       # ref - policy = log(0.5)
+    d = float(ref - pol)
+    want = max(-10.0, min(10.0, math.exp(d) - d - 1))
+    assert abs(float(M.low_var_kl(pol, ref)) - want) < 1e-6
+    # k3 is non-negative by construction (e^d - d - 1 >= 0); a large gap in
+    # either direction saturates the +10 clamp.  The -10 bound only exists to
+    # absorb numerical noise, it is not reachable in exact arithmetic.
+    assert float(M.low_var_kl(pol, pol + 100.0)) == 10.0
+    assert float(M.low_var_kl(pol, pol - 100.0)) == 10.0
+    assert float(M.low_var_kl(pol, ref)) >= 0.0

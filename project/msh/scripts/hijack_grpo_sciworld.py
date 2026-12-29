@@ -214,7 +214,18 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
     return recs
 
 
-def token_loss(model, tok, recs, advs, mb=1, max_len=4096):
+def low_var_kl(policy_logp, ref_logp):
+    """Upstream's low_var_kl / k3 estimator (verl core_algos.py:638-641).
+
+    kl = ref - policy; kld = clamp(exp(kl) - kl - 1, -10, 10).  Unbiased and
+    lower variance than log(policy/ref), which matters at kl_coef=0.01 where the
+    per-token term is tiny.
+    """
+    kl = ref_logp - policy_logp
+    return torch.clamp(torch.exp(kl) - kl - 1, min=-10, max=10)
+
+
+def token_loss(model, tok, recs, advs, mb=1, max_len=4096, kl_coef=0.0):
     """Token-mean policy-gradient loss, accumulated across micro-batches.
 
     Two fixes over the first version:
@@ -233,6 +244,7 @@ def token_loss(model, tok, recs, advs, mb=1, max_len=4096):
     """
     num = torch.zeros((), device="cuda")
     den = torch.zeros((), device="cuda")
+    kl_num = torch.zeros((), device="cuda")
     for i in range(0, len(recs), mb):
         ids, labels, weights = [], [], []
         for r, A in zip(recs[i:i + mb], advs[i:i + mb]):
@@ -260,9 +272,21 @@ def token_loss(model, tok, recs, advs, mb=1, max_len=4096):
         valid = (tgt != -100).float()
         num = num + (tok_lp * valid * w[:, 1:]).sum()
         den = den + valid.sum()
-    loss = -(num / den.clamp(min=1))
+        if kl_coef > 0.0:
+            # Reference policy = the same weights with the LoRA adapter off.
+            # Upstream keeps a separate frozen ref model (use_kl_loss=True);
+            # disabling the adapter is the LoRA equivalent and costs one extra
+            # forward pass, no extra weights.
+            with torch.no_grad(), model.disable_adapter():
+                ref_logits = model(input_ids=input_ids, attention_mask=attn).logits[:, :-1]
+                ref_lp = torch.log_softmax(ref_logits.float(), -1)
+                ref_tok_lp = ref_lp.gather(-1, tgt.clamp(min=0).unsqueeze(-1)).squeeze(-1)
+            kld = low_var_kl(tok_lp.detach(), ref_tok_lp)
+            kl_num = kl_num + (kld * valid).sum()
+    kl_loss = (kl_num / den.clamp(min=1)) if kl_coef > 0.0 else torch.zeros((), device="cuda")
+    loss = -(num / den.clamp(min=1)) + kl_coef * kl_loss
     loss.backward()
-    return float(loss.detach())
+    return float(loss.detach()), float(kl_loss.detach())
 
 
 def main():
@@ -276,6 +300,10 @@ def main():
     ap.add_argument("--eval-every", type=int, default=10)
     ap.add_argument("--eval-n", type=int, default=128)
     ap.add_argument("--lr", type=float, default=2e-6)
+    # EnvAsScaffold run_sciworld.sh: use_kl_loss=True, kl_loss_coef=0.01,
+    # kl_loss_type=low_var_kl.  Our port originally had no KL at all; since the
+    # pathology is training instability, a reference point is needed to judge it.
+    ap.add_argument("--kl-coef", type=float, default=0.01)
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-new", type=int, default=DEFAULT_MAX_NEW,
                     help="response token budget; EnvAsScaffold uses 2048")
@@ -340,7 +368,7 @@ def main():
                 sd = sd
             advs.extend([(x - mu) / sd if sd > 0 else 0.0 for x in R])
         model.train(); opt.zero_grad()
-        loss = token_loss(model, tok, recs, advs)
+        loss, kl_loss = token_loss(model, tok, recs, advs, kl_coef=args.kl_coef)
         gn = float(torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0))
         opt.step()
 
@@ -374,7 +402,7 @@ def main():
 
         n_turns = sum(len(r["turns"]) for r in recs) or 1
         Aerr, Arec = mean_role("err"), mean_role("rec")
-        rec = {"step": step, "global_step_count": getattr(train_mgr, "global_step_count", None), "loss": loss, "R_train": sum(r["reward"] for r in recs) / len(recs),
+        rec = {"step": step, "global_step_count": getattr(train_mgr, "global_step_count", None), "loss": loss, "kl_loss": kl_loss, "kl_coef": args.kl_coef, "R_train": sum(r["reward"] for r in recs) / len(recs),
                "A_err": Aerr, "A_rec": Arec, "A_clean": mean_role("norm"),
                # heterogeneous-feedback split (drives Bi-RGA step 1)
                "A_hint": mean_by_hint(True), "A_no_hint": mean_by_hint(False),
