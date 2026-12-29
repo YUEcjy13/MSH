@@ -22,11 +22,29 @@ from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 REPO = Path("/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/third_party/EnvAsScaffold")
-sys.path.insert(0, str(REPO))
-from agent_system.environments.env_manager import make_envs  # noqa: E402
+if REPO.exists():
+    sys.path.insert(0, str(REPO))
+
+
+def make_envs(cfg):
+    """Lazy import so the pure helpers (parse_action, group stats) can be unit
+    tested without the EnvAsScaffold tree or a GPU present."""
+    from agent_system.environments.env_manager import make_envs as _make_envs
+    return _make_envs(cfg)
 
 MODEL = "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/model/Qwen3-4B-Instruct-2507"
 ACTION_RE = re.compile(r"<action>(.*?)</action>", re.S)
+THINK_RE = re.compile(r"<think>.*?</think>", re.S)
+CJK_RE = re.compile(r"[一-鿿]")
+
+# EnvAsScaffold's scripts/train.sh uses data.max_response_length=2048.  The
+# SciWorld template asks the model to reason inside <think></think> BEFORE it
+# emits <action>, so a 4B model's chain of thought routinely runs past a few
+# hundred tokens.  Generating only 256 truncated the reply before the action
+# tag, which made parse_action fall through to its tail fallback and turned
+# almost every turn into an invalid action -- that is what drove q_err -> 1.0
+# and R_train -> 0 in the first C1-A run.  Keep this at the official value.
+DEFAULT_MAX_NEW = 2048
 
 
 def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps):
@@ -43,7 +61,7 @@ def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps):
 
 
 @torch.no_grad()
-def generate(model, tok, prompts, seed, greedy=False, max_new=256, chunk=8):
+def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, chunk=8):
     random.seed(seed); torch.manual_seed(seed)
     was = model.training; model.eval()
     out = []
@@ -66,49 +84,89 @@ def generate(model, tok, prompts, seed, greedy=False, max_new=256, chunk=8):
 
 
 def parse_action(text):
-    m = ACTION_RE.search(text or "")
-    if m:
-        return m.group(1).strip()
-    return (text or "").strip()[-30:]
+    """Extract the action the way ``sciworld_projection`` does.
+
+    The official parser (``agent_system/environments/env_package/sciworld/
+    projection.py``) uses ``str.find`` for the tags and falls back to the tail
+    of the raw string when a tag is missing.  This mirrors that, and additionally
+    reports the two conditions the official parser turns into ``valids[i] = 0``:
+    a missing ``<think>`` block and CJK characters in the output.  Returning them
+    separately lets the diagnostic tell "the model never emitted an action" apart
+    from "the model emitted an action but no reasoning".
+    """
+    s = text or ""
+    start = s.find("<action>")
+    end = s.find("</action>")
+    if start == -1 or end == -1 or end < start:
+        return s[-20:], False, ("<think>" not in s or "</think>" not in s), bool(CJK_RE.search(s))
+    action = s[start + len("<action>"):end].strip()
+    return (action, True,
+            ("<think>" not in s or "</think>" not in s),
+            bool(CJK_RE.search(s)))
 
 
-def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train"):
+def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train",
+            max_new=DEFAULT_MAX_NEW):
     obs, infos = manager.reset()
     obs_text = list(obs["text"])
     n = len(obs_text)
-    recs = [{"turns": [], "reward": 0.0, "intercepted": False, "won": False} for _ in range(n)]
+    recs = [{"turns": [], "reward": 0.0, "intercepted": False, "won": False,
+             "any_hint": False, "parse_fail": 0, "no_think": 0, "cjk": 0} for _ in range(n)]
     prev_invalid = [False] * n
     active = [True] * n
     for t in range(max_steps):
         if not any(active):
             break
         cur = [i for i in range(n) if active[i]]
-        sys_msg = "You are an expert ScienceWorld agent. Reply with exactly one action."
+        # obs["text"] is ALREADY the fully formatted EnvAsScaffold prompt: task,
+        # observation, the 25-action schema, "Current available actions", the
+        # <think>/<action> instructions, and the appended hint.  Do not wrap it
+        # in a competing system message -- that only dilutes the format contract.
         prompts = [tok.apply_chat_template(
-            [{"role": "system", "content": sys_msg},
-             {"role": "user", "content": obs_text[i] + "\n\nRespond now with exactly one <action>...</action>."}],
+            [{"role": "user", "content": obs_text[i]}],
             tokenize=False, add_generation_prompt=True) for i in cur]
         texts = generate(model, tok, prompts, seed + t * 7919, greedy=greedy,
-                         chunk=8 if model.training else 16)
+                         max_new=max_new, chunk=8 if model.training else 16)
         if os.environ.get("MSH_DEBUG_TEXT"):
-            print("RAW_ACTION:", repr(texts[0])[:300], flush=True)
-        actions = [parse_action(x) for x in texts]
+            print("RAW_ACTION:", repr(texts[0])[:400], flush=True)
+        parsed = [parse_action(x) for x in texts]
         # manager requires full-length action list; for inactive use "wait"
         full_actions = ["wait"] * n
         for j, i in enumerate(cur):
-            full_actions[i] = actions[j]
+            full_actions[i] = parsed[j][0]
         nobs, rewards, dones, ninfos = manager.step(full_actions)
         for j, i in enumerate(cur):
-            poss = ninfos[i].get("possible_actions") or []
-            avail = str(ninfos[i].get("available_actions", "")).lower()
-            act = actions[j].lower().strip()
-            valid = bool(act) and ((act in avail) or any(str(a).lower().strip() == act for a in poss))
+            act, has_tag, no_think, cjk = parsed[j]
+            # The official projection already computed these in manager.step():
+            #   info["is_action_valid"]  -> 1 only if <think> and <action> present, no CJK
+            #   info["action_available"] -> the action is in possible_actions
+            # Re-deriving validity here was wrong: matching against
+            # str(available_actions) is a substring test on a stringified list
+            # (false positives), and str() on the possible_actions objects never
+            # matches (false negatives).
+            official_valid = bool(ninfos[i].get("is_action_valid", 0))
+            available = bool(ninfos[i].get("action_available", False))
+            valid = official_valid and available
             if os.environ.get("MSH_DEBUG_TEXT") and j == 0:
-                print("DBG act=", repr(act), "in_avail=", act in avail, "poss0=", poss[:3], flush=True)
-            hint = ("[Caution!]" in prompts[j]) or ("[Hint]" in prompts[j])
+                print("DBG act=", repr(act), "tag=", has_tag, "official_valid=",
+                      official_valid, "available=", available,
+                      "no_think=", no_think, "cjk=", cjk, flush=True)
+            # V7/V8 append the hint to the END of the observation, so left
+            # truncation in token_loss cannot remove it.
+            hint = ("[Caution!]" in obs_text[i]) or ("[Hint]" in obs_text[i])
+            if hint:
+                recs[i]["any_hint"] = True
+            if not has_tag:
+                recs[i]["parse_fail"] += 1
+            if no_think:
+                recs[i]["no_think"] += 1
+            if cjk:
+                recs[i]["cjk"] += 1
             role = "err" if not valid else ("rec" if prev_invalid[i] else "norm")
             recs[i]["turns"].append({"prompt": prompts[j], "completion": texts[j],
                                      "role": role, "valid": valid, "hint": hint,
+                                     "has_tag": has_tag, "official_valid": official_valid,
+                                     "available": available,
                                      "ntok": len(tok(texts[j], add_special_tokens=False)["input_ids"])})
             if not valid:
                 recs[i]["intercepted"] = True
@@ -125,8 +183,25 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
     return recs
 
 
-def token_loss(model, tok, recs, advs, mb=1, max_len=3072):
-    total = 0.0
+def token_loss(model, tok, recs, advs, mb=1, max_len=4096):
+    """Token-mean policy-gradient loss, accumulated across micro-batches.
+
+    Two fixes over the first version:
+
+    * the denominator was ``mask.abs().sum()`` = sum(|A| * ntok), which makes the
+      loss invariant to a global rescaling of the advantages -- the gradient
+      magnitude stops tracking |A|, so the effective step size is wrong.  Standard
+      GRPO/DAPO divides by the number of valid generated tokens.
+    * each micro-batch used to be averaged on its own and the per-batch means
+      then averaged, which weights a short rollout more than a long one.  The
+      numerator and denominator are now accumulated across micro-batches and
+      divided once.
+
+    ``max_len`` is raised from 3072 to 4096: the observation carries the action
+    schema and the history, and the hint is appended at the end.
+    """
+    num = torch.zeros((), device="cuda")
+    den = torch.zeros((), device="cuda")
     for i in range(0, len(recs), mb):
         ids, labels, weights = [], [], []
         for r, A in zip(recs[i:i + mb], advs[i:i + mb]):
@@ -151,11 +226,12 @@ def token_loss(model, tok, recs, advs, mb=1, max_len=3072):
         logits = out.logits[:, :-1]; tgt = label_ids[:, 1:]
         lp = torch.log_softmax(logits.float(), -1)
         tok_lp = lp.gather(-1, tgt.clamp(min=0).unsqueeze(-1)).squeeze(-1)
-        mask = (tgt != -100).float() * w[:, 1:]
-        loss = -(tok_lp * mask).sum() / mask.abs().sum().clamp(min=1)
-        loss.backward()
-        total += float(loss.detach())
-    return total / max(1, math.ceil(len(recs) / mb))
+        valid = (tgt != -100).float()
+        num = num + (tok_lp * valid * w[:, 1:]).sum()
+        den = den + valid.sum()
+    loss = -(num / den.clamp(min=1))
+    loss.backward()
+    return float(loss.detach())
 
 
 def main():
@@ -170,6 +246,8 @@ def main():
     ap.add_argument("--eval-n", type=int, default=128)
     ap.add_argument("--lr", type=float, default=2e-6)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--max-new", type=int, default=DEFAULT_MAX_NEW,
+                    help="response token budget; EnvAsScaffold uses 2048")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -195,15 +273,28 @@ def main():
     for step in range(1, args.steps + 1):
         train_mgr.training_step = step
         recs = rollout(model, tok, train_mgr, seed=args.seed * 10000 + step,
-                       max_steps=args.max_steps)
+                       max_steps=args.max_steps, max_new=args.max_new)
         G = args.g
         advs = []
+        n_degenerate = 0
+        n_mixed = 0
+        n_groups = 0
         for i in range(0, len(recs), G):
             grp = recs[i:i + G]
             R = [r["reward"] for r in grp]
             mu = sum(R) / len(R)
-            sd = math.sqrt(sum((x - mu) ** 2 for x in R) / len(R)) or 1.0
-            advs.extend([(x - mu) / sd for x in R])
+            var = sum((x - mu) ** 2 for x in R) / len(R)
+            sd = math.sqrt(var)
+            n_groups += 1
+            if sd == 0:
+                # every rollout in the group got the same reward: no gradient.
+                # This is the collapse signature -- count it instead of hiding it
+                # behind `or 1.0`, which silently made it look like a normal step.
+                n_degenerate += 1
+            else:
+                n_mixed += 1
+                sd = sd
+            advs.extend([(x - mu) / sd if sd > 0 else 0.0 for x in R])
         model.train(); opt.zero_grad()
         loss = token_loss(model, tok, recs, advs)
         gn = float(torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0))
@@ -216,12 +307,48 @@ def main():
                     if t["role"] == role:
                         vals.extend([A] * t["ntok"])
             return sum(vals) / len(vals) if vals else None
+
+        def mean_by_hint(want):
+            """Advantage split by whether the turn carried an injected hint.
+
+            This is the quantity C1 needs to detect FEEs' baseline pollution: if
+            hinted and unhinted trajectories inside one group get systematically
+            different advantages, the shared group mean is doing the wrong work.
+            """
+            vals = []
+            for r, A in zip(recs, advs):
+                for t in r["turns"]:
+                    if bool(t["hint"]) == want:
+                        vals.extend([A] * t["ntok"])
+            return sum(vals) / len(vals) if vals else None
+
+        def frac_hint_turns():
+            tot = sum(len(r["turns"]) for r in recs)
+            if not tot:
+                return None
+            return sum(1 for r in recs for t in r["turns"] if t["hint"]) / tot
+
+        n_turns = sum(len(r["turns"]) for r in recs) or 1
         Aerr, Arec = mean_role("err"), mean_role("rec")
         rec = {"step": step, "loss": loss, "R_train": sum(r["reward"] for r in recs) / len(recs),
                "A_err": Aerr, "A_rec": Arec, "A_clean": mean_role("norm"),
+               # heterogeneous-feedback split (drives Bi-RGA step 1)
+               "A_hint": mean_by_hint(True), "A_no_hint": mean_by_hint(False),
+               "hint_turn_frac": frac_hint_turns(),
+               "hint_traj_frac": sum(1 for r in recs if r["any_hint"]) / len(recs),
+               # invalid-action split (drives Bi-RGA step 2) -- kept separate on purpose
                "q_err": sum(1 for r in recs if r["intercepted"]) / len(recs),
+               "parse_fail_rate": sum(r["parse_fail"] for r in recs) / n_turns,
+               "no_think_rate": sum(r["no_think"] for r in recs) / n_turns,
+               "cjk_rate": sum(r["cjk"] for r in recs) / n_turns,
+               # group health: the collapse signature is "every group degenerate"
+               "n_groups": n_groups,
+               "frac_degenerate_groups": n_degenerate / max(n_groups, 1),
+               "frac_mixed_groups": n_mixed / max(n_groups, 1),
                "sum_A": sum(advs), "grad_norm": gn,
-               "err_shift_frac": 0.0, "rec_shift_frac": 0.0}
+               # No projection is implemented in this probe, so these are unknown,
+               # not zero.  The previous version logged 0.0, which read as data.
+               "err_shift_frac": None, "rec_shift_frac": None}
         if step % args.eval_every == 0 or step == args.steps:
             evs = []
             for start in range(0, args.eval_n, eval_chunk):
@@ -230,10 +357,15 @@ def main():
                 tr_c, vm_c = make_envs(ccfg)
                 vm_c.training_step = 10 ** 6
                 evs.extend(rollout(model, tok, vm_c, seed=args.seed * 100 + step + start,
-                                   max_steps=args.max_steps, greedy=True))
+                                   max_steps=args.max_steps, greedy=True,
+                                   max_new=args.max_new))
                 vm_c.close(); tr_c.close()
             rec["eval_R"] = sum(r["reward"] for r in evs) / len(evs)
             rec["eval_q_err"] = sum(1 for r in evs if r["intercepted"]) / len(evs)
+            ev_turns = sum(len(r["turns"]) for r in evs) or 1
+            rec["eval_parse_fail_rate"] = sum(r["parse_fail"] for r in evs) / ev_turns
+            rec["eval_no_think_rate"] = sum(r["no_think"] for r in evs) / ev_turns
+            rec["eval_hint_turn_frac"] = sum(1 for r in evs for t in r["turns"] if t["hint"]) / ev_turns
         metrics.append(rec)
         print(json.dumps(rec), flush=True)
         Path(args.out).write_text(json.dumps({"args": vars(args), "metrics": metrics}, indent=1))

@@ -1,0 +1,165 @@
+"""Unit tests for the pure helpers in ``scripts.hijack_grpo_sciworld``.
+
+These cover the C1-Fix corrections that do not need a GPU or the EnvAsScaffold
+tree: the action parser's contract with the official ``sciworld_projection``, and
+the degenerate-group accounting that used to be hidden behind ``sd or 1.0``.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+_HERE = Path(__file__).resolve().parent
+_MOD_PATH = _HERE.parent / "scripts" / "hijack_grpo_sciworld.py"
+
+
+def _load():
+    """Import the module with the heavy third-party deps stubbed out.
+
+    The stubs are installed only for the duration of ``exec_module`` and then
+    removed, otherwise a fake ``torch`` left in ``sys.modules`` breaks every
+    later test module in the same session that imports ``scripts.train_sft``.
+    """
+    if "hijack_grpo_sciworld" in sys.modules:
+        return sys.modules["hijack_grpo_sciworld"]
+
+    stubs = {}
+    for name in ("torch", "omegaconf", "peft", "transformers"):
+        if name in sys.modules:
+            continue
+        mod = types.ModuleType(name)
+        mod.__path__ = []
+        sys.modules[name] = mod
+        stubs[name] = mod
+    if "torch" in stubs:
+        stubs["torch"].Tensor = object
+        stubs["torch"].no_grad = lambda *a, **k: (lambda fn: fn)
+    if "transformers" in stubs:
+        stubs["transformers"].AutoModelForCausalLM = object
+        stubs["transformers"].AutoTokenizer = object
+    if "peft" in stubs:
+        stubs["peft"].LoraConfig = object
+        stubs["peft"].get_peft_model = object
+    if "omegaconf" in stubs:
+        stubs["omegaconf"].OmegaConf = object
+
+    spec = importlib.util.spec_from_file_location("hijack_grpo_sciworld", _MOD_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["hijack_grpo_sciworld"] = mod
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        for name in stubs:
+            sys.modules.pop(name, None)
+    return mod
+
+
+M = _load()
+
+
+# --------------------------------------------------------------------- parser
+def test_parse_action_extracts_between_tags():
+    act, has_tag, no_think, cjk = M.parse_action(
+        "<think>I should open it.</think>\n<action>open door</action>")
+    assert act == "open door"
+    assert has_tag is True
+    assert no_think is False
+    assert cjk is False
+
+
+def test_parse_action_missing_tag_falls_back_to_tail():
+    """The official projection falls back to the raw tail when a tag is absent.
+
+    This is upstream behaviour, not a port bug -- but the fallback only fires
+    when generation was truncated before the action tag, which is why the
+    response budget has to match EnvAsScaffold's 2048.
+    """
+    act, has_tag, no_think, cjk = M.parse_action("some rambling with no tags at all")
+    assert has_tag is False
+    assert act == M.parse_action("some rambling with no tags at all")[0]
+    assert len(act) <= 20
+    assert no_think is True
+
+
+def test_parse_action_flags_missing_think():
+    act, has_tag, no_think, cjk = M.parse_action("<action>look around</action>")
+    assert act == "look around"
+    assert has_tag is True
+    # the official parser sets valids[i] = 0 when <think> is absent
+    assert no_think is True
+
+
+def test_parse_action_flags_cjk():
+    act, has_tag, no_think, cjk = M.parse_action(
+        "<think>打开门</think><action>open door</action>")
+    assert cjk is True
+    assert act == "open door"
+
+
+def test_parse_action_handles_reversed_tags():
+    """end before start must not produce a slice through the wrong region."""
+    act, has_tag, _, _ = M.parse_action("</action> junk <action>open door</action>")
+    # find() takes the first of each tag, so end < start -> treated as missing
+    assert has_tag is False
+
+
+def test_parse_action_empty():
+    act, has_tag, no_think, cjk = M.parse_action("")
+    assert act == ""
+    assert has_tag is False
+    assert no_think is True
+
+
+# ------------------------------------------------------------ response budget
+def test_default_response_budget_matches_upstream():
+    """EnvAsScaffold's scripts/train.sh sets data.max_response_length=2048.
+
+    The first run used 256, which truncated the reply before <action> and drove
+    q_err to 1.0.  This test pins the value so it cannot silently regress.
+    """
+    assert M.DEFAULT_MAX_NEW == 2048
+
+
+# ------------------------------------------------------- degenerate-group math
+def _group_stats(rewards_per_group):
+    """Mirror the advantage loop's degenerate/mixed accounting."""
+    n_degenerate = n_mixed = n_groups = 0
+    advs = []
+    for R in rewards_per_group:
+        mu = sum(R) / len(R)
+        sd = math.sqrt(sum((x - mu) ** 2 for x in R) / len(R))
+        n_groups += 1
+        if sd == 0:
+            n_degenerate += 1
+        else:
+            n_mixed += 1
+        advs.extend([(x - mu) / sd if sd > 0 else 0.0 for x in R])
+    return n_degenerate, n_mixed, n_groups, advs
+
+
+def test_degenerate_group_is_counted_not_hidden():
+    """`sd or 1.0` used to turn a zero-variance group into a normal-looking one."""
+    d, m, n, advs = _group_stats([[0, 0, 0, 0]])
+    assert (d, m, n) == (1, 0, 1)
+    assert advs == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_mixed_group_still_normalised():
+    d, m, n, advs = _group_stats([[0, 1]])
+    assert (d, m, n) == (0, 1, 1)
+    assert advs[0] == pytest.approx(-1.0)
+    assert advs[1] == pytest.approx(1.0)
+
+
+def test_collapse_signature_is_all_degenerate():
+    """R_train -> 0 means every group is degenerate; that must be visible."""
+    d, m, n, advs = _group_stats([[0] * 8, [0] * 8, [0] * 8, [0] * 8])
+    assert d == 4 and m == 0
+    assert all(a == 0.0 for a in advs)
+    assert d / n == 1.0
