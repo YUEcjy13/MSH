@@ -40,12 +40,14 @@ for p in (str(SHIM), str(REPO), str(MSH / "project/msh"), str(BFCL_ROOT)):
         sys.path.insert(0, p)
 
 
-def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps):
+def build_cfg(env_name, seed, train_batch, val_batch, g, max_steps,
+              diverse_mode="balanced", categories=None):
     from omegaconf import OmegaConf
     return OmegaConf.create({
         "env": {"env_name": env_name, "seed": seed, "max_steps": max_steps,
                 "rollout": {"n": g},
-                "resources_per_worker": {"num_cpus": 0.1}},
+                "resources_per_worker": {"num_cpus": 0.1},
+                "bfcl": {"diverse_mode": diverse_mode, "categories": categories}},
         "data": {"train_batch_size": train_batch, "val_batch_size": val_batch},
     })
 
@@ -109,6 +111,7 @@ def run_episodes(llm, tok, mgr, args, temperature, seed, dumps=None):
     msgs = obs["messages"]                    # list per env of message dicts
     n = len(msgs)
     rec = [{"turns": 0, "parse_fail": 0, "env_rejected": 0, "won": False, "reward": 0.0,
+            "roles": [],
             "is_diverse": bool(infos[i].get("is_diverse", False)),
             "action_guidance": bool(infos[i].get("action_guidance", False)),
             "observation_enrichment": bool(infos[i].get("observation_enrichment", False)),
@@ -138,8 +141,13 @@ def run_episodes(llm, tok, mgr, args, temperature, seed, dumps=None):
             r["turns"] += 1
             r["parse_fail"] += int(not decode_ok(texts[j]))
             tool_msgs = [mm for mm in new_msgs[i][before[j]:] if mm.get("role") == "tool"]
-            r["env_rejected"] += int(any(is_error_result(mm.get("content", ""))
-                                         for mm in tool_msgs))
+            rejected_this_turn = any(is_error_result(mm.get("content", ""))
+                                     for mm in tool_msgs)
+            r["env_rejected"] += int(rejected_this_turn)
+            # err / rec roles, same definition as the SciWorld rollout: a turn the
+            # env refused is "err"; the turn right after one is "rec".
+            r["roles"].append("err" if rejected_this_turn
+                              else ("rec" if r["roles"][-1:] == ["err"] else "norm"))
             if dumps is not None and len(dumps) < args.dump_n:
                 dumps.append({"task_id": r["task_id"], "turn": r["turns"],
                               "prompt": prompts[j], "completion": texts[j],
@@ -151,6 +159,13 @@ def run_episodes(llm, tok, mgr, args, temperature, seed, dumps=None):
             else:
                 msgs[i] = new_msgs[i]
     return rec, total_tok
+
+
+def role_mean_g(group, role):
+    vals = []
+    for r in group:
+        vals.extend([r["adv"]] * sum(1 for x in r["roles"] if x == role))
+    return sum(vals) / len(vals) if vals else None
 
 
 def main():
@@ -171,6 +186,8 @@ def main():
     ap.add_argument("--max-model-len", type=int, default=32768)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--dump-n", type=int, default=0)
+    ap.add_argument("--diverse-mode", default="balanced", choices=["balanced", "random"])
+    ap.add_argument("--categories", nargs="*", default=["multi_turn_base"])
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -181,7 +198,8 @@ def main():
               gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
               trust_remote_code=True, disable_log_stats=True)
 
-    cfg = build_cfg(args.env_name, args.seed, args.prompts, 1, args.g, args.max_steps)
+    cfg = build_cfg(args.env_name, args.seed, args.prompts, 1, args.g, args.max_steps,
+                    diverse_mode=args.diverse_mode, categories=args.categories)
     mgr, _val = make_envs(cfg)
     dumps = [] if args.dump_n else None
     t0 = time.time()
@@ -195,10 +213,52 @@ def main():
 
     groups = [rec[i:i + args.g] for i in range(0, len(rec), args.g)]
     degenerate = sum(1 for g in groups if len({r["reward"] for r in g}) == 1)
+
+    # GRPO advantage exactly as the trainer forms it: per group, (R-mu)/sd, 0 if sd==0.
+    for g in groups:
+        R = [r["reward"] for r in g]
+        mu = sum(R) / len(R)
+        sd = (sum((x - mu) ** 2 for x in R) / len(R)) ** 0.5
+        for r in g:
+            r["adv"] = (r["reward"] - mu) / sd if sd > 0 else 0.0
+
+    def role_mean(role, mixed_only=True):
+        vals = []
+        for g in groups:
+            if mixed_only and len({r["reward"] for r in g}) == 1:
+                continue
+            for r in g:
+                vals.extend([r["adv"]] * sum(1 for x in r["roles"] if x == role))
+        return sum(vals) / len(vals) if vals else None
+
+    def adv_by_hint(want, mixed_only=False):
+        vals = []
+        for g in groups:
+            if mixed_only and len({r["reward"] for r in g}) == 1:
+                continue
+            vals.extend([r["adv"] for r in g if r["is_diverse"] == want])
+        return sum(vals) / len(vals) if vals else None
+
+    # paired within-group hint contrast: only mixed groups have both arms
+    paired = []
+    for g in groups:
+        h = [r["reward"] for r in g if r["is_diverse"]]
+        c = [r["reward"] for r in g if not r["is_diverse"]]
+        if h and c:
+            paired.append(sum(h) / len(h) - sum(c) / len(c))
+
+    # projection trigger rate: a group where A_err>0 or A_rec<0 would fire Bi-RGA step 2
+    triggered = 0
+    for g in groups:
+        aerr = role_mean_g(g, "err")
+        arec = role_mean_g(g, "rec")
+        if (aerr is not None and aerr > 0) or (arec is not None and arec < 0):
+            triggered += 1
     hint = [r for r in rec if r["is_diverse"]]
     nohint = [r for r in rec if not r["is_diverse"]]
     res = {
         "mode": args.mode, "env": args.env_name, "max_new": args.max_new,
+        "diverse_mode": args.diverse_mode, "categories": args.categories,
         "n_episodes": len(rec), "n_groups": len(groups),
         "R_train": sum(r["reward"] for r in rec) / max(len(rec), 1),
         "parse_fail_rate": sum(r["parse_fail"] for r in rec) / turns,
@@ -210,6 +270,11 @@ def main():
         "n_hint_traj": len(hint), "n_nohint_traj": len(nohint),
         "frac_degenerate_groups": degenerate / max(len(groups), 1),
         "frac_mixed_groups": (len(groups) - degenerate) / max(len(groups), 1),
+        "A_hint": adv_by_hint(True), "A_no_hint": adv_by_hint(False),
+        "A_err": role_mean("err"), "A_rec": role_mean("rec"),
+        "paired_hint_gap": (sum(paired) / len(paired)) if paired else None,
+        "n_paired_groups": len(paired),
+        "projection_trigger_rate": triggered / max(len(groups), 1),
         "hint_uniform_within_group": sum(
             1 for g in groups if len({r["is_diverse"] for r in g}) == 1) / max(len(groups), 1),
         "task_ids_per_group": [[r["task_id"] for r in g] for g in groups][:8],
