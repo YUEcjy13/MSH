@@ -11,6 +11,7 @@
 # produce numbers.
 set -euo pipefail
 MSH=/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH
+export VLLM_ATTENTION_BACKEND=XFORMERS
 export JAVA_TOOL_OPTIONS="-Xmx512m -Xms128m"
 export JAVA_HOME="$MSH/tools/java"
 export PATH="$MSH/tools/java/jre/bin:/usr/bin:/bin:$PATH"

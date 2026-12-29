@@ -463,6 +463,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-29（C1 Step 2：vLLM rollout-only 双诊断；4096 格式门控通过但退化组 1.0）
+
+- 拉取 `d53bd89`：外部模型撤回三处（2048、贪心、thinking 预算），评估解码改为上游 `temperature=0.4 + do_sample`；工作单 2026-12-29f 要求先做 vLLM rollout-only 诊断。
+- 新增 `scripts/sci_vllm_diag.py`（cot/diag 两模式，不训练）；补 `low_var_kl`（k3，coef 0.01，参考=关 LoRA adapter），2 个单测，`tests/` 180 passed。
+- **2a（40 任务，T=1.0）**：`</think>` 闭合率 @1024/2048/4096 = 22.5% / 60.0% / 92.5%，`<action>` 比例 40% / 77.5% / 100% ⇒ **1024 和 2048 都不够**，§2 矛盾解决。
+- **2b**：vLLM 1453 tok/s vs HF 210 tok/s（≈7×），单卡 4096 下 32 eps/步 604 s，60 步 ≈ 10.5 GPU·h（16 prompts ≈ 48 GPU·h）。
+- **2c**：4096 下 parse_fail 0.061、env_rejected 0.221、hint 0.230 三项过门控，但 **退化组 1.0** ⇒ FAIL。根因是成功由任务难度决定（8/8 集中在一个 prompt），组内零方差 ⇒ 优势恒 0。4 prompts 的规模问不出病灶。
+- 产物与裁决请求见 `ducc_review/responses/2026-12-29f_step2_response.md`（预算、退化组、解析口径、评估规模、KL smoke 五项）。
+
 ### 2026-12-29（C1-Diag2：换对 Thinking-2507 后 2048 仍截断；贪心解码是确定性打转；HF 吞吐不可行）
 
 - 拉取 `a72c35b`：三路合法性信号分离（`env_rejected` 驱动 `role`/`q_err`，`format_bad`/`unavailable`/`parse_fail` 独立）。核对 `anchor`（`env_manager.py:100/134`）与官方 prompt 模板，实现正确；集群单测 **178 passed, 4 skipped**。

@@ -122,6 +122,11 @@ def mode_cot(llm, args):
                        "overall_action": sum(r["has_action"] for r in rows) / max(len(rows), 1)},
         "rows": rows,
     }
+    if args.dump_n:
+        dumped = []
+        for i in range(min(args.dump_n, len(prompts))):
+            dumped.append({"task": rows[i]["task"], "prompt": prompts[i], "completion": texts[i]})
+        res["dumps"] = dumped
     return res
 
 
@@ -261,6 +266,8 @@ def main():
     ap.add_argument("--max-model-len", type=int, default=8192)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--dtype", default="bfloat16", help="fp16 on V100 (no bf16 support)")
+    ap.add_argument("--dump-n", type=int, default=0,
+                    help="cot mode: store the first N full prompt/completion pairs verbatim")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 

@@ -2915,3 +2915,25 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **上游代码又抓到三处不一致**（以代码为准）：`run_sciworld.sh:34` 是 `max_response_length=1024`（不是 2048）；`max_thinking_budget=800` 在 `vllm_rollout_spmd.py:327-354` **整段注释，是死开关**；`env.history_length=2` 我们一致。
 - 产物：`runs/hijack_rl/c1diag2_debug_kept.txt`（完整 prompt + 完整 2048 输出）、`runs/hijack_rl/c1diag2_2121462_partial.log`、`runs/hijack_rl/cot_probe_*.json`；回复 `ducc_review/responses/2026-12-29e_c1diag2_response.md`。
 - 已停机等裁定：eval 解码是否改 0.4 采样、预算 1024/2048/4096 或 `stop="</action>"`、是否先做 vLLM rollout-only 诊断、训练温度是否对齐 Qwen 推荐的 0.6。
+
+---
+
+## E100 C1 Step 2（vLLM rollout-only 双诊断）：4096 下格式门控通过，**退化组 1.0**，vLLM 比 HF 快 7 倍
+
+- 新增 `scripts/sci_vllm_diag.py`（不训练/不算 advantage）：`cot` 模式从单条 4096 采样的 `</think>`/`<action>` token 位置读出任意预算的闭合率；`diag` 模式做真实多轮环境的八个诊断量，评估用上游 `temperature=0.4, do_sample=True`。
+- **2a（40 任务，T=1.0）**：`</think>` 闭合率 @512/1024/2048/4096 = 5.0% / 22.5% / 60.0% / 92.5%；出现 `<action>` 比例 = 15% / 40% / 77.5% / 100%。`</think>` token 位置 p25/p50/p75 = 1289 / 1740 / 2573。**⇒ 工作单 §2 的矛盾是"预算确实不够"，不是"那一条 prompt 特别难"。**
+- **2b（1×H100）**：vLLM 0.10.2 **1453 tok/s**（86,387 token / 59.5 s），HF generate 约 210 tok/s ⇒ **≈7×**；峰值 66.4 GiB 是 0.85 预留，不是真实需求。
+- **2c（4 prompts × G8 = 32 eps，eval 20）**：
+
+| 预算 | parse_fail | env_rejected | hint | 退化组 | R_train | eval_R |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1024 | 0.751 | 0.700 | 0.167 | 0.75 | 0.031 | 0.00 |
+| 2048 | 0.389 | 0.353 | 0.210 | 0.75 | 0.188 | 0.00 |
+| 4096 | **0.061** | **0.221** | **0.230** | **1.00** | 0.250 | 0.05 |
+
+- **门控**：4096 下 `parse_fail`/`env_rejected`/`hint_turn_frac` 三项通过，`frac_degenerate_groups=1.0` **不通过** ⇒ 判 FAIL，未开 C1-Probe。
+- **根因（本轮最重要）**：`R_train=0.25` 但 4 个组全部组内同分 ⇒ **成功集中在"抽到哪个任务"，不是策略随机性**。组内零方差 ⇒ GRPO 优势恒 0，`A_err`/`A_rec` 无从定义。**4 prompts 的规模下问不出"病灶在不在"，测到的是"没有梯度"。** 这与 C1-A 的 `R→0、优势全 0` 是同一现象。
+- **解析口径**：上游 `projection.py:8-20` 取第一个 `<action>…</action>`，我们的 `parse_action` 完全一致；CoT 中引用提示里的 `example: <action>focus on door</action>` 会被当成动作（上游怪癖，刻意不修）。`env_rejected=0.22` 里有一部分来自这种引用。
+- **KL 已实现**（工作单 §3 选项 a）：k3 `clamp(exp(ref−pol)−d−1,−10,10)` × 0.01，参考策略用 `model.disable_adapter()`，只多一次前向；2 个单测，`tests/` 180 passed / 4 skipped。**尚未在 GPU 上跑过训练步**。
+- **成本**：4096 下 32 eps/步 = 604 s；60 步 + 12 次 20 条评估 ≈ 10.5 GPU·h；若对齐 FEEs 的 16 prompts ≈ 48 GPU·h。
+- 产物：`runs/hijack_rl/vllm_{cot40,diag_1024,diag_2048,diag_4096,dump3}.json`；日志 `runs/sci_vllm_diag_2122159.*`；回复 `ducc_review/responses/2026-12-29f_step2_response.md`。
