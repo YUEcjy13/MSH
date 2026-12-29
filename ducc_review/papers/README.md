@@ -61,3 +61,24 @@ git clone https://github.com/THUAIS-Lab/CATCH.git
 
 **clone 后请回报**：每个仓库的 `git log -1 --format=%H %ci`（commit hash 与日期），
 这样论文里引用的实现版本可追溯。
+
+---
+
+## 4. 第二批（2026-12-30 追加，6 篇）
+
+| 文件 | arXiv | 标题（缩写） | 在我们主线里的角色 |
+|---|---|---|---|
+| **`GCA.pdf`** | `2610.23148v1`（2026-10-16） | *Grounded Credit Assignment in RL for Multi-Turn Search Agents* | **⚠️ 最接近的先验工作，必须在论文里精确区分。** 它用**可验证子结果**（证据检索 / 答案正确）修正 group-relative advantage。**与 Bi-RGA 步骤 1 结构相近但对象不同**（GCA 按任务子结果切分信用；Bi-RGA 按"是否收到增强反馈"分层基线 + 按轮角色投影） |
+| **`TIR.pdf`** | `2605.06326v1`（2026-05-07） | *Teaching Thinking Models to Reason with Tools: A Full-Pipeline Recipe for Tool-Integrated Reasoning* | **Plan C1 候选。** 关键发现：**"naively enabling a Python tool does not induce interleaved thinking"**——Qwen3-4B-Thinking 工具调用次数仅 **0.07**、30B 为 **0.00**。**与我们遇到的问题同类：给了工具但不调用。** 论文无 GitHub 链接 |
+| `critique-grpo.pdf` | `2506.03106v7`（2026-06-06） | *Advancing LLM Reasoning with Natural Language and Numerical Feedback* | 相关工作（自然语言 + 数值反馈） |
+| `r3l.pdf` | `2601.03715v2`（2026-05-22） | *R3L: Reflect-then-Retry RL with Language-Guided Exploration, Pivotal Credit, and Positive Amplification* | 相关工作。代码 `github.com/shiweijiezero/R3L` |
+| `MulFeRL.pdf` | `2601.22900v2`（2026-05-30） | *MulFeRL: Enhancing RL with Verbal Feedback in a Multi-turn Loop* | 相关工作（多轮口头反馈） |
+| `help-is-not-always-a-cost.pdf` | `2612.01473v1`（2026-12-01） | *Help Is Not Always a Cost: Difficulty-Aware RL for Efficient Hybrid Intelligence* | 相关工作（难度感知、是否求助） |
+
+### ⚠️ 关于 "TIR-Math" 这个名字
+
+外部裁定里说的 "TIR-Math（MATH-500 + AMC + AIME24/25 + OlympiadBench，1000+ 题）"，
+**其实是 TACA 的评测套件**（`TACA.pdf` §Evaluation setup：MATH500 / AIME 2024 / AIME 2025 / AMC 2023 / OlympiadBench / GSM8K），
+**不是 `TIR.pdf` 的评测集**（TIR 用的是 AIME25 / HMMT25 / IMOAnswerBench / BeyondAIME）。
+
+**⇒ Plan C1 的实质是"用 TACA 的 Python 沙箱数学设定"，而非"用 TIR 这篇论文"。命名容易混淆，报告里请写全。**
