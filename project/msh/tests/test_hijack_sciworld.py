@@ -163,3 +163,28 @@ def test_collapse_signature_is_all_degenerate():
     assert d == 4 and m == 0
     assert all(a == 0.0 for a in advs)
     assert d / n == 1.0
+
+
+# ------------------------------------------------------- error-turn detection
+def test_reject_regex_matches_scienceworld_refusal():
+    """The env's own refusal is the correct err/rec signal.
+
+    Upstream's is_action_valid only feeds a soft reward penalty
+    (invalid_action_penalty_coef=0.1) and action_available is never read outside
+    projection.py, so neither should gate the role assignment.
+    """
+    assert M.REJECT_RE.search("No known action matches that input.") is not None
+    assert M.REJECT_RE.search("no known action matches that input") is not None
+    assert M.REJECT_RE.search("You open the door.") is None
+    assert M.REJECT_RE.search("") is None
+
+
+def test_three_validity_signals_are_distinct_fields():
+    """parse_action must not collapse format and availability into one flag."""
+    _, has_tag, no_think, cjk = M.parse_action(
+        "<think>reason</think><action>look around</action>")
+    assert (has_tag, no_think, cjk) == (True, False, False)
+    # has_tag / no_think / cjk are reported separately so the diagnostic can tell
+    # "never emitted an action" from "emitted one without reasoning".
+    _, has_tag2, no_think2, _ = M.parse_action("<action>look around</action>")
+    assert has_tag2 is True and no_think2 is True

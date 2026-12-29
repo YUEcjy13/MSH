@@ -36,6 +36,10 @@ MODEL = "/seu_nvme/home/yaoli/220252280/MSH_extracted/MSH/model/Qwen3-4B-Instruc
 ACTION_RE = re.compile(r"<action>(.*?)</action>", re.S)
 THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 CJK_RE = re.compile(r"[一-鿿]")
+# ScienceWorld refuses an unknown action with this sentence.  It is the
+# semantically correct "this turn errored" signal -- the official
+# is_action_valid only feeds a soft 0.1 reward penalty.
+REJECT_RE = re.compile(r"No known action matches that input", re.I)
 
 # EnvAsScaffold's scripts/train.sh uses data.max_response_length=2048.  The
 # SciWorld template asks the model to reason inside <think></think> BEFORE it
@@ -111,7 +115,8 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
     obs_text = list(obs["text"])
     n = len(obs_text)
     recs = [{"turns": [], "reward": 0.0, "intercepted": False, "won": False,
-             "any_hint": False, "parse_fail": 0, "no_think": 0, "cjk": 0} for _ in range(n)]
+             "any_hint": False, "parse_fail": 0, "format_bad": 0,
+             "unavailable": 0, "env_rejected": 0} for _ in range(n)]
     prev_invalid = [False] * n
     active = [True] * n
     for t in range(max_steps):
@@ -135,22 +140,35 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
         for j, i in enumerate(cur):
             full_actions[i] = parsed[j][0]
         nobs, rewards, dones, ninfos = manager.step(full_actions)
+        raw_next = (nobs.get("anchor") if isinstance(nobs, dict) else None)
         for j, i in enumerate(cur):
             act, has_tag, no_think, cjk = parsed[j]
-            # The official projection already computed these in manager.step():
-            #   info["is_action_valid"]  -> 1 only if <think> and <action> present, no CJK
-            #   info["action_available"] -> the action is in possible_actions
-            # Re-deriving validity here was wrong: matching against
-            # str(available_actions) is a substring test on a stringified list
-            # (false positives), and str() on the possible_actions objects never
-            # matches (false negatives).
-            official_valid = bool(ninfos[i].get("is_action_valid", 0))
+            # Three DIFFERENT signals, kept separate on purpose.  An earlier
+            # version collapsed them into one `valid` flag, which made q_err
+            # meaningless:
+            #
+            #   format_ok  <- info["is_action_valid"]: needs <think> AND <action>,
+            #                 no CJK.  Upstream this only drives a soft reward
+            #                 penalty (invalid_action_penalty_coef=0.1), it is
+            #                 NOT a gate -- so a model that omits <think> is
+            #                 penalised, not excluded.
+            #   available  <- info["action_available"]: the parsed action is in
+            #                 possible_actions.  Upstream never reads this at all
+            #                 outside projection.py; it is dead weight.
+            #   env_rejected <- the environment itself refused the action.
+            #                 ScienceWorld answers "No known action matches that
+            #                 input.", and that is the semantically correct
+            #                 "this turn errored" signal for err/rec roles.
+            format_ok = bool(ninfos[i].get("is_action_valid", 0))
             available = bool(ninfos[i].get("action_available", False))
-            valid = official_valid and available
+            obs_after = (raw_next[i] if raw_next is not None else
+                         (nobs["text"][i] if isinstance(nobs, dict) else nobs[i]))
+            env_rejected = REJECT_RE.search(str(obs_after) or "") is not None
             if os.environ.get("MSH_DEBUG_TEXT") and j == 0:
-                print("DBG act=", repr(act), "tag=", has_tag, "official_valid=",
-                      official_valid, "available=", available,
-                      "no_think=", no_think, "cjk=", cjk, flush=True)
+                print("DBG act=", repr(act), "tag=", has_tag, "format_ok=", format_ok,
+                      "available=", available, "env_rejected=", env_rejected,
+                      "no_think=", no_think, "cjk=", cjk,
+                      "obs_after=", repr(str(obs_after)[:160]), flush=True)
             # V7/V8 append the hint to the END of the observation, so left
             # truncation in token_loss cannot remove it.
             hint = ("[Caution!]" in obs_text[i]) or ("[Hint]" in obs_text[i])
@@ -158,19 +176,21 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                 recs[i]["any_hint"] = True
             if not has_tag:
                 recs[i]["parse_fail"] += 1
-            if no_think:
-                recs[i]["no_think"] += 1
-            if cjk:
-                recs[i]["cjk"] += 1
-            role = "err" if not valid else ("rec" if prev_invalid[i] else "norm")
+            if not format_ok:
+                recs[i]["format_bad"] += 1
+            if not available:
+                recs[i]["unavailable"] += 1
+            if env_rejected:
+                recs[i]["env_rejected"] += 1
+            role = "err" if env_rejected else ("rec" if prev_invalid[i] else "norm")
             recs[i]["turns"].append({"prompt": prompts[j], "completion": texts[j],
-                                     "role": role, "valid": valid, "hint": hint,
-                                     "has_tag": has_tag, "official_valid": official_valid,
-                                     "available": available,
+                                     "role": role, "hint": hint, "has_tag": has_tag,
+                                     "format_ok": format_ok, "available": available,
+                                     "env_rejected": env_rejected,
                                      "ntok": len(tok(texts[j], add_special_tokens=False)["input_ids"])})
-            if not valid:
+            if env_rejected:
                 recs[i]["intercepted"] = True
-            prev_invalid[i] = not valid
+            prev_invalid[i] = env_rejected
             if dones[i]:
                 recs[i]["won"] = bool(ninfos[i].get("won", False))
                 recs[i]["reward"] = 1.0 if recs[i]["won"] else 0.0
@@ -338,10 +358,12 @@ def main():
                "hint_turn_frac": frac_hint_turns(),
                "hint_traj_frac": sum(1 for r in recs if r["any_hint"]) / len(recs),
                # invalid-action split (drives Bi-RGA step 2) -- kept separate on purpose
+               # three distinct failure modes, never collapsed into one number
                "q_err": sum(1 for r in recs if r["intercepted"]) / len(recs),
                "parse_fail_rate": sum(r["parse_fail"] for r in recs) / n_turns,
-               "no_think_rate": sum(r["no_think"] for r in recs) / n_turns,
-               "cjk_rate": sum(r["cjk"] for r in recs) / n_turns,
+               "format_bad_rate": sum(r["format_bad"] for r in recs) / n_turns,
+               "unavailable_rate": sum(r["unavailable"] for r in recs) / n_turns,
+               "env_rejected_rate": sum(r["env_rejected"] for r in recs) / n_turns,
                # group health: the collapse signature is "every group degenerate"
                "n_groups": n_groups,
                "frac_degenerate_groups": n_degenerate / max(n_groups, 1),
@@ -365,7 +387,8 @@ def main():
             rec["eval_q_err"] = sum(1 for r in evs if r["intercepted"]) / len(evs)
             ev_turns = sum(len(r["turns"]) for r in evs) or 1
             rec["eval_parse_fail_rate"] = sum(r["parse_fail"] for r in evs) / ev_turns
-            rec["eval_no_think_rate"] = sum(r["no_think"] for r in evs) / ev_turns
+            rec["eval_format_bad_rate"] = sum(r["format_bad"] for r in evs) / ev_turns
+            rec["eval_env_rejected_rate"] = sum(r["env_rejected"] for r in evs) / ev_turns
             rec["eval_hint_turn_frac"] = sum(1 for r in evs for t in r["turns"] if t["hint"]) / ev_turns
         metrics.append(rec)
         print(json.dumps(rec), flush=True)
