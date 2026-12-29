@@ -65,7 +65,7 @@ M = _load()
 
 # --------------------------------------------------------------------- parser
 def test_parse_action_extracts_between_tags():
-    act, has_tag, no_think, cjk, agree = M.parse_action(
+    act, has_tag, no_think, cjk, agree, _bt = M.parse_action(
         "<think>I should open it.</think>\n<action>open door</action>")
     assert act == "open door"
     assert has_tag is True
@@ -80,7 +80,7 @@ def test_parse_action_missing_tag_falls_back_to_tail():
     when generation was truncated before the action tag, which is why the
     response budget has to match EnvAsScaffold's 2048.
     """
-    act, has_tag, no_think, cjk, agree = M.parse_action("some rambling with no tags at all")
+    act, has_tag, no_think, cjk, agree, _bt = M.parse_action("some rambling with no tags at all")
     assert has_tag is False
     assert act == M.parse_action("some rambling with no tags at all")[0]
     assert len(act) <= 20
@@ -88,7 +88,7 @@ def test_parse_action_missing_tag_falls_back_to_tail():
 
 
 def test_parse_action_flags_missing_think():
-    act, has_tag, no_think, cjk, agree = M.parse_action("<action>look around</action>")
+    act, has_tag, no_think, cjk, agree, _bt = M.parse_action("<action>look around</action>")
     assert act == "look around"
     assert has_tag is True
     # the official parser sets valids[i] = 0 when <think> is absent
@@ -96,7 +96,7 @@ def test_parse_action_flags_missing_think():
 
 
 def test_parse_action_flags_cjk():
-    act, has_tag, no_think, cjk, agree = M.parse_action(
+    act, has_tag, no_think, cjk, agree, _bt = M.parse_action(
         "<think>打开门</think><action>open door</action>")
     assert cjk is True
     assert act == "open door"
@@ -111,13 +111,13 @@ def test_parse_action_handles_reversed_tags():
     which recovers "open door".  The edge case is rare; it is pinned here so the
     difference is deliberate rather than accidental.
     """
-    act, has_tag, _, _, _ = M.parse_action("</action> junk <action>open door</action>")
+    act, has_tag, _, _, _, _ = M.parse_action("</action> junk <action>open door</action>")
     assert act == "open door"
     assert has_tag is True
 
 
 def test_parse_action_empty():
-    act, has_tag, no_think, cjk, agree = M.parse_action("")
+    act, has_tag, no_think, cjk, agree, _bt = M.parse_action("")
     assert act == ""
     assert has_tag is False
     assert no_think is True
@@ -188,12 +188,12 @@ def test_reject_regex_matches_scienceworld_refusal():
 
 def test_three_validity_signals_are_distinct_fields():
     """parse_action must not collapse format and availability into one flag."""
-    _, has_tag, no_think, cjk, _ = M.parse_action(
+    _, has_tag, no_think, cjk, _, _ = M.parse_action(
         "<think>reason</think><action>look around</action>")
     assert (has_tag, no_think, cjk) == (True, False, False)
     # has_tag / no_think / cjk are reported separately so the diagnostic can tell
     # "never emitted an action" from "emitted one without reasoning".
-    _, has_tag2, no_think2, _, _ = M.parse_action("<action>look around</action>")
+    _, has_tag2, no_think2, _, _, _ = M.parse_action("<action>look around</action>")
     assert has_tag2 is True and no_think2 is True
 
 
@@ -250,7 +250,7 @@ def test_quoted_example_inside_think_is_skipped():
     """
     text = ("<think>The example shows <action>focus on door</action>, but I need "
             "the hallway.</think><action>go hallway</action>")
-    act, has_tag, _, _, agree = M.parse_action(text)
+    act, has_tag, _, _, agree, _ = M.parse_action(text)
     assert act == "go hallway"
     assert has_tag is True
     assert agree is False, "the two readings must be reported as differing"
@@ -259,19 +259,9 @@ def test_quoted_example_inside_think_is_skipped():
 def test_reading_is_a_strict_generalisation_of_upstream():
     """When the model does not quote, both readings must agree exactly."""
     text = "<think>reasoning here</think><action>open door</action>"
-    a1, _, _, _, agree = M.parse_action(text, after_think=True)
-    a2, _, _, _, _ = M.parse_action(text, after_think=False)
+    a1, _, _, _, agree, _ = M.parse_action(text, after_think=True)
+    a2, _, _, _, _, _ = M.parse_action(text, after_think=False)
     assert a1 == a2 == "open door"
-    assert agree is True
-
-
-def test_falls_back_to_upstream_when_think_never_closes():
-    """Truncated output has no </think>, so the upstream reading must be used."""
-    text = "<think>reasoning that never ends <action>focus on door</action> and more"
-    act, has_tag, no_think, _, agree = M.parse_action(text)
-    assert act == "focus on door"
-    assert has_tag is True
-    assert no_think is True
     assert agree is True
 
 
@@ -279,3 +269,32 @@ def test_upstream_flag_restores_first_match():
     text = "<think><action>focus on door</action></think><action>go hallway</action>"
     assert M.parse_action(text, after_think=False)[0] == "focus on door"
     assert M.parse_action(text, after_think=True)[0] == "go hallway"
+
+
+# ------------------------------------------- action_before_think + unclosed think
+def test_action_before_think_is_reported_directly():
+    """Gemini asked for the direct statistic, not an inference from medians."""
+    quoted = "<think>the example is <action>focus on door</action></think><action>go hallway</action>"
+    _, _, _, _, agree, before = M.parse_action(quoted)
+    assert before is True and agree is False
+
+    clean = "<think>reasoning</think><action>open door</action>"
+    _, _, _, _, agree2, before2 = M.parse_action(clean)
+    assert before2 is False and agree2 is True
+
+
+def test_unclosed_think_is_a_parse_failure_by_default():
+    """A truncated reply never committed to an action, so any <action> in it is a quote."""
+    text = "<think>reasoning that never ends <action>focus on door</action> and more"
+    act, has_tag, no_think, _, _, before = M.parse_action(text)
+    assert has_tag is False, "unclosed <think> must count as a parse failure"
+    assert no_think is True
+    assert before is True
+
+
+def test_unclosed_think_can_fall_back_to_upstream():
+    """--allow-unclosed-think restores the upstream reading for comparison."""
+    text = "<think>reasoning that never ends <action>focus on door</action> and more"
+    act, has_tag, _, _, _, _ = M.parse_action(text, require_closed_think=False)
+    assert act == "focus on door"
+    assert has_tag is True

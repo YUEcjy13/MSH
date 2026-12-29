@@ -89,8 +89,8 @@ def generate(model, tok, prompts, seed, greedy=False, max_new=DEFAULT_MAX_NEW, c
     return out
 
 
-def parse_action(text, after_think=True):
-    """Extract the action, and report whether the two candidate readings agree.
+def parse_action(text, after_think=True, require_closed_think=True):
+    """Extract the action, and report how the two candidate readings compare.
 
     The official ``sciworld_projection`` does ``find("<action>")`` +
     ``find("</action>")`` and keeps the FIRST match.  That assumes the model
@@ -99,17 +99,18 @@ def parse_action(text, after_think=True):
     that ``env_package/sciworld/envs.py:41`` puts in every prompt, and the real
     action comes later.
 
-    The prompt itself states the contract (``prompts/sciworld.py:41``):
-    "Once you've finished your reasoning, you should choose an appropriate
-    action ... within <action> </action> tags."  So reading the first
-    ``<action>`` *after* ``</think>`` implements that contract rather than
-    departing from it, and it is a strict generalisation of the upstream
-    parser: when the model does not quote, both readings return the same
-    string.
+    The prompt states the contract (``prompts/sciworld.py:41``): "Once you've
+    finished your reasoning, you should choose an appropriate action ... within
+    <action> </action> tags."  So reading the first ``<action>`` after
+    ``</think>`` implements that contract, and it is a strict generalisation of
+    the upstream parser -- when the model does not quote, both readings agree.
 
-    Returns ``(action, has_tag, no_think, cjk, agree)`` where ``agree`` is True
-    when the two readings coincide.  Logging ``agree`` measures how often the
-    choice actually matters instead of assuming it does.
+    ``require_closed_think`` treats an unclosed ``<think>`` as a parse failure
+    rather than falling back to the upstream reading: a truncated reply never
+    finished reasoning, so any ``<action>`` inside it is a quote, not a
+    commitment.  Turn it off to measure the difference.
+
+    Returns ``(action, has_tag, no_think, cjk, agree, action_before_think)``.
     """
     s = text or ""
     no_think = "<think>" not in s or "</think>" not in s
@@ -119,33 +120,45 @@ def parse_action(text, after_think=True):
         a = hay.find("<action>", start)
         b = hay.find("</action>", a + 8) if a != -1 else -1
         if a == -1 or b == -1:
-            return None
-        return hay[a + 8:b].strip()
+            return None, a
+        return hay[a + 8:b].strip(), a
 
-    upstream = _first_after(s, 0)
+    upstream, first_pos = _first_after(s, 0)
     if upstream is None:
-        # no usable tag at all: upstream falls back to the raw tail
-        tail = s[-20:]
-        return tail, False, no_think, cjk, True
+        return s[-20:], False, no_think, cjk, True, False
 
+    think_open = s.find("<think>")
     think_end = s.find("</think>")
+    # the first <action> sits inside the reasoning block -> it is a quote
+    before_think = (think_end != -1) and (first_pos < think_end)
+
+    if require_closed_think and think_open != -1 and think_end == -1:
+        # <think> was opened and never closed: the reply was truncated mid
+        # reasoning, so any <action> inside it is a quote, not a commitment.
+        # Note this is different from "no <think> at all", where the model
+        # simply skipped reasoning and the action is still the real one --
+        # upstream extracts it and only marks valids[i] = 0.
+        return s[-20:], False, True, cjk, True, True
+
     if after_think and think_end != -1:
-        candidate = _first_after(s, think_end)
+        candidate, _ = _first_after(s, think_end)
         chosen = candidate if candidate is not None else upstream
     else:
         chosen = upstream
-    return chosen, True, no_think, cjk, (chosen == upstream)
+    return chosen, True, no_think, cjk, (chosen == upstream), before_think
 
 
 def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train",
             max_new=DEFAULT_MAX_NEW, temperature=1.0, top_p=1.0, top_k=50,
-            after_think=True):
+            after_think=True, require_closed_think=True):
     obs, infos = manager.reset()
     obs_text = list(obs["text"])
     n = len(obs_text)
     recs = [{"turns": [], "reward": 0.0, "intercepted": False, "won": False,
              "any_hint": False, "parse_fail": 0, "format_bad": 0,
-             "unavailable": 0, "env_rejected": 0, "reading_differs": 0} for _ in range(n)]
+             "unavailable": 0, "env_rejected": 0, "reading_differs": 0,
+             "action_before_think": 0, "hint_turns": 0, "nohint_turns": 0,
+             "hint_success": 0, "nohint_success": 0} for _ in range(n)]
     prev_invalid = [False] * n
     active = [True] * n
     for t in range(max_steps):
@@ -172,7 +185,8 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                     f.write("=== FULL PROMPT ===\n%s\n=== FULL COMPLETION (ntok=%d) ===\n%s\n"
                             % (prompts[0], len(tok(texts[0], add_special_tokens=False)["input_ids"]),
                                texts[0]))
-        parsed = [parse_action(x, after_think=after_think) for x in texts]
+        parsed = [parse_action(x, after_think=after_think,
+                              require_closed_think=require_closed_think) for x in texts]
         # manager requires full-length action list; for inactive use "wait"
         full_actions = ["wait"] * n
         for j, i in enumerate(cur):
@@ -180,7 +194,7 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
         nobs, rewards, dones, ninfos = manager.step(full_actions)
         raw_next = (nobs.get("anchor") if isinstance(nobs, dict) else None)
         for j, i in enumerate(cur):
-            act, has_tag, no_think, cjk, agree = parsed[j]
+            act, has_tag, no_think, cjk, agree, before_think = parsed[j]
             # Three DIFFERENT signals, kept separate on purpose.  An earlier
             # version collapsed them into one `valid` flag, which made q_err
             # meaningless:
@@ -212,10 +226,15 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
             hint = ("[Caution!]" in obs_text[i]) or ("[Hint]" in obs_text[i])
             if hint:
                 recs[i]["any_hint"] = True
+                recs[i]["hint_turns"] += 1
+            else:
+                recs[i]["nohint_turns"] += 1
             if not has_tag:
                 recs[i]["parse_fail"] += 1
             if not agree:
                 recs[i]["reading_differs"] += 1
+            if before_think:
+                recs[i]["action_before_think"] += 1
             if not format_ok:
                 recs[i]["format_bad"] += 1
             if not available:
@@ -227,6 +246,7 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
                                      "role": role, "hint": hint, "has_tag": has_tag,
                                      "format_ok": format_ok, "available": available,
                                      "env_rejected": env_rejected, "agree": agree,
+                                     "before_think": before_think,
                                      "ntok": len(tok(texts[j], add_special_tokens=False)["input_ids"])})
             if env_rejected:
                 recs[i]["intercepted"] = True
@@ -240,6 +260,12 @@ def rollout(model, tok, manager, seed, max_steps=15, greedy=False, prefix="train
     for i in range(n):
         if active[i]:
             recs[i]["reward"] = 0.0
+    for r in recs:
+        # per-trajectory: did it carry a hint, and did it succeed
+        if r["any_hint"]:
+            r["hint_success"] = 1 if r["reward"] > 0 else 0
+        else:
+            r["nohint_success"] = 1 if r["reward"] > 0 else 0
     return recs
 
 
@@ -347,9 +373,17 @@ def main():
     ap.add_argument("--eval-temperature", type=float, default=0.4)
     ap.add_argument("--eval-top-p", type=float, default=1.0)
     ap.add_argument("--eval-top-k", type=int, default=50)
-    ap.add_argument("--upstream-parser", action="store_true",
-                    help="use upstream's first-<action> reading instead of the "
-                         "first <action> after </think>")
+    ap.add_argument("--action-after-think", dest="upstream_parser",
+                    action="store_false", default=True,
+                    help="read the first <action> after </think> (default; this "
+                         "is the prompt's own contract)")
+    ap.add_argument("--upstream-parser", dest="upstream_parser",
+                    action="store_true",
+                    help="use upstream's first-<action>-overall reading instead")
+    ap.add_argument("--allow-unclosed-think", dest="require_closed_think",
+                    action="store_false", default=True,
+                    help="fall back to the upstream reading when </think> never "
+                         "closes, instead of treating it as a parse failure")
     ap.add_argument("--smoke", action="store_true")
     args = ap.parse_args()
 
@@ -377,7 +411,8 @@ def main():
         t_r0 = time.time()
         recs = rollout(model, tok, train_mgr, seed=args.seed * 10000 + step,
                        max_steps=args.max_steps, max_new=args.max_new,
-                       after_think=not args.upstream_parser)
+                       after_think=not args.upstream_parser,
+                       require_closed_think=args.require_closed_think)
         rollout_s = time.time() - t_r0
         G = args.g
         advs = []
@@ -449,6 +484,15 @@ def main():
                # from upstream's "first <action> overall"; this is how often the
                # quoting problem actually changes the action.
                "reading_differs_rate": sum(r["reading_differs"] for r in recs) / n_turns,
+               # direct measure of the quoting problem: first <action> inside <think>
+               "action_before_think_frac": sum(r["action_before_think"] for r in recs) / n_turns,
+               # does the V8 hint actually create within-group outcome heterogeneity?
+               "R_train_hint": (sum(r["hint_success"] for r in recs if r["any_hint"]) /
+                                max(1, sum(1 for r in recs if r["any_hint"]))),
+               "R_train_no_hint": (sum(r["nohint_success"] for r in recs if not r["any_hint"]) /
+                                   max(1, sum(1 for r in recs if not r["any_hint"]))),
+               "n_hint_traj": sum(1 for r in recs if r["any_hint"]),
+               "n_nohint_traj": sum(1 for r in recs if not r["any_hint"]),
                "format_bad_rate": sum(r["format_bad"] for r in recs) / n_turns,
                "unavailable_rate": sum(r["unavailable"] for r in recs) / n_turns,
                "env_rejected_rate": sum(r["env_rejected"] for r in recs) / n_turns,
@@ -479,7 +523,8 @@ def main():
                                    max_new=args.max_new,
                                    temperature=args.eval_temperature,
                                    top_p=args.eval_top_p, top_k=args.eval_top_k,
-                                   after_think=not args.upstream_parser))
+                                   after_think=not args.upstream_parser,
+                       require_closed_think=args.require_closed_think))
                 vm_c.close(); tr_c.close()
             rec["eval_R"] = sum(r["reward"] for r in evs) / len(evs)
             rec["eval_q_err"] = sum(1 for r in evs if r["intercepted"]) / len(evs)
