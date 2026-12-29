@@ -463,6 +463,16 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-29（C1-Diag2：换对 Thinking-2507 后 2048 仍截断；贪心解码是确定性打转；HF 吞吐不可行）
+
+- 拉取 `a72c35b`：三路合法性信号分离（`env_rejected` 驱动 `role`/`q_err`，`format_bad`/`unavailable`/`parse_fail` 独立）。核对 `anchor`（`env_manager.py:100/134`）与官方 prompt 模板，实现正确；集群单测 **178 passed, 4 skipped**。
+- 下载 `Qwen/Qwen3-4B-Thinking-2507`，12 个文件按远端 Content-Length 全量校验；模板无 `enable_thinking` 开关，预填 `<think>`。
+- C1-Diag2（1×H100，4×G8，2048，1 step）：前三轮 rollout 的 `parse_fail`/`env_rejected` 全为 1，完整输出无 `</think>`/`<action>`，第 2048 token 硬截断。判 FAIL。
+- **吞吐实测**：32 轨迹 × 2048 ≈ 5.5–6.5 min/轮（≈210 tok/s）⇒ 单步 ≈150 min > 2.5 h 时限（JSON 评估后才写盘），C1-Probe 60 步推算 ≈100 GPU·h。**HF generate 跑不完，vLLM rollout 是硬前提。**
+- **廉价探针**（`scripts/probe_cot_len.py`，0.1 MIG·GPU·h）：贪心 1024/2048/**4096 均不闭合**（确定性打转）；采样 temp 1.0 在 4096 内闭合并给出 `<action>`（`</think>` 于 ~5979 字符），但之后继续生成到上限、空耗 60%。⇒ `eval greedy=True` 本身把 `parse_fail` 钉死在 1.0。
+- 上游代码另三处不一致：`run_sciworld.sh:34` 为 `max_response_length=1024`（非 2048）；`max_thinking_budget=800` 整段注释（死开关，`vllm_rollout_spmd.py:327-354`）；评估是 `temperature=0.4, do_sample=True` 而非贪心。
+- 已停机等外部裁定：eval 解码改 0.4 采样？预算 1024/2048/4096 或 `stop="</action>"`？是否先做 vLLM rollout-only 诊断？训练温度是否对齐 Qwen 推荐 0.6？回复 `ducc_review/responses/2026-12-29e_c1diag2_response.md`。
+
 ### 2026-12-27（v3.1 转向真实开源基准：BIRD-SQL + MBPP+ 基础设施就绪）
 
 - 拉取远端 `6040aaa`（v3.1 交接 + 手册 + `.gitignore`）：正式放弃自造合成环境与候选 1 SQL 沙盒，转向真实开源基准 + 真实反应式脚手架。新增 `ducc_review/new_direction_v31_real_benchmarks.md`、`credit_hijacking_playbook_v31.md`。

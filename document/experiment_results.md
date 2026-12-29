@@ -2899,3 +2899,19 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - C1-Diag（Qwen3-4B thinking，1 step，4×G8，max_new=2048）：`q_err=1.0`、`parse_fail_rate=1.0`、`cjk=0`；原始输出为 2048 token 的 `<think>`，`<action>` 被截断；单步未在作业时限内完成，其余 4 个量未测。
 - 结论：不是 max_new=256 的问题，也不是模型不会动作；**2048 仍不足以让 4B 的 CoT 收尾**。建议 max_new 4096 / 短 CoT 指令 / 官方 vLLM rollout，parse_fail<0.15 前不进 C1-Probe。
 - 产物：`runs/hijack_sci_c1diag_2121218.{out,err}`；回复 `2026-12-29d_c1diag_response.md`。
+
+---
+
+## E99 C1-Diag2：换对 `Qwen3-4B-Thinking-2507` 后 2048 仍截断；**贪心解码确定性打转**；单卡 HF 吞吐使实验不可行
+
+- 拉取 `a72c35b`（三路合法性信号分离）；集群侧 `envs/msh` 单测 **178 passed, 4 skipped**。核对：`anchor` 即无历史原始观测（`env_manager.py:100/134`），`REJECT_RE` 与官方 prompt `prompts/sciworld.py:139/207` 一致，我们的 prompt 与官方模板逐字一致。
+- 下载 `Qwen/Qwen3-4B-Thinking-2507`（12 文件按远端 Content-Length 全量校验）；模板无 `enable_thinking` 开关，thinking 恒开且预填 `<think>`。
+- C1-Diag2（1×H100，4×G8，max_new 2048，1 step）：**前三轮训练 rollout 的 j=0 全部 `parse_fail`、`env_rejected`**；完整输出无 `</think>`/`<action>`，第 2048 token 硬截断于半句。判 **FAIL**，未开 C1-Probe。
+- **吞吐实测**：32 轨迹 × 2048 token ≈ 5.5–6.5 min/轮（≈210 tok/s）；15 轮 ≈95 min，eval 20 ≈56 min，单步 ≈150 min > 2.5 h 时限（JSON 评估后才写盘 ⇒ 超时全丢）。C1-Probe 60 步推算 ≈100 GPU·h。**HF generate 跑不完，vLLM rollout 是硬前提。**
+- **廉价探针（0.1 MIG·GPU·h，`scripts/probe_cot_len.py`，同一 prompt）**：
+  - 贪心：1024 / 2048 / **4096 均不闭合**（确定性打转，`parse_fail=1` 与模型能力无关）；
+  - 采样 temp 1.0/top_p 1/top_k 50：4096 内闭合（`</think>` 在第 ~5979 字符、`<action>` 在第 ~6649 字符），但**之后继续生成到上限，空耗 60% 预算**。
+  - ⇒ 我们的 `eval greedy=True` 本身就是退化条件，与上游 `val_kwargs.temperature=0.4, do_sample=True` 不符。
+- **上游代码又抓到三处不一致**（以代码为准）：`run_sciworld.sh:34` 是 `max_response_length=1024`（不是 2048）；`max_thinking_budget=800` 在 `vllm_rollout_spmd.py:327-354` **整段注释，是死开关**；`env.history_length=2` 我们一致。
+- 产物：`runs/hijack_rl/c1diag2_debug_kept.txt`（完整 prompt + 完整 2048 输出）、`runs/hijack_rl/c1diag2_2121462_partial.log`、`runs/hijack_rl/cot_probe_*.json`；回复 `ducc_review/responses/2026-12-29e_c1diag2_response.md`。
+- 已停机等裁定：eval 解码是否改 0.4 采样、预算 1024/2048/4096 或 `stop="</action>"`、是否先做 vLLM rollout-only 诊断、训练温度是否对齐 Qwen 推荐的 0.6。
