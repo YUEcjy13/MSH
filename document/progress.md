@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2027-01-01（工作单 2027-01-01：泄露测试 PASS；P2 两臂完成——机制过线，但强反馈无增益）
+
+- P0-3：D2 去掉 10^k（方案 A）+ 单测；**泄露天花板测试 n=60 通过**（对照 6.8% vs 诊断 0.0%，长度匹配，leak_flags=0）。
+- P0-4：`classify_turn_role` 写死"格式漏写不算 err 轮"（10 个 feedback 单测）；`repair_stop_tag` 作用域注释。
+- P1′：MATH-500 500 行、500 唯一题目已就位。
+- P2（weak/strong 各 128 eps，Qwen2.5-7B + stop）：mixed 0.81/0.75、pathology 0.63/0.75、tool_call 0.95/0.98、loose parse_fail 0.008/0.005、strict 0.206/0.232、**R 两臂均 0.406（Δ=0）**、leak 0。
+- 结论：机制结构首次过线；**强反馈档没有制造恢复**（recovery 0.27 vs 0.23），诊断以"答案不正确"为主、信息量不足。
+
 ### 2026-12-31（工作单 31c：P0-A 证实组级盲区；Plan C1 冒烟两道硬门不过）
 
 - 拉取 `4cf7a0f`（Gemini v7.6：Plan C1 转向、轨迹级化简、Scale-Matched 对照）。
