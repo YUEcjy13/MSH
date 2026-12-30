@@ -463,6 +463,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-31（工作单 31c：P0-A 证实组级盲区；Plan C1 冒烟两道硬门不过）
+
+- 拉取 `4cf7a0f`（Gemini v7.6：Plan C1 转向、轨迹级化简、Scale-Matched 对照）。
+- **Step 1（0 GPU）**：组级 err 触发 **0/16**，轨迹级 5/16 组（10 条轨迹）；投影后 `A_err|R=1` 组级仍 +1.486、轨迹级归零；移除梯度质量 1.36% vs **12.54%**（Scale-Matched 缩放系数 0.875）；`pathology_prevalence` 0.3125。`kl_coef=0.0` 已确认。
+- **Step 2 冒烟**：`tool_call_traj_frac=0.25`、`parse_fail=0.67–0.83` ⇒ 两道硬门都不过；3 条 dump 显示是**协议不遵守**（无标签/纯 markdown/同一步两个动作），非截断。
+- 换底座：TACA 参考底座 `Qwen2.5-1.5B-Instruct` 在 Xet 存储上不可达；改用共享盘 `Qwen2.5-7B-Instruct` 重测（作业 2133779，排队中）。
+- 回复 `ducc_review/responses/2026-12-31c_response.md`；实验 E105/E106。
+
 ### 2026-12-31（BFCL 复核：变体早已对齐；A_err|R=1=+1.49 但只覆盖 8.5% 错误轮）
 
 - 拉取 `714021f` + 工作单 `2026-12-31`：三条核实（变体、FEEs Table 1 误读、A_err 边际均值混淆）。

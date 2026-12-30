@@ -3028,3 +3028,20 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **`Scale-Matched` 对照臂**按轨迹级实际移除量应缩放 **×(1−0.1254)=0.875**；组级只需 ×(1−0.0136)=0.986。
 - 结论：**轨迹级是方法改进，不是调参**——它不引入超参，闭式，且不改变组内奖励差。
 - `kl_coef`：M1 训练器无参考策略、无 KL 项（等价 `kl_coef=0.0`），Plan C1 沿用 0.0 以保持跨环境可比。
+
+---
+
+## E106 Plan C1 冒烟（工作单 2026-12-31c Step 2）：**两道硬门都不过**——4B-Thinking 不遵守标签协议
+
+- **装置**（`scripts/math_probe.py`，复用 TACA 部件）：TACA prompt（`NO_HIS`/`WITH_HIS` + `[Action k, Observation k]` 记忆）、`parse_math_action`、`InformalMathToolGroup.python_code`（subprocess，30 s）、奖励用 TACA 自带规则版 `qwen_math.compute_score`（HF `math_verify` 离线不可得，已记为偏差）。
+- **数据**：`dataset/math_lighteval/train.parquet`（镜像 `SevenAIGmbH/MATH-lighteval`，7500 行，Level 3–5 共 5586；答案由 `\boxed{}` 解析）。test 分片两次下载均被镜像截断（无 footer），未使用。
+- **结果（4 条 × 2 预算）**：
+
+| 预算 | `tool_call_traj_frac`（≥0.50） | `parse_fail_rate`（<0.05） | 工具调用 | `exec_error_rate` | 平均轮数 | 单条 |
+|---|---:|---:|---:|---:|---:|---:|
+| 2048 | 0.25 ❌ | 0.833 ❌ | 2 | 0.50 | 1.5 | 6.9 s |
+| 4096 | 0.25 ❌ | 0.667 ❌ | 2 | 0.50 | 1.5 | 9.8 s |
+
+- **原始输出（3 条 dump）**：① 10,572 字符、**无任何标签**、think 未闭合；② 12,142 字符、think 闭合但**只有纯 markdown 推导**；③ 2,918 字符、**同一步同时出现 `<python_code>` 与 `<answer>`**（违反"每步恰好一个动作"）。⇒ **不是截断，是协议不遵守**，与 TIR Table 1 的 0.07 次/题一致。
+- **换底座**：TACA README 的参考底座是 `Qwen/Qwen2.5-1.5B-Instruct`（非 Math 系列）；该 checkpoint 在 Xet 存储上（`cas-bridge.xethub.hf.co`），集群解析不了，`HF_HUB_DISABLE_XET=1` 也无效。改用共享盘 `/seu_nvme/ogai/models/Qwen2.5-7B-Instruct` 重测（作业 2133779）。
+- 结论（待换模型结果确认）：**Plan C1 在 Qwen3-4B-Thinking 上不可用**，按门控不得硬训。
