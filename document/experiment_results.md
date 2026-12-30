@@ -3067,3 +3067,14 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 
 - **解读**：MBPP+ 的 `rec` 轮要求"门禁失败后重试且通过"，实际几乎不发生（180 轮里只有 2 轮）；**没有任何失败轨迹含 rec 轮** ⇒ Bi-RGA 的 rec 侧病理在 MBPP+ 上**结构上不存在**。这与 M1 的四臂 null（E95）互为印证：不是方法无效，而是环境不提供该结构。
 - **分辨率红线（工作单判据）**：MBPP+ 原留出集 100 题、SE 5.0pp，需 ≥9.8pp 才显著 ⇒ 即便触发率很高也只能作机制佐证；本结果连触发率都不满足，因此**MBPP+ 不宜作为 Bi-RGA 的主环境**。
+
+---
+
+## E108 P1（工作单 2026-12-31f）：stop 序列把工具调用率从 0 拉到 1.0，但 14.8% 的轮次"想完不给动作"
+
+- 配置：Qwen2.5-7B-Instruct，`stop=["</python_code>", "</answer>"]` + `include_stop_str_in_output`，保留 `strip_pre_think_echo`，`max_new=4096`，`max_steps=5`，8 条。
+- **首轮**：`tool_call_traj_frac=1.0` ✅、`no_tag_rate=0.038` ✅、`parse_fail=0.154` ❌、`stop_tag_present=0.692` ⇒ vLLM 剥离了 31% 的 stop token。
+- **修复**：`repair_stop_tag()` 补回被剥掉的闭合标签（记录 `stop_repaired_rate`）。
+- **复测**：`parse_fail=0.148`（4/27 轮）、`stop_tag_present=0.704`、`repaired=0.111`、`tool_call=1.0`、`no_tag=0.0`、`R=0.375`、平均 3.38 轮。
+- **定位**：4 条 dump 全部解析成功；`no_tag=0` 说明标签存在于文本，只是不在 `</think>` 之后 ⇒ **失败模式是"想完只写正文、不再给动作"**，属模型协议漏写，非 stop-token 问题。
+- 按门控（n=8 等于零失败）**判未通过**；建议在 P2 的 128 episodes 上量化该比例，或采用宽松口径（需明示为装置改动）。
