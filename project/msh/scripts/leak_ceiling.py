@@ -104,13 +104,15 @@ def main():
                 kept.append({"task": t, "history": prompt + text, "wrong": ans})
             break
     collected = len(kept)
+    print(f"[collect] kept {collected} wrong-answer trajectories", flush=True)
 
     # ---- probe one extra turn, two arms -----------------------------------
     rows = []
     for k in kept:
-        diag, kinds = d2_answer_form(k["wrong"], k["task"]["ground_truth"])
-        if diag is None:
+        out = d2_answer_form(k["wrong"], k["task"]["ground_truth"])
+        if out is None:      # answers normalise to the same string -> nothing to diagnose
             continue
+        diag, kinds = out
         ctrl = match_length(NEUTRAL, len(diag))
         for arm, msg in (("control", ctrl), ("test", diag)):
             p = k["history"] + f"\n{msg}\n"
