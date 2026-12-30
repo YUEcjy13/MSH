@@ -1,0 +1,229 @@
+"""Five-arm GRPO trainer for the Plan C1 math setting (work order 2027-01-03).
+
+Rollout runs in vLLM through a LoRA adapter that is refreshed every step; the
+gradient step runs in HF/PEFT on the very sequences vLLM produced.  Mixing engines
+is what makes this affordable: an HF rollout of 16xG8x5 turns costs hours per
+step, vLLM does it in about a minute.
+
+Per step:
+  1. reset a fresh set of prompts, roll out with the CURRENT adapter
+  2. build per-turn records {role, ntok, has_tool_call, ntok_tool}
+  3. apply one of the five advantage arms (scripts.birga_advantage)
+  4. token-level policy gradient on the completions only (token-mean)
+  5. save the updated adapter so the next rollout uses it
+
+Config comes from work order 2027-01-03 §5: lr 1e-6, T=1.0 / top-p=1.0,
+one policy epoch per batch, 5 turns, 16xG8, LoRA r16/alpha32, kl_coef 0.0,
+token-mean denominator.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import torch
+
+MSH = Path(__file__).resolve().parents[3]
+for p in (str(MSH / "third_party/TACA"), str(MSH / "third_party/TACA/agent_system"),
+          str(MSH / "project/msh")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from agent_system.environments.informal_math_training.projection import parse_math_action  # noqa: E402
+from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
+from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
+from peft import LoraConfig, get_peft_model  # noqa: E402
+from scripts.birga_advantage import apply_arm  # noqa: E402
+from scripts.feedback import check_leak, classify_turn_role, make_diagnostic  # noqa: E402
+from scripts.math_probe import (build_prompt, load_tasks, repair_stop_tag,  # noqa: E402
+                                strip_pre_think_echo)
+from tools.manager import InformalMathToolGroup  # noqa: E402
+
+
+def rollout(llm, tok, args, lora_req, tasks, temperature=1.0):
+    """One rollout pass; returns trajectories with per-turn records."""
+    from vllm import SamplingParams
+    sp = SamplingParams(temperature=temperature, top_p=args.top_p, top_k=50,
+                        max_tokens=args.max_new, stop=["</python_code>", "</answer>"],
+                        include_stop_str_in_output=True)
+    tool = InformalMathToolGroup(log_requests=False,
+                                 tool_config={"enable_python_code": True, "python_code_timeout": 30})
+    st = [{"task": t, "memory": [], "actions": [], "turns": 0, "done": False,
+           "tool_calls": 0, "tool_errors": 0, "parse_fail": 0, "reward": 0.0,
+           "gone": [], "texts": []} for t in tasks]
+    for _ in range(args.max_steps):
+        active = [s for s in st if not s["done"]]
+        if not active:
+            break
+        prompts = [build_prompt(s["task"], s["turns"], s["memory"], args.max_steps) for s in active]
+        outs = llm.generate(prompts, sp, lora_request=lora_req) if lora_req else llm.generate(prompts, sp)
+        for s, text in zip(active, outs):
+            text = repair_stop_tag(text.outputs[0].text)[0]
+            s["turns"] += 1
+            s["actions"].append(text)
+            act, _ = parse_math_action(strip_pre_think_echo(text)[0])
+            if act is None or act.name != "python_code" or s["turns"] >= args.max_steps:
+                answered = act is not None and act.name == "answer"
+                reward = (float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
+                          if answered else 0.0)
+                # Strong regime (spec v1): a wrong answer with turns left returns a
+                # diagnostic and keeps the episode alive; format slips never do.
+                if args.feedback == "strong" and answered and reward == 0.0 and s["turns"] < args.max_steps:
+                    out = make_diagnostic(act.content, s["task"]["ground_truth"], None,
+                                          s["turns"], args.max_steps, s["tool_calls"] > 0)
+                    if out and out[0] and not check_leak(out[0], s["task"]["ground_truth"]):
+                        ntok = len(tok(text, add_special_tokens=False)["input_ids"])
+                        s["gone"].append({"role": classify_turn_role(None, True, True, True),
+                                          "ntok": ntok, "has_tool_call": False, "ntok_tool": 0,
+                                          "prompt": prompts[active.index(s)], "completion": text})
+                        s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '<diagnostic>{out[0]}</diagnostic>']")
+                        continue
+                s["done"] = True
+                s["reward"] = reward
+                ntok = len(tok(text, add_special_tokens=False)["input_ids"])
+                role_done = classify_turn_role(None, act is not None,
+                                               answered, answered and reward == 0.0)
+                s["gone"].append({"role": role_done, "ntok": ntok, "has_tool_call": False,
+                                  "ntok_tool": 0, "prompt": prompts[active.index(s)], "completion": text})
+                continue
+            res = tool.execute_tool("python_code", {"code": act.content})
+            ok = int(res.get("score", 0)) == 1
+            s["tool_calls"] += 1
+            s["tool_errors"] += int(not ok)
+            role = "err" if not ok else ("rec" if s["gone"][-1:] and s["gone"][-1]["role"] == "err" else "norm")
+            seg = text[text.find("<python_code>"):text.find("</python_code>") + len("</python_code>")]
+            s["gone"].append({"role": role,
+                              "ntok": len(tok(text, add_special_tokens=False)["input_ids"]),
+                              "has_tool_call": True,
+                              "ntok_tool": len(tok(seg, add_special_tokens=False)["input_ids"]),
+                              "prompt": prompts[active.index(s)], "completion": text})
+            obs = str(res.get("text_result", ""))[:4000]
+            if args.feedback == "strong" and not ok:
+                out = make_diagnostic(None, s["task"]["ground_truth"], res, s["turns"],
+                                      args.max_steps, True)
+                if out and out[0] and not check_leak(out[0], s["task"]["ground_truth"]):
+                    obs += f"\n<diagnostic>{out[0]}</diagnostic>"
+            s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{obs}']")
+    return [{"reward": s["reward"], "turns": s["gone"]} for s in st]
+
+
+def token_loss(model, tok, rollouts, max_len=8192):
+    num = torch.zeros((), device="cuda")
+    den = torch.zeros((), device="cuda")
+    for r in rollouts:
+        A = r["turns"][0]["adv"] if r["turns"] else 0.0
+        ids, labels, w = [], [], []
+        for t in r["turns"]:
+            pi = tok(t["prompt"], add_special_tokens=False)["input_ids"][-max_len:]
+            ci = tok(t["completion"], add_special_tokens=False)["input_ids"]
+            ids.append(pi + ci); labels.append([-100] * len(pi) + ci)
+            w.append([0.0] * len(pi) + [t["adv"]] * len(ci))
+        if not ids:
+            continue
+        mx = max(len(x) for x in ids)
+        inp = torch.full((len(ids), mx), tok.pad_token_id, dtype=torch.long)
+        lab = torch.full((len(ids), mx), -100, dtype=torch.long)
+        wt = torch.zeros((len(ids), mx)); att = torch.zeros((len(ids), mx), dtype=torch.long)
+        for j, (x, y, z) in enumerate(zip(ids, labels, w)):
+            inp[j, :len(x)] = torch.tensor(x); lab[j, :len(y)] = torch.tensor(y)
+            wt[j, :len(z)] = torch.tensor(z); att[j, :len(x)] = 1
+        inp, lab, wt, att = (x.to("cuda") for x in (inp, lab, wt, att))
+        out = model(input_ids=inp, attention_mask=att)
+        lp = torch.log_softmax(out.logits[:, :-1].float(), -1)
+        tgt = lab[:, 1:]
+        tok_lp = lp.gather(-1, tgt.clamp(min=0).unsqueeze(-1)).squeeze(-1)
+        valid = (tgt != -100).float()
+        num = num + (tok_lp * valid * wt[:, 1:]).sum()
+        den = den + valid.sum()
+    loss = -(num / den.clamp(min=1))
+    loss.backward()
+    return float(loss.detach())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="/seu_nvme/ogai/models/Qwen2.5-7B-Instruct")
+    ap.add_argument("--arm", required=True, choices=["vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched"])
+    ap.add_argument("--steps", type=int, default=60)
+    ap.add_argument("--prompts", type=int, default=16)
+    ap.add_argument("--g", type=int, default=8)
+    ap.add_argument("--max-steps", type=int, default=5)
+    ap.add_argument("--max-new", type=int, default=4096)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--lr", type=float, default=1e-6)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--gpu-mem", type=float, default=0.45)
+    ap.add_argument("--feedback", choices=["weak", "strong"], default="weak")
+    ap.add_argument("--ckpt", default="runs/hijack_rl/p2_ckpt")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from vllm import LLM
+    from vllm.lora.request import LoRARequest
+
+    tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    base = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16,
+                                              device_map={"": 0}, trust_remote_code=True)
+    base.config.use_cache = False
+    base.gradient_checkpointing_enable(); base.enable_input_require_grads()
+    model = get_peft_model(base, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0,
+                                            bias="none", task_type="CAUSAL_LM",
+                                            target_modules="all-linear"))
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
+
+    ckpt = Path(args.ckpt) / args.arm
+    ckpt.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(ckpt)
+    llm = LLM(model=args.model, dtype="bfloat16", max_model_len=16384,
+              gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
+              trust_remote_code=True, disable_log_stats=True,
+              enable_lora=True, max_lora_rank=16)
+
+    tasks_all = load_tasks(str(MSH / "dataset/math_lighteval/train.parquet"),
+                           args.prompts * 64, seed=args.seed)
+    metrics, adapter_id = [], 0
+    for step in range(1, args.steps + 1):
+        t0 = time.time()
+        chunk = tasks_all[((step - 1) * args.prompts) % max(1, len(tasks_all) - args.prompts):][:args.prompts]
+        if len(chunk) < args.prompts:
+            chunk = tasks_all[:args.prompts]
+        lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
+        roll = rollout(llm, tok, args, lora, chunk)
+        info = apply_arm(roll, args.g, args.arm)
+        model.train(); opt.zero_grad()
+        loss = token_loss(model, tok, roll)
+        if not (loss == loss) or abs(loss) == float("inf"):
+            raise SystemExit(f"non-finite loss at step {step}: {loss}")
+        gn = float(torch.nn.utils.clip_grad_norm_(
+            [p for p in model.parameters() if p.requires_grad], 1.0))
+        opt.step()
+        model.save_pretrained(ckpt)
+        adapter_id += 1
+        turns = [t for r in roll for t in r["turns"]]
+        rec = {"step": step, "loss": loss, "grad_norm": gn,
+               "R": sum(r["reward"] for r in roll) / len(roll),
+               "n_turns": len(turns),
+               "err_turns": sum(1 for t in turns if t["role"] == "err"),
+               "rec_turns": sum(1 for t in turns if t["role"] == "rec"),
+               "frac_degenerate_groups": sum(
+                   1 for i in range(0, len(roll), args.g)
+                   if len({r["reward"] for r in roll[i:i + args.g]}) == 1) / (len(roll) // args.g),
+               "gamma": info.get("gamma"), "removed_grad_mass": info.get("removed_mass_share"),
+               "s_per_step": time.time() - t0, "adapter_id": adapter_id}
+        metrics.append(rec)
+        print(json.dumps(rec), flush=True)
+        Path(args.out).write_text(json.dumps({"arm": args.arm, "args": vars(args),
+                                              "metrics": metrics}, indent=1))
+    model.save_pretrained(ckpt)
+    torch.save({"optimizer": opt.state_dict()}, ckpt / "optimizer.pt")
+    print("=== trainer done ===")
+
+
+if __name__ == "__main__":
+    main()
