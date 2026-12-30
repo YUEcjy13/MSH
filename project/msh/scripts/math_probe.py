@@ -72,6 +72,46 @@ def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Leve
     return out
 
 
+def strip_pre_think_echo(text):
+    """Drop everything the model writes before its first <think>.
+
+    Both models open the reply by quoting the instruction line, which itself
+    contains ``<answer>`` / ``<python_code>`` literals.  TACA's parser counts
+    action openings in the text outside <think>, so the echo turns one real
+    action into "two openings" and the reply is flagged invalid.  The prompt's
+    contract is "think first, then act", so text before <think> is echo.
+    """
+    i = text.find("<think>")
+    if i <= 0:
+        return text, False
+    return text[i:], True
+
+
+def parse_action_after_think(text):
+    """Parse the action the model committed to, ignoring any echo of the prompt.
+
+    TACA's parse_math_action takes the first tag in the reply.  Both Qwen models
+    start by quoting the instruction line that contains ``<answer>`` (and the
+    python one), so the first tag lands inside the echo and the real action is
+    lost -- the same failure we hit on SciWorld with the quoted ``<action>``.
+    The prompt's own contract is "think, THEN act", so reading after the last
+    ``</think>`` implements that contract and is a strict generalisation: when
+    the model does not echo, both readings return the same thing.  The
+    disagreement is measured, not assumed.
+    """
+    text, echo = strip_pre_think_echo(text)
+    whole = parse_math_action(text)
+    end = text.rfind("</think>")
+    if end == -1:
+        return whole[0], whole[1], False
+    tail = parse_math_action(text[end + len("</think>"):])
+    chosen = tail if tail[0] is not None else whole
+    differs = (chosen[0] is None) != (whole[0] is None) or (
+        chosen[0] is not None and whole[0] is not None and
+        (chosen[0].name != whole[0].name or chosen[0].content != whole[0].content))
+    return chosen[0], chosen[1], differs
+
+
 def build_prompt(task, step, memory_lines, max_steps):
     if step == 0:
         return get_policy_training_prompt(use_history=False, max_steps=max_steps).format(
@@ -108,7 +148,12 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                 dumps.append({"level": s["task"]["level"], "turn": s["turns"],
                               "prompt_tail": prompts[active.index(s)][-400:],
                               "completion": text})
-            act, ok = parse_math_action(text)
+            stripped, echoed = strip_pre_think_echo(text)
+            s.setdefault("echo_stripped", 0)
+            s["echo_stripped"] += int(echoed)
+            act, ok, differs = parse_action_after_think(text)
+            s.setdefault("reading_differs", 0)
+            s["reading_differs"] += int(differs)
             if act is None or not ok:
                 s["parse_fail"] += 1
             # done when: no parseable action, or the action is the final answer,
@@ -155,6 +200,8 @@ def summarise(state, args, wall, total_tok):
         "tool_calls_total": calls,
         "exec_error_rate": (sum(s["tool_errors"] for s in state) / calls) if calls else None,
         "parse_fail_rate": sum(s["parse_fail"] for s in state) / turns,
+        "reading_differs_rate": sum(s.get("reading_differs", 0) for s in state) / turns,
+        "echo_stripped_rate": sum(s.get("echo_stripped", 0) for s in state) / turns,
         "mean_turns": turns / max(n, 1),
         "frac_mixed_groups": mixed / max(len(groups), 1),
         "pathology_prevalence": prev / max(len(groups), 1),

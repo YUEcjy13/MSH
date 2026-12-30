@@ -3045,3 +3045,6 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **原始输出（3 条 dump）**：① 10,572 字符、**无任何标签**、think 未闭合；② 12,142 字符、think 闭合但**只有纯 markdown 推导**；③ 2,918 字符、**同一步同时出现 `<python_code>` 与 `<answer>`**（违反"每步恰好一个动作"）。⇒ **不是截断，是协议不遵守**，与 TIR Table 1 的 0.07 次/题一致。
 - **换底座**：TACA README 的参考底座是 `Qwen/Qwen2.5-1.5B-Instruct`（非 Math 系列）；该 checkpoint 在 Xet 存储上（`cas-bridge.xethub.hf.co`），集群解析不了，`HF_HUB_DISABLE_XET=1` 也无效。改用共享盘 `/seu_nvme/ogai/models/Qwen2.5-7B-Instruct` 重测（作业 2133779）。
 - 结论（待换模型结果确认）：**Plan C1 在 Qwen3-4B-Thinking 上不可用**，按门控不得硬训。
+
+- **换底座复测（Qwen2.5-7B-Instruct，同家族）**：`tool_call_traj_frac=0.0`、`parse_fail=1.0`、`R=0.25`、平均 1 轮、7.7 s/条。原因与 4B 不同：7B 在**一条消息里写完** `<think>`+`<python_code>`+**伪造的 `<tool_response>`**+`<answer>`，违反"单步单动作"；另加了 `strip_pre_think_echo`（丢弃首个 `<think>` 前的指令回声，记录 `echo_stripped_rate`），仍不足以满足 TACA 的"可见文本恰好一个动作开头"。
+- **结论**：Qwen3-4B-Thinking 与 Qwen2.5-7B-Instruct 都不满足 TACA 单步协议 ⇒ Plan C1 在现有底座上不可用。

@@ -82,9 +82,42 @@
 
 - TACA README 的参考底座是 **`Qwen/Qwen2.5-1.5B-Instruct`**（不是 Math 系列，我们上轮的表述需要修正）。
 - **该 checkpoint 的权重在 Xet 存储上（`cas-bridge.xethub.hf.co`），本集群解析不了这个域名**；`HF_HUB_DISABLE_XET=1` 也不生效（服务端仍重定向到 xet-bridge）。小文件（config/tokenizer）能下，`model.safetensors` 不能。
-- 退而求其次：共享盘 `/seu_nvme/ogai/models/Qwen2.5-7B-Instruct`（**同家族、同 chat 格式**，4 个 shard 齐全）。**冒烟作业 2133779 已提交**（4 条、4096、dump 4）。
+- 退而求其次：共享盘 `/seu_nvme/ogai/models/Qwen2.5-7B-Instruct`（**同家族、同 chat 格式**，4 个 shard 齐全）。
 
-*（结果待补。）*
+### 3.4 Qwen2.5-7B-Instruct 的冒烟：**同样不遵守单步单动作协议**
+
+| 量 | 值 |
+|---|---:|
+| `tool_call_traj_frac` | **0.0** |
+| `parse_fail_rate` | **1.0** |
+| `R` | 0.25 |
+| 平均轮数 | 1.0 |
+| 单条耗时 | 7.7 s |
+
+**原始输出显示原因与 4B 不同**：7B 在**同一条消息里**把整套流程都写完了——
+
+```
+... you may provide rapid reasoning and then a direct <answer>.     ← 先抄了指令里的字面标签
+<think> … </think>
+<python_code> … </python_code>
+<tool_response> 60*sqrt(2) </tool_response>                        ← 自己伪造了工具返回
+<answer>\boxed{62}</answer>
+```
+
+**两处问题**：
+
+1. **指令回声**：prompt 里字面写着 `<answer>` / `<python_code>`，模型开头原样复述 ⇒ TACA 的"可见文本恰好一个动作开头"被打破。我已加 `strip_pre_think_echo`（丢弃首个 `<think>` 之前的全部文本）并记录 `echo_stripped_rate`——**这仍不足以救回**，因为第 2 点。
+2. **协议本身**：模型把"思考 → 调工具 → 看返回 → 作答"整条链路当成一次回答写出来（连 `<tool_response>` 都是编的）⇒ 一步里出现两个动作开头 ⇒ TACA 判 `valid=False`。
+
+**⇒ 结论：`Qwen3-4B-Thinking`（不调工具）与 `Qwen2.5-7B-Instruct`（一次写完一步）都不满足 TACA 的单步协议。Plan C1 在现有两个底座上都不可用，按门控不得硬训。**
+
+### 3.5 可选的下一条路（请裁决）
+
+| 方案 | 做法 | 代价/风险 |
+|---|---|---|
+| **A. 强制单步** | 生成时在第一个动作块结束时截断（`stop`），把回复裁成"一步一个动作" | 改的是装置：模型看不到自己后续内容，但协议得以成立；0.1 GPU·h 可测 |
+| **B. 用 TACA 已训 checkpoint** | 若官方发布了 `taca-*` 权重，直接用（它们已被训练成单步协议） | 依赖能否下载（Xet 问题） |
+| **C. 换回 SciWorld/MBPP+** | Plan C1 放弃，回到已有环境 | 与 Gemini v7.6 的转向冲突 |
 
 ## 4. 产物
 
