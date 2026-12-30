@@ -42,6 +42,7 @@ from agent_system.environments.informal_math_training.projection import parse_ma
 from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
 from tools.manager import InformalMathToolGroup  # noqa: E402
+from scripts.feedback import check_leak, make_diagnostic  # noqa: E402
 
 
 def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Level 5")):
@@ -127,7 +128,9 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                                               "python_code_timeout": 30})
     state = [{"task": t, "memory": [], "actions": [], "turns": 0, "done": False,
               "tool_calls": 0, "tool_errors": 0, "parse_fail": 0,
-              "roles": [], "reward": 0.0, "answer": None} for t in tasks]
+              "roles": [], "reward": 0.0, "answer": None,
+              "diag_kinds": [], "feedback_tokens": 0, "leak": False,
+              "ran_code": False} for t in tasks]
     total_tok = 0
     t0 = time.time()
     for step in range(args.max_steps):
@@ -167,16 +170,41 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
             # done when: no parseable action, or the action is the final answer,
             # or the step budget is spent (this mirrors InformalMathTrainingEnv.step)
             if act is None or act.name != "python_code" or s["turns"] >= args.max_steps:
-                s["done"] = True
                 s["answer"] = (act.content if act is not None and act.name == "answer" else None)
-                s["reward"] = float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
+                reward = float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
+                s["reward"] = reward
+                # Strong regime (spec v1): a wrong final answer that still has
+                # turns left gets a structured diagnostic instead of ending the
+                # episode -- that is what makes the recovery turn exist at all.
+                if args.feedback == "strong" and reward == 0.0 and s["turns"] < args.max_steps:
+                    msg, kinds = make_diagnostic(s["answer"], s["task"]["ground_truth"], None,
+                                                 s["turns"], args.max_steps, s["ran_code"])
+                    if msg and not check_leak(msg, s["task"]["ground_truth"]):
+                        s["diag_kinds"].extend(kinds)
+                        s["feedback_tokens"] += len(msg) // 4
+                        s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '<diagnostic>{msg}</diagnostic>']")
+                        s["roles"].append("err")
+                        continue
+                    if msg:
+                        s["leak"] = True
+                s["done"] = True
                 s["roles"].append("norm")
                 continue
             s["tool_calls"] += 1
+            s["ran_code"] = True
             res = tool.execute_tool("python_code", {"code": act.content})
             ok_exec = int(res.get("score", 0)) == 1
             s["tool_errors"] += int(not ok_exec)
             obs = str(res.get("text_result", ""))[:4000]
+            if args.feedback == "strong" and not ok_exec:
+                msg, kinds = make_diagnostic(None, s["task"]["ground_truth"], res,
+                                             s["turns"], args.max_steps, s["ran_code"])
+                if msg and not check_leak(msg, s["task"]["ground_truth"]):
+                    obs += f"\n<diagnostic>{msg}</diagnostic>"
+                    s["diag_kinds"].extend(kinds)
+                    s["feedback_tokens"] += len(msg) // 4
+                elif msg:
+                    s["leak"] = True
             s["roles"].append("err" if not ok_exec else ("rec" if s["roles"][-1:] == ["err"] else "norm"))
             s.setdefault("stop_seen", 0)
             s["stop_seen"] += int(("<\u002fpython_code>" in text) or ("<\u002fanswer>" in text))
@@ -221,6 +249,13 @@ def summarise(state, args, wall, total_tok):
         "cost": {"wall_s": wall, "gen_tokens": total_tok,
                  "tokens_per_s": total_tok / wall if wall else None,
                  "s_per_episode": wall / max(n, 1)},
+        "feedback_regime": args.feedback,
+        "diag_kinds": {k: sum(1 for s in state for x in s["diag_kinds"] if x == k)
+                       for k in sorted({x for s in state for x in s["diag_kinds"]})},
+        "feedback_leak_rate": sum(1 for s in state if s["leak"]) / max(n, 1),
+        "feedback_tokens_per_ep": sum(s["feedback_tokens"] for s in state) / max(n, 1),
+        "recovery_rate": (sum(1 for s in state if s["reward"] > 0 and "err" in s["roles"]) /
+                          max(1, sum(1 for s in state if "err" in s["roles"]))),
         "verifier": "qwen_math",
     }
 
@@ -240,6 +275,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--feedback", choices=["weak", "strong"], default="weak",
+                    help="weak = raw tool output (TACA default); strong = plus diagnostics")
     ap.add_argument("--stop-tags", action="store_true",
                     help="stop at the first </python_code> or </answer> (one action per step)")
     ap.add_argument("--dump-n", type=int, default=0)
