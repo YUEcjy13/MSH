@@ -110,37 +110,50 @@ def rollout(llm, tok, args, lora_req, tasks, temperature=1.0):
     return [{"reward": s["reward"], "turns": s["gone"]} for s in st]
 
 
-def token_loss(model, tok, rollouts, max_len=8192):
-    num = torch.zeros((), device="cuda")
-    den = torch.zeros((), device="cuda")
+def token_loss(model, tok, rollouts, max_len=3072):
+    """Token-mean policy gradient with one backward per turn.
+
+    Holding every turn's graph until the end multiplies the activation footprint
+    by the number of turns and OOMs next to the vLLM engine.  The denominator
+    (number of completion tokens) is known before the pass, so each turn can be
+    backwarded with its 1/den share and released immediately.  The summed
+    gradient is identical to the single-shot token-mean objective.
+    """
+    turns = []
+    den = 0
     for r in rollouts:
-        A = r["turns"][0]["adv"] if r["turns"] else 0.0
-        ids, labels, w = [], [], []
         for t in r["turns"]:
+            ci = tok(t["completion"], add_special_tokens=False)["input_ids"][:max_len]
+            if not ci:
+                continue
             pi = tok(t["prompt"], add_special_tokens=False)["input_ids"][-max_len:]
-            ci = tok(t["completion"], add_special_tokens=False)["input_ids"]
-            ids.append(pi + ci); labels.append([-100] * len(pi) + ci)
-            w.append([0.0] * len(pi) + [t["adv"]] * len(ci))
-        if not ids:
-            continue
-        mx = max(len(x) for x in ids)
-        inp = torch.full((len(ids), mx), tok.pad_token_id, dtype=torch.long)
-        lab = torch.full((len(ids), mx), -100, dtype=torch.long)
-        wt = torch.zeros((len(ids), mx)); att = torch.zeros((len(ids), mx), dtype=torch.long)
-        for j, (x, y, z) in enumerate(zip(ids, labels, w)):
-            inp[j, :len(x)] = torch.tensor(x); lab[j, :len(y)] = torch.tensor(y)
-            wt[j, :len(z)] = torch.tensor(z); att[j, :len(x)] = 1
-        inp, lab, wt, att = (x.to("cuda") for x in (inp, lab, wt, att))
-        out = model(input_ids=inp, attention_mask=att)
-        lp = torch.log_softmax(out.logits[:, :-1].float(), -1)
+            turns.append((pi, ci, t["adv"]))
+            den += len(ci)
+    if den == 0:
+        return 0.0
+    total = 0.0
+    for pi, ci, adv in turns:
+        ids = pi + ci
+        labels = [-100] * len(pi) + ci
+        inp = torch.tensor([ids], device="cuda")
+        lab = torch.tensor([labels], device="cuda")
+        out = model(input_ids=inp, attention_mask=torch.ones_like(inp))
         tgt = lab[:, 1:]
-        tok_lp = lp.gather(-1, tgt.clamp(min=0).unsqueeze(-1)).squeeze(-1)
+        logits = out.logits[:, :-1]
+        B, T, _V = logits.shape
+        tok_lp = torch.empty(B, T, device=logits.device, dtype=torch.float32)
+        for s in range(0, T, 512):
+            chunk = logits[:, s:s + 512].float()
+            tok_lp[:, s:s + 512] = (chunk.gather(-1, tgt[:, s:s + 512].clamp(min=0).unsqueeze(-1)).squeeze(-1)
+                                    - torch.logsumexp(chunk, dim=-1))
+        del out, logits
         valid = (tgt != -100).float()
-        num = num + (tok_lp * valid * wt[:, 1:]).sum()
-        den = den + valid.sum()
-    loss = -(num / den.clamp(min=1))
-    loss.backward()
-    return float(loss.detach())
+        num_t = (tok_lp * valid).sum()
+        loss_t = -(num_t * adv / den)
+        loss_t.backward()
+        total += float(loss_t.detach())
+        del tok_lp, valid, loss_t
+    return total
 
 
 def main():
@@ -155,7 +168,9 @@ def main():
     ap.add_argument("--top-p", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=1e-6)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--gpu-mem", type=float, default=0.45)
+    ap.add_argument("--gpu-mem", type=float, default=0.35)
+    ap.add_argument("--max-seqs", type=int, default=64,
+                    help="cap concurrent sequences so the KV cache is not thrashed")
     ap.add_argument("--feedback", choices=["weak", "strong"], default="weak")
     ap.add_argument("--ckpt", default="runs/hijack_rl/p2_ckpt")
     ap.add_argument("--out", required=True)
@@ -183,7 +198,7 @@ def main():
     llm = LLM(model=args.model, dtype="bfloat16", max_model_len=16384,
               gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
               trust_remote_code=True, disable_log_stats=True,
-              enable_lora=True, max_lora_rank=16)
+              enable_lora=True, max_lora_rank=16, max_num_seqs=args.max_seqs)
 
     tasks_all = load_tasks(str(MSH / "dataset/math_lighteval/train.parquet"),
                            args.prompts * 64, seed=args.seed)
@@ -193,6 +208,8 @@ def main():
         chunk = tasks_all[((step - 1) * args.prompts) % max(1, len(tasks_all) - args.prompts):][:args.prompts]
         if len(chunk) < args.prompts:
             chunk = tasks_all[:args.prompts]
+        # Each prompt is rolled out G times; the group is what GRPO normalises over.
+        chunk = [t for t in chunk for _ in range(args.g)][:args.prompts * args.g]
         lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
         roll = rollout(llm, tok, args, lora, chunk)
         info = apply_arm(roll, args.g, args.arm)
@@ -213,7 +230,7 @@ def main():
                "rec_turns": sum(1 for t in turns if t["role"] == "rec"),
                "frac_degenerate_groups": sum(
                    1 for i in range(0, len(roll), args.g)
-                   if len({r["reward"] for r in roll[i:i + args.g]}) == 1) / (len(roll) // args.g),
+                   if len({r["reward"] for r in roll[i:i + args.g]}) == 1) / max(1, len(roll) // args.g),
                "gamma": info.get("gamma"), "removed_grad_mass": info.get("removed_mass_share"),
                "s_per_step": time.time() - t0, "adapter_id": adapter_id}
         metrics.append(rec)

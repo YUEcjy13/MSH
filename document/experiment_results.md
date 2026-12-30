@@ -3179,3 +3179,12 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **`feedback_tokens_per_ep` 改为真实 tokenizer 计数**（此前是 `chars//4`）。
 - **单测**：新增 4 个 tacaAP 测试（工具 token 均值精确归零、非工具轮不被平移、均值非负时 `b=0`、工具 token 上的轨迹间优势差不变）；`birga_advantage` 13 + `feedback` 10 = **23 passed**。
 - 说明：`apply_arm` 现在可以直接吃 `turns_detail`；训练器只需把每轮的 `prompt/completion` 一并传给 loss。
+
+---
+
+## E113 训练器 smoke 通过；五臂 + 强档两臂并行开跑
+
+- **smoke（vanilla，4 prompts × G8，1 步）**：`loss=-0.03236`、`grad_norm=0.0830`、`R=0.25`、`n_turns=100`（err 20 / rec 1）、`frac_degenerate_groups=0.25`、`s_per_step=119.0`、`adapter_id=1` ⇒ **loss/grad 有限、γ 与移除质量落盘、适配器每步刷新并成功重载**。
+- **smoke 期间修复的四个实现问题**（均属训练器，不涉及方法）：prompt 未按 G8 展开 ⇒ ZeroDivision；全词表 softmax OOM ⇒ 分块 logsumexp；整条轨迹一次前向 OOM ⇒ 逐轮 micro-batch；多轮图累积 OOM ⇒ 每轮 backward 累加。另把 vLLM 预留降到 0.35、并发上限 64。
+- **成本**：4 prompts 119 s/步 ⇒ 16 prompts ≈8 min/步 ⇒ 60 步 ≈8 GPU·h/臂。
+- **按用户指示改为多卡并行**：`2137507`（五臂数组，弱档）+ `2137508`（vanilla/biTraj，强档数组）同时提交，七个作业并行，总 GPU·h 不变。
