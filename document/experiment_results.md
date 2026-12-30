@@ -3124,3 +3124,22 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **⇒ 这是迄今第一个在"混合组比例"和"病理流行度"上双双远超阈值的环境**：mixed 0.81（BFCL base 是 0.31，SciWorld 是 0.19），pathology 0.56（门槛 0.25）。
 - **strong 臂崩溃**：`make_diagnostic` 直接解包了 `d1_exec_failure`/`d2_answer_form` 的返回值，而两者都可能返回 `None`（与泄漏测试同一个 bug 家族）。已修并加单测（现 10 个 feedback 单测全过）。
 - **新增双口径**：`parse_fail_strict`（只认动作标签）/ `parse_fail_loose`（也接受裸 `\boxed{}`）/ `protocol_omission_rate`，两臂重跑一并产出。
+
+- **P2 两臂结果（重跑，含双口径）**：
+
+| 量 | weak | strong | 判据 |
+|---|---:|---:|---|
+| `R` | 0.406 | **0.406** | — |
+| `tool_call_traj_frac` | 0.953 | 0.977 | ≥0.50 ✅ |
+| `parse_fail_strict` | 0.206 | 0.232 | <0.20 ⚠️ 略超 |
+| `parse_fail_loose` | **0.008** | **0.005** | <0.05 ✅ |
+| `protocol_omission_rate` | 0.133 | 0.142 | — |
+| `frac_mixed_groups` | **0.813** | **0.750** | ≥0.40 ✅ |
+| `pathology_prevalence` | **0.625** | **0.750** | ≥0.25 ✅ |
+| `recovery_rate` | 0.268 | 0.227 | — |
+| `feedback_leak_rate` | 0 | 0 | 必须 0 ✅ |
+| `feedback_tokens_per_ep` | 0 | 3.1 | — |
+| 成本（128 eps） | 389 s | 372 s | 60 步 ≈ 6.3 GPU·h ✅ |
+
+- **关键读数**：① **强反馈档没有带来任何恢复增益**（`ΔR = 0.000`，`recovery_rate` 反而略降）——诊断以 `D2_wrong`（"答案不正确"，31 次）为主，模型本来就知道自己错了，信息量不足；`D3_no_verify` 12 次、`D2_type` 10 次、`D1_timeout` 5 次、`D2_unparsable` 1 次。② 双口径差距巨大：strict 0.21–0.23 vs loose 0.005 ⇒ **13–14% 的轮次是"写了 `\boxed{}` 却漏 `<answer>`"的格式漏写**，正是 v7.9 意见 1 要排除的那批。③ **机制结构首次双双过线**：mixed 0.75–0.81、pathology 0.63–0.75（此前 BFCL base 0.31、SciWorld V8 0.19）。
+- **门控裁定**：`tool_call`、`mixed`、`pathology`、成本、`leak_rate` 全部通过；**仅 `parse_fail_strict` 以 0.006–0.032 之差略超 0.20**；`R_strong−R_weak` 无差异（在 n=128 的噪声内）。
