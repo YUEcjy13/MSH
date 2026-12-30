@@ -113,10 +113,14 @@ def d2_answer_form(answer, gold):
             parts.append("你的答案符号与参考答案相反")
             kinds.append("D2_sign")
         if fx != 0 and fg != 0:
+            # The trigger keeps |k| >= 2 (a factor of 10 is usually rounding), but
+            # the *message* must never carry k or 10^k: that would tell the solver
+            # exactly which power of ten to divide by.  Option A of work order
+            # 2027-01-01: keep the signal inside, drop the exponent outside.
             k = round(math.log10(abs(float(fx) / float(fg))))
             if abs(k) >= 2:
-                word = "大" if k > 0 else "小"
-                parts.append(f"你的答案比参考{word}约 10^{abs(k)} 倍（量级不一致）")
+                parts.append("你的答案与参考答案不在同一量级区间，"
+                             "请重新检查推导与代码中的单位、系数或数量级")
                 kinds.append("D2_magnitude")
     tx, tg = answer_type(x), answer_type(g)
     if tx != "expression" and tg != "expression" and tx != tg:
@@ -164,3 +168,23 @@ def make_diagnostic(answer, gold, exec_result, turns_used, max_steps, ever_ran_c
         if msg:
             return msg, kinds
     return d3_structure(turns_used, max_steps, ever_ran_code)
+
+
+def classify_turn_role(exec_ok, parse_ok, answered, wrong=None):
+    """Turn role, with one rule the 2027-01-01 work order insists on.
+
+    ``err`` means the *environment* said the step failed: the sandbox raised, or
+    the commit was a wrong final answer that triggered a diagnostic.  A pure
+    format slip -- the reply contains ``\\boxed{42}`` but no ``<answer>`` tag, so
+    the parser finds nothing -- is **not** an err turn.  Marking it err would make
+    Bi-RGA-Traj zero the advantage of a logically correct step purely because of
+    formatting, which is systematic noise rather than the pathology we study.
+    Such turns are counted in ``parse_fail`` only.
+    """
+    if not parse_ok:
+        return "norm"          # protocol omission: parse_fail, never err/rec
+    if exec_ok is False:
+        return "err"
+    if answered and wrong:
+        return "err"
+    return "norm"

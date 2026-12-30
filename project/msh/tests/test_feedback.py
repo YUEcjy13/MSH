@@ -51,3 +51,25 @@ def test_make_diagnostic_prefers_exec_failure():
                                              "text_result": "NameError: x"},
                                  1, 5, True)
     assert kinds == ["D1_exception"]
+
+
+def test_magnitude_message_never_contains_the_exponent():
+    """Work order 2027-01-01 option A: keep the trigger, drop 10^k from the text."""
+    msg, kinds = d2_answer_form("1200", "12")
+    assert "D2_magnitude" in kinds
+    for bad in ("10^", "10^{", "2 个", "×10", "e+", "E+"):
+        assert bad not in msg, bad
+    assert not any(ch.isdigit() for ch in msg.replace("你的", ""))
+
+
+def test_protocol_omission_is_not_an_err_turn():
+    """A turn that writes \\boxed{42} but forgets the <answer> tag is a format slip.
+
+    Work order 2027-01-01 (Gemini v7.9 item 1): marking it ``err`` would make
+    Bi-RGA-Traj truncate a logically correct turn, injecting systematic noise.
+    """
+    from scripts.feedback import classify_turn_role
+    assert classify_turn_role(exec_ok=None, parse_ok=False, answered=False) == "norm"
+    assert classify_turn_role(exec_ok=False, parse_ok=True, answered=False) == "err"
+    assert classify_turn_role(exec_ok=None, parse_ok=True, answered=True, wrong=True) == "err"
+    assert classify_turn_role(exec_ok=None, parse_ok=True, answered=True, wrong=False) == "norm"
