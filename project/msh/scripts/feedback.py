@@ -160,13 +160,17 @@ def check_leak(msg, gold):
 def make_diagnostic(answer, gold, exec_result, turns_used, max_steps, ever_ran_code):
     """Return (message, kinds) for the strong regime; message is None if nothing fires."""
     if exec_result is not None and exec_result.get("score", 0) != 1:
-        msg, kinds = d1_exec_failure(exec_result)
-        if msg:
-            return msg, kinds
+        out = d1_exec_failure(exec_result)      # may return None when nothing matches
+        if out:
+            msg, kinds = out
+            if msg:
+                return msg, kinds
     if answer is not None:
-        msg, kinds = d2_answer_form(answer, gold)
-        if msg:
-            return msg, kinds
+        out = d2_answer_form(answer, gold)      # may return None when the answers agree
+        if out:
+            msg, kinds = out
+            if msg:
+                return msg, kinds
     return d3_structure(turns_used, max_steps, ever_ran_code)
 
 

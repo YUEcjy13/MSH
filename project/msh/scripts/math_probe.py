@@ -268,6 +268,15 @@ def summarise(state, args, wall, total_tok):
         "parse_fail_rate": sum(s["parse_fail"] for s in state) / turns,
         "reading_differs_rate": sum(s.get("reading_differs", 0) for s in state) / turns,
         "echo_stripped_rate": sum(s.get("echo_stripped", 0) for s in state) / turns,
+        # Dual parsing (work order 2027-01-01): strict counts only a real action
+        # tag; loose also accepts a bare \boxed{} as a committed answer.  The gap
+        # between them is exactly the protocol-omission population.
+        "parse_fail_strict": sum(s["parse_fail"] for s in state) / turns,
+        "parse_fail_loose": sum(1 for s in state for a in s["actions"]
+                                if ("<python_code>" not in a and "<answer>" not in a
+                                    and "\\boxed" not in a)) / turns,
+        "protocol_omission_rate": sum(1 for s in state for a in s["actions"]
+                                      if ("<answer>" not in a and "\\boxed" in a)) / turns,
         "no_tag_rate": sum(1 for s in state for a in s["actions"]
                            if ("<python_code>" not in a and "<answer>" not in a)) / turns,
         "stop_tag_present_rate": sum(s.get("stop_seen", 0) for s in state) / turns,

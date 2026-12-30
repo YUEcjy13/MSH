@@ -73,3 +73,13 @@ def test_protocol_omission_is_not_an_err_turn():
     assert classify_turn_role(exec_ok=False, parse_ok=True, answered=False) == "err"
     assert classify_turn_role(exec_ok=None, parse_ok=True, answered=True, wrong=True) == "err"
     assert classify_turn_role(exec_ok=None, parse_ok=True, answered=True, wrong=False) == "norm"
+
+
+def test_make_diagnostic_survives_helpers_returning_none():
+    """d1_exec_failure can match nothing and d2 can return None; both must be safe."""
+    from scripts.feedback import make_diagnostic
+    msg, kinds = make_diagnostic(None, "4", {"status": "success", "score": 0,
+                                             "text_result": "ok"}, 2, 5, True)
+    assert msg is None and kinds == []
+    msg2, kinds2 = make_diagnostic("4", "4", None, 2, 5, True)
+    assert msg2 is None and kinds2 == []

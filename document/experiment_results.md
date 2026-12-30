@@ -3102,3 +3102,25 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **`repair_stop_tag` 作用域**已在 docstring 写死：只覆盖"开标签无闭标签"，不覆盖"标签在 `<think>` 内/完全无标签"。
 - **P1′**：`HuggingFaceH4/MATH-500` 下载成功，**500 行、500 个唯一题目**（`dataset/math500/test.jsonl`，446 KB）。
 - 一次作废重跑：泄漏测试首版因 `d2_answer_form` 返回 `None` 时直接解包而崩溃（白跑 10 分钟），修复后重跑成功。
+
+---
+
+## E110 P2 首轮（工作单 2027-01-01）：**weak 臂几乎全过门控**；strong 臂因 `make_diagnostic` 的 `None` 解包崩溃（已修，重跑中）
+
+- 配置：Qwen2.5-7B-Instruct，stop 序列，Level 3–5，16 prompts × G8 = **128 episodes**，`max_steps=5`，`max_new=4096`。
+- **weak 臂结果**（`runs/hijack_rl/p2_weak.json`）：
+
+| 门控项 | 值 | 判据 | 结果 |
+|---|---:|---|---|
+| `tool_call_traj_frac` | **0.953** | ≥0.50 | ✅ |
+| `parse_fail_rate`（strict） | **0.2045** | <0.20 | ⚠️ **略超**（差 0.0045） |
+| `no_tag_rate` | 0.0756 | <0.10 | ✅ |
+| `exec_error_rate` | 0.306 | ∈[0.10,0.60] | ✅ |
+| `frac_mixed_groups` | **0.8125** | ≥0.40 | ✅ |
+| `pathology_prevalence` | **0.5625** | ≥0.25 | ✅ |
+| 成本折算（128 eps = 379 s ⇒ 60 步） | **≈6.3 GPU·h** | ≤35 | ✅ |
+| `R` / 平均轮数 / 单条 | 0.391 / 3.2 / 2.96 s | — | — |
+
+- **⇒ 这是迄今第一个在"混合组比例"和"病理流行度"上双双远超阈值的环境**：mixed 0.81（BFCL base 是 0.31，SciWorld 是 0.19），pathology 0.56（门槛 0.25）。
+- **strong 臂崩溃**：`make_diagnostic` 直接解包了 `d1_exec_failure`/`d2_answer_form` 的返回值，而两者都可能返回 `None`（与泄漏测试同一个 bug 家族）。已修并加单测（现 10 个 feedback 单测全过）。
+- **新增双口径**：`parse_fail_strict`（只认动作标签）/ `parse_fail_loose`（也接受裸 `\boxed{}`）/ `protocol_omission_rate`，两臂重跑一并产出。
