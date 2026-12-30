@@ -2987,3 +2987,23 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **关键解读**：BFCL 没有"拦截—重试—救回"，`A_err` 天然为负 ⇒ `p_rescue>p_clean` 前提不存在；group 内相关仍强（iid 应有 0.51 混合组，实测 0.31）。
 - **成本**：BFCL 60 步 C1-Probe ≈ **77 GPU·h**（16 prompts）/ 39 GPU·h（8 prompts），远高于 SciWorld 的 37 GPU·h。
 - 产物：`runs/hijack_rl/bfcl_diag_base_128.json`、`bfcl_seed_check.json`、`bfcl_timing_base.json`；回复 `ducc_review/responses/2026-12-30c_response.md`。
+
+---
+
+## E104 BFCL 复核（工作单 2026-12-31）：**变体早已对齐**；`A_err|R=1 = +1.49` 但只覆盖 8.5% 的错误轮
+
+- **变体核实**：B′（2130768）与 P1（2132451）的 vLLM 初始化日志都是 `Qwen3-4B-Thinking-2507`；P1 与 B′ 指标**逐位相同**（同模型同 seed）⇒ 工作单 §2.1 的"我们用 Instruct"不成立，P1 属重复实现（1.29 GPU·h），但顺带证明全流程可复现。
+- **FEEs 基线误读（工作单 §2.2 成立）**：Table 1 是训练后峰值（L309-310 "peak performance"），23.58%/27.18% 是 SciWorld+BFCL 合并初始平均（L316-318），**没有分 BFCL 子集**。⇒ "BFCL 起跑线 24–35%" 不成立。
+- **P0-1 条件均值（128 eps，逐轨迹已落盘）**：
+
+| 量 | 全部 | R=1（11 条） | R=0（117 条） |
+|---|---:|---:|---:|
+| `A_err` | −0.166 | **+1.486** | −0.550 |
+| `A_rec` | −0.129 | **+1.504** | −0.611 |
+
+  - 成功轨迹内 `norm 107 / err 20 / rec 13`；失败轨迹 `norm 1596 / err 216 / rec 132`。
+  - **只有 20/236 = 8.5% 的错误轮落在成功轨迹里** ⇒ 边际负值来自失败轨迹（信用正确），而"错误轮继承整条成功轨迹的正优势"这一劫持现象**存在但覆盖面很小**。
+  - 投影触发率：边际 0.25，限定成功轨迹 0.3125。
+- **门控常量**：`bfcl_probe.GATE` + `compute_gate()`，`hint_turn_frac` 退出判定（BFCL 结构上 ≈0.5），只判 `hint_traj_frac ∈ [0.45,0.55]`。
+- **成本**：BFCL 99 条/GPU·h（60 步 16 prompts ≈78 GPU·h/臂）；Plan C1（TACA 数学）估算 240–300 条/GPU·h ⇒ ≈26–32 GPU·h/臂（未实测）。
+- 产物：`runs/hijack_rl/bfcl_diag_base_128_thinking.json`（含 `episodes`、`gate`）；回复 `ducc_review/responses/2026-12-31_response.md`。

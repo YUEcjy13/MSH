@@ -463,6 +463,16 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2026-12-31（BFCL 复核：变体早已对齐；A_err|R=1=+1.49 但只覆盖 8.5% 错误轮）
+
+- 拉取 `714021f` + 工作单 `2026-12-31`：三条核实（变体、FEEs Table 1 误读、A_err 边际均值混淆）。
+- **变体不成立**：B′ 与 P1 都用 `Qwen3-4B-Thinking-2507`，P1 与 B′ 指标逐位相同（同 seed 可复现）⇒ P1 属重复实现。
+- **Table 1 误读成立**：是训练后峰值，23.58% 是 SciWorld+BFCL 合并初始平均。
+- **P0-1**：`A_err|R=1=+1.486`、`A_rec|R=1=+1.504`（边际 −0.166/−0.129 全部来自失败轨迹）；成功轨迹内只有 20/236 = 8.5% 的错误轮。
+- 门控常量写入 `bfcl_probe.GATE`；`hint_turn_frac` 退出判定。
+- 建议：P1' 改测 `miss_func`/`miss_param`（hint 为语义级，≈1.3 GPU·h）；或转 Plan C1（估算 26–32 GPU·h/臂，待实测）。
+- 回复 `ducc_review/responses/2026-12-31_response.md`；实验 E104。
+
 ### 2026-12-30（BFCL balanced 注入：A′ 四项全过；B′ 判 BORDERLINE；60 步成本 77 GPU·h）
 
 - 拉取 `a826833`/工作单 `2026-12-30c`：外部模型承认其 seed 改法有 bug（会改任务选择），给出最小补丁——保留 `np.repeat`，只加 `force_diverse`。

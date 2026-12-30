@@ -168,6 +168,51 @@ def role_mean_g(group, role):
     return sum(vals) / len(vals) if vals else None
 
 
+# --------------------------------------------------------------------- gate
+# Work order 2026-12-30c §4 / 2026-12-31 P0-3.  Thresholds live here, not only in
+# the report: an implicit "gap > 0" once let a one-episode difference look like
+# evidence.
+GATE = {
+    "mixed_pass": 0.35, "mixed_borderline": 0.25,
+    "hint_gap_pass": 0.10, "hint_gap_borderline": 0.05,
+    "parse_fail_max": 0.15, "env_rejected_max": 0.40,
+    "trigger_pass": 0.30, "trigger_fail": 0.10,
+    # BFCL's action_guidance spans every user turn of a trajectory, so
+    # hint_turn_frac is structurally ~0.5 and is NOT a health signal here.
+    "hint_traj_band": (0.45, 0.55),
+}
+
+
+def compute_gate(res: dict) -> dict:
+    mixed = res.get("frac_mixed_groups")
+    gap = (res.get("R_train_hint") - res.get("R_train_no_hint")
+           if res.get("R_train_hint") is not None and res.get("R_train_no_hint") is not None
+           else None)
+    trig = res.get("projection_trigger_rate")
+    reasons = []
+    if res.get("parse_fail_rate", 1.0) >= GATE["parse_fail_max"]:
+        reasons.append(f"parse_fail {res['parse_fail_rate']:.3f} >= {GATE['parse_fail_max']}")
+    if res.get("env_rejected_rate", 1.0) > GATE["env_rejected_max"]:
+        reasons.append(f"env_rejected {res['env_rejected_rate']:.3f} > {GATE['env_rejected_max']}")
+    lo, hi = GATE["hint_traj_band"]
+    if not (lo <= res.get("hint_traj_frac", 0) <= hi):
+        reasons.append(f"hint_traj_frac {res.get('hint_traj_frac'):.3f} outside [{lo},{hi}]")
+    pass_mech = ((gap is not None and gap >= GATE["hint_gap_pass"])
+                 or (trig is not None and trig >= GATE["trigger_pass"]))
+    if mixed is None:
+        verdict = "NO_DATA"
+    elif (mixed >= GATE["mixed_pass"] and pass_mech and not reasons):
+        verdict = "PASS"
+    elif (mixed < GATE["mixed_borderline"]
+          or (gap is not None and gap < GATE["hint_gap_borderline"]
+              and trig is not None and trig < GATE["trigger_fail"])):
+        verdict = "FAIL"
+    else:
+        verdict = "BORDERLINE"
+    return {"verdict": verdict, "mixed": mixed, "hint_gap": gap,
+            "trigger": trig, "reasons": reasons, "thresholds": GATE}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["probe", "diag"], default="probe")
@@ -222,12 +267,21 @@ def main():
         for r in g:
             r["adv"] = (r["reward"] - mu) / sd if sd > 0 else 0.0
 
-    def role_mean(role, mixed_only=True):
+    def role_mean(role, mixed_only=True, only_won=None):
+        """Mean advantage of a turn role.
+
+        ``only_won`` is the distinction work order 2026-12-31 (P0-1) demands: a
+        recovery turn inside a *failed* rollout getting negative advantage is
+        correct credit assignment, not pathology.  Only recovery turns inside
+        successful rollouts should be tested against rec >= 0.
+        """
         vals = []
         for g in groups:
             if mixed_only and len({r["reward"] for r in g}) == 1:
                 continue
             for r in g:
+                if only_won is not None and bool(r["reward"] > 0) != only_won:
+                    continue
                 vals.extend([r["adv"]] * sum(1 for x in r["roles"] if x == role))
         return sum(vals) / len(vals) if vals else None
 
@@ -272,6 +326,13 @@ def main():
         "frac_mixed_groups": (len(groups) - degenerate) / max(len(groups), 1),
         "A_hint": adv_by_hint(True), "A_no_hint": adv_by_hint(False),
         "A_err": role_mean("err"), "A_rec": role_mean("rec"),
+        # P0-1: the only version that can separate "correct negative" from
+        # "pathological negative" is the one restricted to successful rollouts.
+        "A_err_won": role_mean("err", only_won=True),
+        "A_rec_won": role_mean("rec", only_won=True),
+        "A_err_lost": role_mean("err", only_won=False),
+        "A_rec_lost": role_mean("rec", only_won=False),
+        "n_won_traj": sum(1 for r in rec if r["reward"] > 0),
         "paired_hint_gap": (sum(paired) / len(paired)) if paired else None,
         "n_paired_groups": len(paired),
         "projection_trigger_rate": triggered / max(len(groups), 1),
@@ -282,11 +343,17 @@ def main():
                  "tokens_per_s": ntok / train_s if train_s else None,
                  "s_per_episode": train_s / max(len(rec), 1)},
     }
+    res["episodes"] = [{"task_id": r["task_id"], "reward": r["reward"],
+                        "is_diverse": bool(r["is_diverse"]), "turns": r["turns"],
+                        "env_rejected": r["env_rejected"], "roles": r["roles"],
+                        "adv": r["adv"]} for r in rec]
+    res["gate"] = compute_gate(res)
     if dumps is not None:
         res["dumps"] = dumps
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
-    print(json.dumps({k: v for k, v in res.items() if k != "dumps"}, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in res.items() if k not in ("dumps", "episodes")},
+                     ensure_ascii=False))
 
 
 if __name__ == "__main__":
