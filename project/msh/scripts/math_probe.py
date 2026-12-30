@@ -73,6 +73,25 @@ def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Leve
     return out
 
 
+def repair_stop_tag(text):
+    """Re-attach a closing tag that vLLM dropped when it cut on the stop string.
+
+    ``include_stop_str_in_output=True`` is supposed to keep it, but in practice
+    only ~69% of replies end with the tag (stop_tag_present_rate), so the other
+    31% reach the parser as an unterminated block and count as parse failures.
+    Repair only when the reply has an opening tag after its last </think> and no
+    matching closing tag anywhere after it.
+    """
+    if not text:
+        return text, False
+    end = text.rfind("</think>")
+    tail = text[end + len("</think>"):] if end != -1 else text
+    for tag in ("python_code", "answer"):
+        if f"<{tag}>" in tail and f"</{tag}>" not in tail:
+            return text + f"</{tag}>", True
+    return text, False
+
+
 def strip_pre_think_echo(text):
     """Drop everything the model writes before its first <think>.
 
@@ -153,6 +172,9 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
         texts = [o.outputs[0].text for o in outs]
         total_tok += sum(len(o.outputs[0].token_ids) for o in outs)
         for s, text in zip(active, texts):
+            text, repaired = repair_stop_tag(text)
+            s.setdefault("stop_repaired", 0)
+            s["stop_repaired"] += int(repaired)
             s["turns"] += 1
             s["actions"].append(text)
             if dumps is not None and len(dumps) < args.dump_n:
@@ -243,6 +265,7 @@ def summarise(state, args, wall, total_tok):
         "no_tag_rate": sum(1 for s in state for a in s["actions"]
                            if ("<python_code>" not in a and "<answer>" not in a)) / turns,
         "stop_tag_present_rate": sum(s.get("stop_seen", 0) for s in state) / turns,
+        "stop_repaired_rate": sum(s.get("stop_repaired", 0) for s in state) / turns,
         "mean_turns": turns / max(n, 1),
         "frac_mixed_groups": mixed / max(len(groups), 1),
         "pathology_prevalence": prev / max(len(groups), 1),
