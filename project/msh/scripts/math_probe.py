@@ -80,7 +80,7 @@ def build_prompt(task, step, memory_lines, max_steps):
         question=task["question"], memory_context="\n".join(memory_lines), step_count=step)
 
 
-def run(llm, tok, tasks, args, temperature):
+def run(llm, tok, tasks, args, temperature, dumps=None):
     from vllm import SamplingParams
     tool = InformalMathToolGroup(log_requests=False,
                                  tool_config={"enable_python_code": True,
@@ -104,6 +104,10 @@ def run(llm, tok, tasks, args, temperature):
         for s, text in zip(active, texts):
             s["turns"] += 1
             s["actions"].append(text)
+            if dumps is not None and len(dumps) < args.dump_n:
+                dumps.append({"level": s["task"]["level"], "turn": s["turns"],
+                              "prompt_tail": prompts[active.index(s)][-400:],
+                              "completion": text})
             act, ok = parse_math_action(text)
             if act is None or not ok:
                 s["parse_fail"] += 1
@@ -176,6 +180,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--dump-n", type=int, default=0)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -189,7 +194,8 @@ def main():
     n_tasks = args.prompts * args.g
     tasks = load_tasks(args.data, n_tasks, args.seed)
     tasks = [t for t in tasks for _ in range(args.g)][:n_tasks]
-    state, wall, ntok = run(llm, tok, tasks, args, args.temperature)
+    dumps = [] if args.dump_n else None
+    state, wall, ntok = run(llm, tok, tasks, args, args.temperature, dumps)
     res = summarise(state, args, wall, ntok)
     res.update({"model": args.model, "max_new": args.max_new, "mode": args.mode,
                 "levels": "3-5", "verifier_note": "HF math_verify unavailable offline",
@@ -198,6 +204,8 @@ def main():
                               "tool_calls": s["tool_calls"], "tool_errors": s["tool_errors"],
                               "parse_fail": s["parse_fail"], "roles": s["roles"],
                               "adv": s["adv"], "answer": s["answer"]} for s in state]})
+    if dumps is not None:
+        res["dumps"] = dumps
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
     print(json.dumps({k: v for k, v in res.items() if k != "episodes"}, ensure_ascii=False))
