@@ -1,0 +1,207 @@
+"""Plan C1 probe: TACA's Python-sandbox math setting, rollout only.
+
+Work order 2026-12-31c step 2.  Reuses TACA's own pieces rather than
+re-implementing them:
+
+  prompt   agent_system.environments.prompts.informal_math_training
+           (NO_HIS on turn 0, WITH_HIS afterwards, with the same
+           ``[Action k: ..., Observation k: ...]`` memory lines)
+  parse    projection.parse_math_action
+  tool     tools.manager.InformalMathToolGroup.python_code (subprocess sandbox)
+  reward   utils.qwen_math.compute_score -- TACA's rule-based verifier
+
+One deviation, forced by the offline image: ``utils.math_verify`` needs the
+HuggingFace ``math_verify`` package, which is not installed and cannot be fetched
+here, so the rule-based verifier TACA ships as its fallback is used instead.
+That is recorded in the result as ``verifier = "qwen_math"``.
+
+Two hard gates before any 128-episode run:
+  tool_call_traj_frac >= 0.50   (TIR.pdf Table 1: Qwen3-4B-Thinking calls tools
+                                 only 0.07/question; if the model never calls
+                                 Python there is no err/rec structure at all)
+  parse_fail_rate < 0.05
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import pandas as pd
+
+MSH = Path(__file__).resolve().parents[3]
+TACA = MSH / "third_party/TACA"
+for p in (str(TACA), str(TACA / "agent_system"), str(MSH / "project/msh")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from agent_system.environments.informal_math_training.projection import parse_math_action  # noqa: E402
+from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
+from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
+from tools.manager import InformalMathToolGroup  # noqa: E402
+
+
+def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Level 5")):
+    df = pd.read_parquet(path)
+    df = df[df["level"].isin(levels)].reset_index(drop=True)
+    rng = __import__("random").Random(seed)
+    idx = list(range(len(df)))
+    rng.shuffle(idx)
+    out = []
+    for i in idx[:n]:
+        row = df.iloc[i]
+        sol = str(row["solution"])
+        j = sol.rfind("\\boxed{")
+        if j < 0:
+            continue
+        depth, k = 0, j + len("\\boxed{")
+        start = k
+        while k < len(sol):
+            if sol[k] == "{":
+                depth += 1
+            elif sol[k] == "}":
+                if depth == 0:
+                    break
+                depth -= 1
+            k += 1
+        out.append({"question": str(row["problem"]), "ground_truth": sol[start:k].strip(),
+                    "level": str(row["level"]), "type": str(row["type"])})
+    return out
+
+
+def build_prompt(task, step, memory_lines, max_steps):
+    if step == 0:
+        return get_policy_training_prompt(use_history=False, max_steps=max_steps).format(
+            question=task["question"])
+    return get_policy_training_prompt(use_history=True, max_steps=max_steps).format(
+        question=task["question"], memory_context="\n".join(memory_lines), step_count=step)
+
+
+def run(llm, tok, tasks, args, temperature):
+    from vllm import SamplingParams
+    tool = InformalMathToolGroup(log_requests=False,
+                                 tool_config={"enable_python_code": True,
+                                              "python_code_timeout": 30})
+    state = [{"task": t, "memory": [], "actions": [], "turns": 0, "done": False,
+              "tool_calls": 0, "tool_errors": 0, "parse_fail": 0,
+              "roles": [], "reward": 0.0, "answer": None} for t in tasks]
+    total_tok = 0
+    t0 = time.time()
+    for step in range(args.max_steps):
+        active = [s for s in state if not s["done"]]
+        if not active:
+            break
+        prompts = [build_prompt(s["task"], s["turns"], s["memory"], args.max_steps)
+                   for s in active]
+        sp = SamplingParams(temperature=temperature, top_p=args.top_p, top_k=args.top_k,
+                            max_tokens=args.max_new)
+        outs = llm.generate(prompts, sp)
+        texts = [o.outputs[0].text for o in outs]
+        total_tok += sum(len(o.outputs[0].token_ids) for o in outs)
+        for s, text in zip(active, texts):
+            s["turns"] += 1
+            s["actions"].append(text)
+            act, ok = parse_math_action(text)
+            if act is None or not ok:
+                s["parse_fail"] += 1
+            # done when: no parseable action, or the action is the final answer,
+            # or the step budget is spent (this mirrors InformalMathTrainingEnv.step)
+            if act is None or act.name != "python_code" or s["turns"] >= args.max_steps:
+                s["done"] = True
+                s["answer"] = (act.content if act is not None and act.name == "answer" else None)
+                s["reward"] = float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
+                s["roles"].append("norm")
+                continue
+            s["tool_calls"] += 1
+            res = tool.execute_tool("python_code", {"code": act.content})
+            ok_exec = int(res.get("score", 0)) == 1
+            s["tool_errors"] += int(not ok_exec)
+            obs = str(res.get("text_result", ""))[:4000]
+            s["roles"].append("err" if not ok_exec else ("rec" if s["roles"][-1:] == ["err"] else "norm"))
+            s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{obs}']")
+    wall = time.time() - t0
+    return state, wall, total_tok
+
+
+def summarise(state, args, wall, total_tok):
+    n = len(state)
+    g = args.g
+    groups = [state[i:i + g] for i in range(0, n, g)]
+    for grp in groups:
+        R = [s["reward"] for s in grp]
+        mu = sum(R) / len(R)
+        sd = (sum((x - mu) ** 2 for x in R) / len(R)) ** 0.5
+        for s in grp:
+            s["adv"] = (s["reward"] - mu) / sd if sd > 0 else 0.0
+    turns = sum(s["turns"] for s in state) or 1
+    mixed = sum(1 for grp in groups if len({s["reward"] for s in grp}) > 1)
+    calls = sum(s["tool_calls"] for s in state)
+    prev = 0
+    for grp in groups:
+        hot = any((("err" in s["roles"]) and s["adv"] > 0) or
+                  (("rec" in s["roles"]) and s["adv"] < 0) for s in grp)
+        prev += hot
+    return {
+        "n_episodes": n, "n_groups": len(groups),
+        "R": sum(s["reward"] for s in state) / max(n, 1),
+        "tool_call_traj_frac": sum(1 for s in state if s["tool_calls"] > 0) / max(n, 1),
+        "tool_calls_total": calls,
+        "exec_error_rate": (sum(s["tool_errors"] for s in state) / calls) if calls else None,
+        "parse_fail_rate": sum(s["parse_fail"] for s in state) / turns,
+        "mean_turns": turns / max(n, 1),
+        "frac_mixed_groups": mixed / max(len(groups), 1),
+        "pathology_prevalence": prev / max(len(groups), 1),
+        "cost": {"wall_s": wall, "gen_tokens": total_tok,
+                 "tokens_per_s": total_tok / wall if wall else None,
+                 "s_per_episode": wall / max(n, 1)},
+        "verifier": "qwen_math",
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["smoke", "diag"], default="smoke")
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--data", default=str(MSH / "dataset/math_lighteval/train.parquet"))
+    ap.add_argument("--prompts", type=int, default=4)
+    ap.add_argument("--g", type=int, default=1)
+    ap.add_argument("--max-steps", type=int, default=8)
+    ap.add_argument("--max-new", type=int, default=2048)
+    ap.add_argument("--temperature", type=float, default=1.0)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--top-k", type=int, default=50)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--max-model-len", type=int, default=16384)
+    ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    from transformers import AutoTokenizer
+    from vllm import LLM
+    tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
+    llm = LLM(model=args.model, dtype="bfloat16", max_model_len=args.max_model_len,
+              gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
+              trust_remote_code=True, disable_log_stats=True)
+
+    n_tasks = args.prompts * args.g
+    tasks = load_tasks(args.data, n_tasks, args.seed)
+    tasks = [t for t in tasks for _ in range(args.g)][:n_tasks]
+    state, wall, ntok = run(llm, tok, tasks, args, args.temperature)
+    res = summarise(state, args, wall, ntok)
+    res.update({"model": args.model, "max_new": args.max_new, "mode": args.mode,
+                "levels": "3-5", "verifier_note": "HF math_verify unavailable offline",
+                "episodes": [{"level": s["task"]["level"], "type": s["task"]["type"],
+                              "reward": s["reward"], "turns": s["turns"],
+                              "tool_calls": s["tool_calls"], "tool_errors": s["tool_errors"],
+                              "parse_fail": s["parse_fail"], "roles": s["roles"],
+                              "adv": s["adv"], "answer": s["answer"]} for s in state]})
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in res.items() if k != "episodes"}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
