@@ -154,7 +154,7 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
               "tool_calls": 0, "tool_errors": 0, "parse_fail": 0,
               "roles": [], "reward": 0.0, "answer": None,
               "diag_kinds": [], "feedback_tokens": 0, "leak": False,
-              "ran_code": False} for t in tasks]
+              "ran_code": False, "turns_detail": []} for t in tasks]
     total_tok = 0
     t0 = time.time()
     for step in range(args.max_steps):
@@ -208,15 +208,18 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                                                  s["turns"], args.max_steps, s["ran_code"])
                     if msg and not check_leak(msg, s["task"]["ground_truth"]):
                         s["diag_kinds"].extend(kinds)
-                        s["feedback_tokens"] += len(msg) // 4
+                        s["feedback_tokens"] += _tok_len(tok, msg)
                         s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '<diagnostic>{msg}</diagnostic>']")
-                        s["roles"].append(classify_turn_role(
-                            exec_ok=None, parse_ok=True, answered=True, wrong=True))
+                        role = classify_turn_role(exec_ok=None, parse_ok=True,
+                                                  answered=True, wrong=True)
+                        s["roles"].append(role)
+                        record_turn(s, tok, text, role, has_tool=False)
                         continue
                     if msg:
                         s["leak"] = True
                 s["done"] = True
                 s["roles"].append("norm")
+                record_turn(s, tok, text, "norm", has_tool=False)
                 continue
             s["tool_calls"] += 1
             s["ran_code"] = True
@@ -230,10 +233,12 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                 if msg and not check_leak(msg, s["task"]["ground_truth"]):
                     obs += f"\n<diagnostic>{msg}</diagnostic>"
                     s["diag_kinds"].extend(kinds)
-                    s["feedback_tokens"] += len(msg) // 4
+                    s["feedback_tokens"] += _tok_len(tok, msg)
                 elif msg:
                     s["leak"] = True
-            s["roles"].append("err" if not ok_exec else ("rec" if s["roles"][-1:] == ["err"] else "norm"))
+            role_t = "err" if not ok_exec else ("rec" if s["roles"][-1:] == ["err"] else "norm")
+            s["roles"].append(role_t)
+            record_turn(s, tok, text, role_t, has_tool=True)
             s.setdefault("stop_seen", 0)
             s["stop_seen"] += int(("<\u002fpython_code>" in text) or ("<\u002fanswer>" in text))
             s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{obs}']")
@@ -340,6 +345,7 @@ def main():
                               "reward": s["reward"], "turns": s["turns"],
                               "tool_calls": s["tool_calls"], "tool_errors": s["tool_errors"],
                               "parse_fail": s["parse_fail"], "roles": s["roles"],
+                              "turns_detail": s["turns_detail"],
                               "adv": s["adv"], "answer": s["answer"]} for s in state]})
     if dumps is not None:
         res["dumps"] = dumps

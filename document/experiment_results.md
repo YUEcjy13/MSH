@@ -3166,3 +3166,16 @@ Stage 2 通过线要求 2b **且** 2c；**2b 明确失败**，2c 只有方向、
 - **组级盲区再次成立**：组级均值为负、几乎不触发，但两臂各有 11/15 条轨迹 `A_err>0`。
 - **Q1/Q2 核查**：两臂任务序列逐条相同（同 seed 同采样）；128 条中 98 条 `R` 相同、38 条轮数相同（诊断改变后续轮次）；`feedback_tokens_per_ep` 口径为"仅诊断文本 chars//4"（59 次诊断 → 3.08/条），不含观测正文。
 - **五臂封装**：`scripts/birga_advantage.py`（vanilla / tacaAP / biGroup / biTraj / scaleMatched），`scaleMatched` 的 γ **由本臂 batch 自算**、每步落盘；9 个单测（与 feedback 合计 19 个）全过。
+
+---
+
+## E112 工作单 2027-01-03：`tacaAP` 范围修正为**全部工具调用 token**（span 级）；per-turn 记录补齐
+
+- **`tacaAP` 双修**（`scripts/birga_advantage.py`）：
+  - **范围**：`Z` = 组内**所有**含工具调用的轮次（成功轮 / err 轮 / rec 轮），不再只限 err；
+  - **符号**：`b = max(−mean(Z), 0)`，仅在 `Z` 的位置上平移（TACA Eq.(6) 原意：均值为负时上移，保留正信用）。
+  - **粒度选择 A（span 级）**：优先用 `ntok_tool`（`<python_code>…</python_code>` 的 token 数），缺失时回落到整轮 `ntok`（即 B 方案）——**回落到 B 会在结果里体现为 `ntok_tool` 缺失，需在论文注明**。
+- **per-turn 记录**（`math_probe.py`）：新增 `turns_detail`，每轮 `{role, ntok, has_tool_call, ntok_tool}`，并进入 `episodes` 落盘；`ntok` 只计 completion，与 loss 口径一致。
+- **`feedback_tokens_per_ep` 改为真实 tokenizer 计数**（此前是 `chars//4`）。
+- **单测**：新增 4 个 tacaAP 测试（工具 token 均值精确归零、非工具轮不被平移、均值非负时 `b=0`、工具 token 上的轨迹间优势差不变）；`birga_advantage` 13 + `feedback` 10 = **23 passed**。
+- 说明：`apply_arm` 现在可以直接吃 `turns_detail`；训练器只需把每轮的 `prompt/completion` 一并传给 loss。
