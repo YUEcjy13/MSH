@@ -136,8 +136,16 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
             break
         prompts = [build_prompt(s["task"], s["turns"], s["memory"], args.max_steps)
                    for s in active]
+        kw = {}
+        if args.stop_tags:
+            # Work order 2026-12-31f P1: cut the reply at the first completed action
+            # so one step carries exactly one action.  include_stop_str_in_output
+            # keeps the closing tag; vLLM otherwise strips it and the parser then
+            # sees an unterminated block (the trap the order flagged).
+            kw.update(stop=["</python_code>", "</answer>"],
+                      include_stop_str_in_output=True)
         sp = SamplingParams(temperature=temperature, top_p=args.top_p, top_k=args.top_k,
-                            max_tokens=args.max_new)
+                            max_tokens=args.max_new, **kw)
         outs = llm.generate(prompts, sp)
         texts = [o.outputs[0].text for o in outs]
         total_tok += sum(len(o.outputs[0].token_ids) for o in outs)
@@ -170,6 +178,8 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
             s["tool_errors"] += int(not ok_exec)
             obs = str(res.get("text_result", ""))[:4000]
             s["roles"].append("err" if not ok_exec else ("rec" if s["roles"][-1:] == ["err"] else "norm"))
+            s.setdefault("stop_seen", 0)
+            s["stop_seen"] += int(("<\u002fpython_code>" in text) or ("<\u002fanswer>" in text))
             s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{obs}']")
     wall = time.time() - t0
     return state, wall, total_tok
@@ -202,6 +212,9 @@ def summarise(state, args, wall, total_tok):
         "parse_fail_rate": sum(s["parse_fail"] for s in state) / turns,
         "reading_differs_rate": sum(s.get("reading_differs", 0) for s in state) / turns,
         "echo_stripped_rate": sum(s.get("echo_stripped", 0) for s in state) / turns,
+        "no_tag_rate": sum(1 for s in state for a in s["actions"]
+                           if ("<python_code>" not in a and "<answer>" not in a)) / turns,
+        "stop_tag_present_rate": sum(s.get("stop_seen", 0) for s in state) / turns,
         "mean_turns": turns / max(n, 1),
         "frac_mixed_groups": mixed / max(len(groups), 1),
         "pathology_prevalence": prev / max(len(groups), 1),
@@ -227,6 +240,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--stop-tags", action="store_true",
+                    help="stop at the first </python_code> or </answer> (one action per step)")
     ap.add_argument("--dump-n", type=int, default=0)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
