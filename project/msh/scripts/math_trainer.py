@@ -172,6 +172,12 @@ def main():
     ap.add_argument("--max-seqs", type=int, default=64,
                     help="cap concurrent sequences so the KV cache is not thrashed")
     ap.add_argument("--feedback", choices=["weak", "strong"], default="weak")
+    ap.add_argument("--resume-from", default=None,
+                    help="adapter dir to continue training from (step-60 checkpoint)")
+    ap.add_argument("--start-step", type=int, default=1,
+                    help="first step index when resuming (keeps the schedule aligned)")
+    ap.add_argument("--snapshot-every", type=int, default=0,
+                    help="save an adapter snapshot every N steps (0 = only final)")
     ap.add_argument("--ckpt", default="runs/hijack_rl/p2_ckpt")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -187,9 +193,14 @@ def main():
                                               device_map={"": 0}, trust_remote_code=True)
     base.config.use_cache = False
     base.gradient_checkpointing_enable(); base.enable_input_require_grads()
-    model = get_peft_model(base, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0,
-                                            bias="none", task_type="CAUSAL_LM",
-                                            target_modules="all-linear"))
+    if args.resume_from:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(base, args.resume_from, is_trainable=True)
+        print(f"[resume] adapter from {args.resume_from}", flush=True)
+    else:
+        model = get_peft_model(base, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0,
+                                                bias="none", task_type="CAUSAL_LM",
+                                                target_modules="all-linear"))
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
 
     ckpt = Path(args.ckpt) / args.arm
@@ -203,7 +214,7 @@ def main():
     tasks_all = load_tasks(str(MSH / "dataset/math_lighteval/train.parquet"),
                            args.prompts * 64, seed=args.seed)
     metrics, adapter_id = [], 0
-    for step in range(1, args.steps + 1):
+    for step in range(args.start_step, args.steps + 1):
         t0 = time.time()
         chunk = tasks_all[((step - 1) * args.prompts) % max(1, len(tasks_all) - args.prompts):][:args.prompts]
         if len(chunk) < args.prompts:
@@ -221,6 +232,9 @@ def main():
             [p for p in model.parameters() if p.requires_grad], 1.0))
         opt.step()
         model.save_pretrained(ckpt)
+        if args.snapshot_every and step % args.snapshot_every == 0:
+            snap = ckpt / f"step{step}"
+            model.save_pretrained(snap)
         adapter_id += 1
         turns = [t for r in roll for t in r["turns"]]
         rec = {"step": step, "loss": loss, "grad_norm": gn,

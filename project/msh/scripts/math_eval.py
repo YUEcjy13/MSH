@@ -30,6 +30,28 @@ from tools.manager import InformalMathToolGroup  # noqa: E402
 
 
 def load_math500(path):
+    """MATH-500 jsonl, or OlympiadBench parquet (question / final_answer)."""
+    if str(path).endswith(".parquet"):
+        import ast
+        import pandas as pd
+        df = pd.read_parquet(path)
+        out = []
+        for _, r in df.iterrows():
+            fa = r["final_answer"]
+            try:
+                lst = ast.literal_eval(fa) if isinstance(fa, str) else fa
+            except Exception:
+                lst = None
+            # pandas hands back a numpy ndarray here, not a list: test for any
+            # non-string sequence, otherwise the gold keeps its brackets and
+            # nothing ever matches (all-zero OlympiadBench scores).
+            if hasattr(lst, "__len__") and not isinstance(lst, (str, bytes)) and len(lst) > 0:
+                gt = lst[0]
+            else:
+                gt = fa
+            out.append({"question": str(r["question"]), "ground_truth": str(gt),
+                        "level": str(r.get("difficulty", "")), "type": str(r.get("subfield", ""))})
+        return out
     rows = [json.loads(l) for l in open(path)]
     out = []
     for r in rows:
