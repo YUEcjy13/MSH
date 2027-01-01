@@ -132,6 +132,38 @@ def d2_answer_form(answer, gold):
     return "；".join(parts) + "。", kinds
 
 
+PRINCIPLES = {
+    "number theory": ("模运算与整除性", "同余与费马小定理一类的结构"),
+    "algebra": ("因式分解与配方", "对称性与不变量"),
+    "geometry": ("相似与勾股", "圆幂与角度追踪"),
+    "combinatorics": ("计数原理与容斥", "递推与双射"),
+    "precalculus": ("三角恒等变形", "函数单调性与极值"),
+    "prealgebra": ("比例与单位换算", "整数分解"),
+    "intermediate algebra": ("多项式恒等变形", "不等式与配凑"),
+    "counting & probability": ("计数原理与容斥", "条件概率与对称性"),
+}
+
+
+def e1_principle_hint(topic):
+    """E1 strong feedback: name the principle, never a number or a step.
+
+    Work order 2027-01-05 P3.  The hint names the problem's domain and two
+    canonical principles; it contains no numeric value and no procedural step,
+    so the leak-ceiling test should show ~0 gain with the sandbox off.
+    """
+    key = str(topic or "").strip().lower()
+    pair = None
+    for k, v in PRINCIPLES.items():
+        if k in key or key in k:
+            pair = v
+            break
+    if pair is None:
+        pair = ("把问题化归为已知的标准形式", "寻找不变量或对称性")
+    msg = (f"本题属于{topic or '数学'}类。可以优先考虑「{pair[0]}」或「{pair[1]}」"
+           f"这类原理来组织思路；不要照搬任何具体数值或步骤。")
+    return msg, ["E1_domain"]
+
+
 def d3_structure(turns_used, max_steps, ever_ran_code):
     kinds, parts = [], []
     if turns_used >= max_steps:

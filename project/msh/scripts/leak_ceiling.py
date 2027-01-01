@@ -34,7 +34,7 @@ for p in (str(MSH / "third_party/TACA"), str(MSH / "third_party/TACA/agent_syste
 from agent_system.environments.informal_math_training.projection import parse_math_action  # noqa: E402
 from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
-from scripts.feedback import d2_answer_form, extract_boxed  # noqa: E402
+from scripts.feedback import d2_answer_form, e1_principle_hint, extract_boxed  # noqa: E402
 from scripts.math_probe import load_tasks, repair_stop_tag, strip_pre_think_echo  # noqa: E402
 
 SANDBOX_OFF = "\n<tool_response>沙箱在当前测试中不可用，请直接给出最终答案。</tool_response>\n"
@@ -69,6 +69,7 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--data", default=str(MSH / "dataset/math_lighteval/train.parquet"))
     ap.add_argument("--n", type=int, default=60)
+    ap.add_argument("--feedback", choices=["d2", "e1"], default="d2")
     ap.add_argument("--max-new", type=int, default=2048)
     ap.add_argument("--max-collect", type=int, default=200)
     ap.add_argument("--out", default="runs/hijack_rl/leak_ceiling.json")
@@ -109,7 +110,8 @@ def main():
     # ---- probe one extra turn, two arms -----------------------------------
     rows = []
     for k in kept:
-        out = d2_answer_form(k["wrong"], k["task"]["ground_truth"])
+        out = (e1_principle_hint(k["task"].get("type")) if args.feedback == "e1"
+               else d2_answer_form(k["wrong"], k["task"]["ground_truth"]))
         if out is None:      # answers normalise to the same string -> nothing to diagnose
             continue
         diag, kinds = out

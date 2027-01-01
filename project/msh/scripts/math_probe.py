@@ -42,7 +42,7 @@ from agent_system.environments.informal_math_training.projection import parse_ma
 from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
 from tools.manager import InformalMathToolGroup  # noqa: E402
-from scripts.feedback import check_leak, classify_turn_role, make_diagnostic  # noqa: E402
+from scripts.feedback import check_leak, classify_turn_role, e1_principle_hint, make_diagnostic  # noqa: E402
 
 
 def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Level 5")):
@@ -203,9 +203,12 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                 # Strong regime (spec v1): a wrong final answer that still has
                 # turns left gets a structured diagnostic instead of ending the
                 # episode -- that is what makes the recovery turn exist at all.
-                if args.feedback == "strong" and reward == 0.0 and s["turns"] < args.max_steps:
-                    msg, kinds = make_diagnostic(s["answer"], s["task"]["ground_truth"], None,
-                                                 s["turns"], args.max_steps, s["ran_code"])
+                if args.feedback in ("strong", "e1") and reward == 0.0 and s["turns"] < args.max_steps:
+                    if args.feedback == "e1":
+                        msg, kinds = e1_principle_hint(s["task"].get("type"))
+                    else:
+                        msg, kinds = make_diagnostic(s["answer"], s["task"]["ground_truth"], None,
+                                                     s["turns"], args.max_steps, s["ran_code"])
                     if msg and not check_leak(msg, s["task"]["ground_truth"]):
                         s["diag_kinds"].extend(kinds)
                         s["feedback_tokens"] += _tok_len(tok, msg)
@@ -318,7 +321,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
-    ap.add_argument("--feedback", choices=["weak", "strong"], default="weak",
+    ap.add_argument("--feedback", choices=["weak", "strong", "e1"], default="weak",
                     help="weak = raw tool output (TACA default); strong = plus diagnostics")
     ap.add_argument("--stop-tags", action="store_true",
                     help="stop at the first </python_code> or </answer> (one action per step)")
