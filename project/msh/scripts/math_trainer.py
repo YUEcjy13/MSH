@@ -243,7 +243,14 @@ def main():
             model.save_pretrained(snap)
         adapter_id += 1
         turns = [t for r in roll for t in r["turns"]]
+        # Work order 2027-01-09 P0-3: ERR = success among trajectories whose FIRST
+        # turn was refused by the environment; denom_ERR is that population.
+        first_err = [r for r in roll if r["turns"] and r["turns"][0]["role"] == "err"]
+        n_first_err = len(first_err)
+        n_first_err_won = sum(1 for r in first_err if r["reward"] > 0)
         rec = {"step": step, "loss": loss, "grad_norm": gn,
+               "denom_ERR": n_first_err,
+               "ERR": (n_first_err_won / n_first_err) if n_first_err else None,
                "R": sum(r["reward"] for r in roll) / len(roll),
                "n_turns": len(turns),
                "err_turns": sum(1 for t in turns if t["role"] == "err"),

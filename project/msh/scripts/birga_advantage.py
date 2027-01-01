@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-ARMS = ("vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched")
+ARMS = ("vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched", "biStrat", "biFull")
 
 
 def group_normalise(rewards):
@@ -94,16 +94,50 @@ def _shift(group, role, direction):
     return delta
 
 
+def stratified_baseline(group, eta=2.0):
+    """Module 1: shrink each has_hint stratum towards the group mean.
+
+    mu_S = (|S| * mean(R in S) + eta * mean(R in group)) / (|S| + eta)
+
+    With eta=2 the stratum mean is pulled towards the group mean by a prior worth
+    two trajectories.  When the two strata have the same mean this is a no-op --
+    which is the work order's condition for module 1 only mattering once the
+    scaffold really raises success (dR >= +15pp).
+    """
+    R = [r["reward"] for r in group]
+    mu_g = sum(R) / len(R)
+    out = {}
+    for key in (True, False):
+        S = [r["reward"] for r in group if bool(r.get("hinted")) == key]
+        if not S:
+            out[key] = mu_g
+            continue
+        mu_s = sum(S) / len(S)
+        out[key] = (len(S) * mu_s + eta * mu_g) / (len(S) + eta)
+    return out, mu_g
+
+
 def apply_arm(rollouts, g, arm):
     """Fill ``adv`` in place for one arm and return the diagnostics dict."""
     assert arm in ARMS, arm
     groups = [rollouts[i:i + g] for i in range(0, len(rollouts), g)]
+    stratified = arm in ("biStrat", "biFull")
     for grp in groups:
-        advs = group_normalise([r["reward"] for r in grp])
-        for r, a in zip(grp, advs):
-            r["base_adv"] = a
-            for t in r["turns"]:
-                t["adv"] = a
+        if stratified:
+            mu, mu_g = stratified_baseline(grp)
+            R = [r["reward"] for r in grp]
+            sd = (sum((x - mu_g) ** 2 for x in R) / len(R)) ** 0.5
+            for r in grp:
+                base = (r["reward"] - mu[bool(r.get("hinted"))]) / sd if sd > 0 else 0.0
+                r["base_adv"] = base
+                for t in r["turns"]:
+                    t["adv"] = base
+        else:
+            advs = group_normalise([r["reward"] for r in grp])
+            for r, a in zip(grp, advs):
+                r["base_adv"] = a
+                for t in r["turns"]:
+                    t["adv"] = a
 
     info: dict[str, Any] = {"arm": arm, "gamma": None, "shifts": []}
 
@@ -118,7 +152,7 @@ def apply_arm(rollouts, g, arm):
         for grp in groups:
             info["shifts"].append({"err": _shift(grp, "err", "down")})
             info["shifts"][-1]["rec"] = _shift(grp, "rec", "up")
-    elif arm == "biTraj":
+    elif arm in ("biTraj", "biFull"):
         for r in rollouts:
             a = r["base_adv"]
             for t in r["turns"]:

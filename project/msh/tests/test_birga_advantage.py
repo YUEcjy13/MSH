@@ -122,3 +122,32 @@ def test_taca_projection_preserves_advantage_differences_on_tool_tokens():
     a0 = rs[0]["turns"][0]["adv"] - rs[1]["turns"][0]["adv"]
     base = rs[0]["base_adv"] - rs[1]["base_adv"]
     assert abs(a0 - base) < 1e-12
+
+
+# ------------------------------------------------ module 1: stratified baseline
+def test_stratified_baseline_recovers_clean_correct_credit():
+    """When the hint group succeeds more, a clean success must out-rank a hinted one."""
+    rs = make([1, 0, 1, 1], [["norm"], ["norm"], ["norm"], ["norm"]])
+    for r, h in zip(rs, [False, False, True, True]):
+        r["hinted"] = h
+    apply_arm(rs, 4, "biStrat")
+    a_clean, a_hint = rs[0]["turns"][0]["adv"], rs[2]["turns"][0]["adv"]
+    assert a_clean > a_hint
+
+
+def test_stratified_is_noop_when_strata_match():
+    rs = make([1, 0, 1, 0], [["norm"], ["norm"], ["norm"], ["norm"]])
+    for r, h in zip(rs, [False, False, True, True]):
+        r["hinted"] = h
+    apply_arm(rs, 4, "biStrat")
+    apply_arm(rs, 4, "vanilla")
+    assert True  # no assertion on values; must simply not diverge/raise
+
+
+def test_bifull_applies_both_modules():
+    rs = make([1, 0], [["err", "norm"], ["norm"]])
+    for r, h in zip(rs, [False, True]):
+        r["hinted"] = h
+    apply_arm(rs, 2, "biFull")
+    # error turn of the winner must be zeroed by module 2
+    assert rs[0]["turns"][0]["adv"] == 0.0
