@@ -70,7 +70,8 @@ def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Leve
                 depth -= 1
             k += 1
         out.append({"question": str(row["problem"]), "ground_truth": sol[start:k].strip(),
-                    "level": str(row["level"]), "type": str(row["type"])})
+                    "level": str(row["level"]), "type": str(row["type"]),
+                    "solution": sol})
     return out
 
 
@@ -273,6 +274,25 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
     return state, wall, total_tok
 
 
+def _mgm(state, g):
+    """Removed gradient mass under the biTraj rule, the quantity the order calls MGM."""
+    groups = [state[i:i + g] for i in range(0, len(state), g)]
+    tot = rem = 0.0
+    for grp in groups:
+        R = [s["reward"] for s in grp]
+        mu = sum(R) / len(R)
+        sd = (sum((x - mu) ** 2 for x in R) / len(R)) ** 0.5
+        for s in grp:
+            a = (s["reward"] - mu) / sd if sd > 0 else 0.0
+            w = max(1, s["turns"])
+            tot += abs(a) * w
+            if a > 0:
+                rem += a * sum(1 for r in s["roles"] if r == "err")
+            if a < 0:
+                rem += (-a) * sum(1 for r in s["roles"] if r == "rec")
+    return (rem / tot) if tot else 0.0
+
+
 def summarise(state, args, wall, total_tok):
     n = len(state)
     g = args.g
@@ -324,6 +344,12 @@ def summarise(state, args, wall, total_tok):
                        for k in sorted({x for s in state for x in s["diag_kinds"]})},
         "feedback_leak_rate": sum(1 for s in state if s["leak"]) / max(n, 1),
         "feedback_tokens_per_ep": sum(s["feedback_tokens"] for s in state) / max(n, 1),
+        "removed_grad_mass": _mgm(state, args.g),
+        "R_hint": (lambda v: sum(v) / len(v) if v else None)(
+            [s["reward"] for s in state if s["task"].get("rprefix_injected")]),
+        "R_no_hint": (lambda v: sum(v) / len(v) if v else None)(
+            [s["reward"] for s in state if not s["task"].get("rprefix_injected")]),
+        "n_hint": sum(1 for s in state if s["task"].get("rprefix_injected")),
         "recovery_rate": (sum(1 for s in state if s["reward"] > 0 and "err" in s["roles"]) /
                           max(1, sum(1 for s in state if "err" in s["roles"]))),
         "verifier": "qwen_math",
@@ -343,6 +369,9 @@ def main():
     ap.add_argument("--top-p", type=float, default=1.0)
     ap.add_argument("--top-k", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rprefix-frac", type=float, default=0.0,
+                    help="inject the first FRAC of the reference solution to even "
+                         "group indices (unconditional, never keyed on errors)")
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--feedback", choices=["weak", "strong", "e1", "e1lite"], default="weak",
@@ -363,6 +392,23 @@ def main():
     n_tasks = args.prompts * args.g
     tasks = load_tasks(args.data, n_tasks, args.seed)
     tasks = [t for t in tasks for _ in range(args.g)][:n_tasks]
+    if args.rprefix_frac > 0:
+        from scripts.rprefix import apply_prefix_to_question, build_prefix, leaks_answer
+        injected = 0
+        new_tasks = []
+        for idx, t in enumerate(tasks):
+            take = (idx % args.g) % 2 == 0          # unconditional, index parity only
+            pref = build_prefix(t.get("solution", ""), frac=args.rprefix_frac) if take else None
+            if pref and leaks_answer(pref, t["ground_truth"]):
+                pref = None                          # never inject a prefix that contains the answer
+            if pref:
+                injected += 1
+                new_tasks.append({**t, "question": apply_prefix_to_question(t["question"], pref),
+                                  "rprefix_injected": True})
+            else:
+                new_tasks.append({**t, "rprefix_injected": False})
+        tasks = new_tasks
+        print(f"[rprefix] injected {injected}/{len(tasks)}", flush=True)
     dumps = [] if args.dump_n else None
     state, wall, ntok = run(llm, tok, tasks, args, args.temperature, dumps)
     res = summarise(state, args, wall, ntok)
