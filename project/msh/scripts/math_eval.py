@@ -120,6 +120,11 @@ def main():
     res = {"adapter": args.adapter, "n": len(st),
            "R": sum(scores) / max(len(scores), 1),
            "tool_call_traj_frac": sum(1 for s in st if s["tool_calls"] > 0) / max(len(st), 1),
+           # per-task scores: every eval sees the same 500 problems in the same
+           # order, so arm comparisons can be paired afterwards.  The paired SE is
+           # far below the 3.07pp unpaired one (task difficulty dominates).
+           "scores": scores,
+           "tasks": [s["task"]["question"][:80] for s in st],
            "by_level": {k: {"n": len(v), "R": sum(v) / len(v)} for k, v in by_level.items()}}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
