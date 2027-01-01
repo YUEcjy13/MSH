@@ -85,6 +85,33 @@ def apply_prefix_to_question(question, prefix):
     return (f"{question}\n\n[参考思路的开头，仅供组织思路；答案必须自行推导]\n{prefix}\n")
 
 
+def expand_grouped(tasks, g, frac):
+    """Expand each prompt into ``g`` copies and inject the prefix on even ones.
+
+    The injection happens *after* the expansion, which is what makes the hint a
+    within-group contrast (4 of 8 copies carry it).  Injecting before the
+    expansion would give every copy the same prompt, the stratum means would
+    coincide, and the stratified baseline would be a no-op -- the BFCL trap.
+
+    Returns a new list of task dicts carrying ``rprefix_injected`` and
+    ``rprefix_text``; the inputs are not modified.
+    """
+    out = []
+    for t in tasks:
+        pref = build_prefix(t.get("solution", ""), frac=frac)
+        if pref and leaks_answer(pref, t["ground_truth"]):
+            pref = redact_answer(pref, t["ground_truth"])      # mask the value
+            if leaks_answer(pref, t["ground_truth"]):
+                pref = None                                    # still dirty
+        for j in range(g):
+            if pref and j % 2 == 0:
+                out.append({**t, "rprefix_injected": True, "rprefix_text": pref,
+                            "question": apply_prefix_to_question(t["question"], pref)})
+            else:
+                out.append({**t, "rprefix_injected": False, "rprefix_text": None})
+    return out
+
+
 def leaks_answer(prefix, gold):
     """Sanity: the prefix must not contain the final answer.
 

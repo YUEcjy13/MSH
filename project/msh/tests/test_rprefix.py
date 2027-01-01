@@ -41,3 +41,26 @@ def test_hint_not_conditioned_on_error_flag():
     import inspect
     sig = inspect.signature(hint_for).parameters
     assert not any("err" in k for k in sig)
+
+
+def test_expand_grouped_injects_half_and_keeps_groups_heterogeneous():
+    from scripts.rprefix import expand_grouped
+    sol = ("Step 1: compute the discriminant of the quadratic carefully. "
+           "Step 2: factor it into two linear terms with integer roots. "
+           "Step 3: read off the roots and check they satisfy the equation. "
+           "Step 4: report the sum of the roots at the end.")
+    tasks = [{"question": "q1", "ground_truth": "7", "solution": sol},
+             {"question": "q2", "ground_truth": "7"},
+             {"question": "q3", "ground_truth": "7", "solution": "too short"}]
+    out = expand_grouped(tasks, 8, 0.5)
+    assert len(out) == 24
+    # hinted groups follow the parity rule; a task with no solution gets none
+    assert [t["rprefix_injected"] for t in out[:8]] == [True, False] * 4
+    assert not any(t["rprefix_injected"] for t in out[8:16])
+    # a solution shorter than min_chars is passed through whole (same behaviour as
+    # the offline R-2 cells), so its group is still half-injected
+    assert [t["rprefix_injected"] for t in out[16:]] == [True, False] * 4
+    assert out[16]["rprefix_text"] == "too short"
+    assert out[0]["question"] != out[1]["question"]      # prompt differs in-group
+    assert "q1" in out[0]["question"] and "q2" in out[9]["question"]
+    assert tasks[0]["question"] == "q1"                  # inputs untouched

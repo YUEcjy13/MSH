@@ -243,22 +243,8 @@ def main():
         # a within-group contrast (even copies get it, odd do not) -- injecting at
         # load time would make the hint group-constant and module 1 a no-op.
         if args.rprefix_frac > 0:
-            from scripts.rprefix import (apply_prefix_to_question, build_prefix,
-                                         leaks_answer, redact_answer)
-            expanded = []
-            for t in chunk:
-                pref = build_prefix(t.get("solution", ""), frac=args.rprefix_frac)
-                if pref and leaks_answer(pref, t["ground_truth"]):
-                    pref = redact_answer(pref, t["ground_truth"])   # mask, keep text
-                    if leaks_answer(pref, t["ground_truth"]):
-                        pref = None                                 # still dirty -> drop
-                for j in range(args.g):
-                    if pref and j % 2 == 0:
-                        expanded.append({**t, "rprefix_injected": True, "rprefix_text": pref,
-                                         "question": apply_prefix_to_question(t["question"], pref)})
-                    else:
-                        expanded.append({**t, "rprefix_injected": False})
-            chunk = expanded
+            from scripts.rprefix import expand_grouped
+            chunk = expand_grouped(chunk, args.g, args.rprefix_frac)
         else:
             chunk = [t for t in chunk for _ in range(args.g)][:args.prompts * args.g]
         lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
