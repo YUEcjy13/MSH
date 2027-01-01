@@ -113,7 +113,8 @@ def rollout(llm, tok, args, lora_req, tasks, temperature=1.0):
                 if out and out[0] and not check_leak(out[0], s["task"]["ground_truth"]):
                     obs += f"\n<diagnostic>{out[0]}</diagnostic>"
             s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{obs}']")
-    return [{"reward": s["reward"], "turns": s["gone"]} for s in st]
+    return [{"reward": s["reward"], "turns": s["gone"],
+             "hinted": bool(s["task"].get("rprefix_injected"))} for s in st]
 
 
 def token_loss(model, tok, rollouts, max_len=3072):
@@ -165,7 +166,16 @@ def token_loss(model, tok, rollouts, max_len=3072):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="/seu_nvme/ogai/models/Qwen2.5-7B-Instruct")
-    ap.add_argument("--arm", required=True, choices=["vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched"])
+    ap.add_argument("--arm", required=True,
+                    choices=["vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched",
+                             "biStrat", "biFull"])
+    ap.add_argument("--scale-gamma", type=float, default=None,
+                    help="pre-registered constant for scaleMatched (gamma_ref = 1 - TIM_ref); "
+                         "required for the 6-arm table, see work order 2027-01-11 §2.1")
+    ap.add_argument("--rprefix-frac", type=float, default=0.0,
+                    help="fraction of the reference solution injected into the prompt of "
+                         "even-indexed group members (0 = off)")
+    ap.add_argument("--rprefix-position", choices=["prompt"], default="prompt")
     ap.add_argument("--steps", type=int, default=60)
     ap.add_argument("--prompts", type=int, default=16)
     ap.add_argument("--g", type=int, default=8)
@@ -187,6 +197,9 @@ def main():
     ap.add_argument("--ckpt", default="runs/hijack_rl/p2_ckpt")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    if args.arm == "scaleMatched" and args.scale_gamma is None:
+        # Work order 2027-01-11 §2.1: the control must not read the treatment arm.
+        raise SystemExit("scaleMatched needs --scale-gamma (pre-registered constant)")
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from vllm import LLM
@@ -226,10 +239,31 @@ def main():
         if len(chunk) < args.prompts:
             chunk = tasks_all[:args.prompts]
         # Each prompt is rolled out G times; the group is what GRPO normalises over.
-        chunk = [t for t in chunk for _ in range(args.g)][:args.prompts * args.g]
+        # R-Prefix (prompt position) is injected *after* the expansion, so the hint is
+        # a within-group contrast (even copies get it, odd do not) -- injecting at
+        # load time would make the hint group-constant and module 1 a no-op.
+        if args.rprefix_frac > 0:
+            from scripts.rprefix import (apply_prefix_to_question, build_prefix,
+                                         leaks_answer, redact_answer)
+            expanded = []
+            for t in chunk:
+                pref = build_prefix(t.get("solution", ""), frac=args.rprefix_frac)
+                if pref and leaks_answer(pref, t["ground_truth"]):
+                    pref = redact_answer(pref, t["ground_truth"])   # mask, keep text
+                    if leaks_answer(pref, t["ground_truth"]):
+                        pref = None                                 # still dirty -> drop
+                for j in range(args.g):
+                    if pref and j % 2 == 0:
+                        expanded.append({**t, "rprefix_injected": True, "rprefix_text": pref,
+                                         "question": apply_prefix_to_question(t["question"], pref)})
+                    else:
+                        expanded.append({**t, "rprefix_injected": False})
+            chunk = expanded
+        else:
+            chunk = [t for t in chunk for _ in range(args.g)][:args.prompts * args.g]
         lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
         roll = rollout(llm, tok, args, lora, chunk)
-        info = apply_arm(roll, args.g, args.arm)
+        info = apply_arm(roll, args.g, args.arm, scale_gamma=args.scale_gamma)
         model.train(); opt.zero_grad()
         loss = token_loss(model, tok, roll)
         if not (loss == loss) or abs(loss) == float("inf"):
@@ -258,7 +292,19 @@ def main():
                "frac_degenerate_groups": sum(
                    1 for i in range(0, len(roll), args.g)
                    if len({r["reward"] for r in roll[i:i + args.g]}) == 1) / max(1, len(roll) // args.g),
-               "gamma": info.get("gamma"), "removed_grad_mass": info.get("removed_mass_share"),
+               "gamma": info.get("gamma"), "gamma_fixed": info.get("gamma_fixed", None),
+               "removed_grad_mass": info.get("removed_mass_share"),
+               # dual-axis (work order 2027-01-11 Step 1): one yardstick, A^van
+               "MGM_sign": info.get("MGM_sign"), "MGM_mag": info.get("MGM_mag"),
+               "TIM": info.get("TIM"),
+               "dA_clean_assist": info.get("dA_clean_assist"),
+               "dA_clean_final": info.get("dA_clean_final"),
+               "n_clean_success": info.get("n_clean_success"),
+               "R_hint": (sum(r["reward"] for r in roll if r.get("hinted"))
+                          / max(1, sum(1 for r in roll if r.get("hinted")))),
+               "R_no_hint": (sum(r["reward"] for r in roll if not r.get("hinted"))
+                             / max(1, sum(1 for r in roll if not r.get("hinted")))),
+               "n_hint": sum(1 for r in roll if r.get("hinted")),
                "s_per_step": time.time() - t0, "adapter_id": adapter_id}
         metrics.append(rec)
         print(json.dumps(rec), flush=True)

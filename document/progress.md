@@ -463,6 +463,15 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 
 ## 3. 进展日志
 
+### 2027-01-02（工作单 2027-01-11 · Step 1 完成：双轴度量接线；**精确 TIM = 33.4%**，是解析估算 13.8% 的 2.4 倍）
+
+- **代码**：`apply_arm` 保存 `vanilla_adv`（与 `base_adv` 并列）；新增 `dual_axis()` 落盘 `MGM_sign`/`MGM_mag`/`TIM`/`dA_clean_assist`/`dA_clean_final`；trainer 接入 6 臂（+`biStrat`/`biFull`）、`--rprefix-frac`（**展开 G 之后**按组内奇偶注入，避免 hint 变组常量）、`--scale-gamma`（**预注册常数，未给直接报错**，禁止回落实时 γ）。离线复核脚本 `scripts/dual_axis_metrics.py` 与库逐位一致；测试 20 passed。
+- **精确复算（hint 标记按组内奇偶重建，与存档 `R_hint` 四格逐位相等）**：`TIM(prompt50, biFull)=33.4%`、biStrat 29.6%、biTraj 5.0% ⇒ **干预量 80% 以上来自模块 1，历史 MGM 6.5% 根本看不到**。
+- **`dA_clean_assist` 双口径**：模块 1 口径 +0.025（50% 是四格唯一为正）；叠加模块 2 后 −0.053（模块 2 会把成功轨迹早期 err 轮的正优势清零）⇒ Step 2 门控必须注明用模块 1 口径。
+- **R-2 补齐**：strict/loose `parse_fail` 差 ~19pp、`protocol_omission` 13–17%，70% 格最高（17.2%）且与 `R_no_hint > R_hint` 同向。
+- **70% 核查（0 GPU）**：分组配对的 t 分别为 +0.17 / +1.33 / −0.51 / −0.32 ⇒ **"70% 反噬"与"50% 甜点"都在噪声内**，网格只支持"prompt 位有效、tool 位无效"。
+- **Step 2 冒烟已提交**（job 2144516，1 卡 5 步，`biFull` × prompt 50%），等测速与 `TIM_ref`。
+
 ### 2027-01-01（工作单 2027-01-01：泄露测试 PASS；P2 两臂完成——机制过线，但强反馈无增益）
 
 - P0-3：D2 去掉 10^k（方案 A）+ 单测；**泄露天花板测试 n=60 通过**（对照 6.8% vs 诊断 0.0%，长度匹配，leak_flags=0）。

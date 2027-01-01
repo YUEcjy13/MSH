@@ -151,3 +151,33 @@ def test_bifull_applies_both_modules():
     apply_arm(rs, 2, "biFull")
     # error turn of the winner must be zeroed by module 2
     assert rs[0]["turns"][0]["adv"] == 0.0
+
+
+def test_vanilla_adv_is_recorded_for_every_arm():
+    rs = make([1, 0], [["norm"], ["norm"]])
+    apply_arm(rs, 2, "biFull")
+    assert rs[0]["vanilla_adv"] == rs[0]["turns"][0]["vanilla_adv"]
+    assert rs[0]["vanilla_adv"] > 0 > rs[1]["vanilla_adv"]
+
+
+def test_tim_zero_for_vanilla_and_positive_for_bitraj():
+    rs = make([1, 0, 1, 0], [["err", "norm"]] * 4)
+    v = apply_arm(rs, 2, "vanilla")
+    assert v["TIM"] == 0.0 and v["MGM_sign"] == 0.0
+    b = apply_arm(rs, 2, "biTraj")
+    assert b["TIM"] is not None and b["TIM"] > 0
+    # module 2 only removes mass, so historical MGM stays non-negative
+    assert b["MGM_sign"] >= 0
+
+
+def test_scale_matched_uses_pregistered_constant():
+    rs = make([1, 0], [["norm"], ["norm"]])
+    info = apply_arm(rs, 2, "scaleMatched", scale_gamma=0.75)
+    assert info["gamma"] == 0.75 and info["gamma_fixed"] is True
+    assert rs[0]["turns"][0]["adv"] == rs[0]["base_adv"] * 0.75
+
+
+def test_scale_matched_batch_gamma_is_flagged_unfixed():
+    rs = make([1, 0], [["err"], ["norm"]])
+    info = apply_arm(rs, 2, "scaleMatched")
+    assert info["gamma_fixed"] is False
