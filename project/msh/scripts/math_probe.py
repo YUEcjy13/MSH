@@ -42,7 +42,8 @@ from agent_system.environments.informal_math_training.projection import parse_ma
 from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
 from tools.manager import InformalMathToolGroup  # noqa: E402
-from scripts.feedback import check_leak, classify_turn_role, e1_principle_hint, make_diagnostic  # noqa: E402
+from scripts.feedback import (check_leak, classify_turn_role, e1_lite_hint,  # noqa: E402
+                             e1_principle_hint, make_diagnostic)
 
 
 def load_tasks(path: str, n: int, seed: int, levels=("Level 3", "Level 4", "Level 5")):
@@ -137,6 +138,27 @@ def parse_action_after_think(text):
     return chosen[0], chosen[1], differs
 
 
+def _tok_len(tok, text):
+    return (len(tok(text, add_special_tokens=False)["input_ids"])
+            if tok is not None else max(1, len(text) // 4))
+
+
+def _tool_span_ntok(tok, text):
+    """Tokens inside <python_code>…</python_code> (TACA's Z when present)."""
+    i = text.find("<python_code>")
+    if i == -1:
+        return 0
+    j = text.find("</python_code>", i)
+    seg = text[i:j + len("</python_code>")] if j != -1 else text[i:]
+    return _tok_len(tok, seg)
+
+
+def record_turn(s, tok, text, role, has_tool):
+    s["turns_detail"].append({"role": role, "ntok": _tok_len(tok, text),
+                              "has_tool_call": bool(has_tool),
+                              "ntok_tool": _tool_span_ntok(tok, text) if has_tool else 0})
+
+
 def build_prompt(task, step, memory_lines, max_steps):
     if step == 0:
         return get_policy_training_prompt(use_history=False, max_steps=max_steps).format(
@@ -203,9 +225,11 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
                 # Strong regime (spec v1): a wrong final answer that still has
                 # turns left gets a structured diagnostic instead of ending the
                 # episode -- that is what makes the recovery turn exist at all.
-                if args.feedback in ("strong", "e1") and reward == 0.0 and s["turns"] < args.max_steps:
+                if args.feedback in ("strong", "e1", "e1lite") and reward == 0.0 and s["turns"] < args.max_steps:
                     if args.feedback == "e1":
                         msg, kinds = e1_principle_hint(s["task"].get("type"))
+                    elif args.feedback == "e1lite":
+                        msg, kinds = e1_lite_hint(s["task"].get("type"))
                     else:
                         msg, kinds = make_diagnostic(s["answer"], s["task"]["ground_truth"], None,
                                                      s["turns"], args.max_steps, s["ran_code"])
@@ -321,7 +345,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=16384)
     ap.add_argument("--gpu-mem", type=float, default=0.85)
-    ap.add_argument("--feedback", choices=["weak", "strong", "e1"], default="weak",
+    ap.add_argument("--feedback", choices=["weak", "strong", "e1", "e1lite"], default="weak",
                     help="weak = raw tool output (TACA default); strong = plus diagnostics")
     ap.add_argument("--stop-tags", action="store_true",
                     help="stop at the first </python_code> or </answer> (one action per step)")

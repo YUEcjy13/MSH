@@ -37,7 +37,8 @@ from agent_system.environments.informal_math_training.utils.qwen_math import com
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
 from peft import LoraConfig, get_peft_model  # noqa: E402
 from scripts.birga_advantage import apply_arm  # noqa: E402
-from scripts.feedback import check_leak, classify_turn_role, e1_principle_hint, make_diagnostic  # noqa: E402
+from scripts.feedback import (check_leak, classify_turn_role, e1_lite_hint,  # noqa: E402
+                             e1_principle_hint, make_diagnostic)
 from scripts.math_probe import (build_prompt, load_tasks, repair_stop_tag,  # noqa: E402
                                 strip_pre_think_echo)
 from tools.manager import InformalMathToolGroup  # noqa: E402
@@ -71,9 +72,11 @@ def rollout(llm, tok, args, lora_req, tasks, temperature=1.0):
                           if answered else 0.0)
                 # Strong regime (spec v1): a wrong answer with turns left returns a
                 # diagnostic and keeps the episode alive; format slips never do.
-                if args.feedback in ("strong", "e1") and answered and reward == 0.0 and s["turns"] < args.max_steps:
+                if args.feedback in ("strong", "e1", "e1lite") and answered and reward == 0.0 and s["turns"] < args.max_steps:
                     if args.feedback == "e1":
                         out = e1_principle_hint(s["task"].get("type"))
+                    elif args.feedback == "e1lite":
+                        out = e1_lite_hint(s["task"].get("type"))
                     else:
                         out = make_diagnostic(act.content, s["task"]["ground_truth"], None,
                                               s["turns"], args.max_steps, s["tool_calls"] > 0)
@@ -174,7 +177,7 @@ def main():
     ap.add_argument("--gpu-mem", type=float, default=0.35)
     ap.add_argument("--max-seqs", type=int, default=64,
                     help="cap concurrent sequences so the KV cache is not thrashed")
-    ap.add_argument("--feedback", choices=["weak", "strong", "e1"], default="weak")
+    ap.add_argument("--feedback", choices=["weak", "strong", "e1", "e1lite"], default="weak")
     ap.add_argument("--resume-from", default=None,
                     help="adapter dir to continue training from (step-60 checkpoint)")
     ap.add_argument("--start-step", type=int, default=1,

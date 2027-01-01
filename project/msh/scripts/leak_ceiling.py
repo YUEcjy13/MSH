@@ -34,7 +34,8 @@ for p in (str(MSH / "third_party/TACA"), str(MSH / "third_party/TACA/agent_syste
 from agent_system.environments.informal_math_training.projection import parse_math_action  # noqa: E402
 from agent_system.environments.informal_math_training.utils.qwen_math import compute_score  # noqa: E402
 from agent_system.environments.prompts.informal_math_training import get_policy_training_prompt  # noqa: E402
-from scripts.feedback import d2_answer_form, e1_principle_hint, extract_boxed  # noqa: E402
+from scripts.feedback import (d2_answer_form, e1_lite_hint, e1_principle_hint,  # noqa: E402
+                             extract_boxed)
 from scripts.math_probe import load_tasks, repair_stop_tag, strip_pre_think_echo  # noqa: E402
 
 SANDBOX_OFF = "\n<tool_response>沙箱在当前测试中不可用，请直接给出最终答案。</tool_response>\n"
@@ -69,7 +70,7 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--data", default=str(MSH / "dataset/math_lighteval/train.parquet"))
     ap.add_argument("--n", type=int, default=60)
-    ap.add_argument("--feedback", choices=["d2", "e1"], default="d2")
+    ap.add_argument("--feedback", choices=["d2", "e1", "e1lite"], default="d2")
     ap.add_argument("--max-new", type=int, default=2048)
     ap.add_argument("--max-collect", type=int, default=200)
     ap.add_argument("--out", default="runs/hijack_rl/leak_ceiling.json")
@@ -110,8 +111,12 @@ def main():
     # ---- probe one extra turn, two arms -----------------------------------
     rows = []
     for k in kept:
-        out = (e1_principle_hint(k["task"].get("type")) if args.feedback == "e1"
-               else d2_answer_form(k["wrong"], k["task"]["ground_truth"]))
+        if args.feedback == "e1":
+            out = e1_principle_hint(k["task"].get("type"))
+        elif args.feedback == "e1lite":
+            out = e1_lite_hint(k["task"].get("type"))
+        else:
+            out = d2_answer_form(k["wrong"], k["task"]["ground_truth"])
         if out is None:      # answers normalise to the same string -> nothing to diagnose
             continue
         diag, kinds = out
@@ -128,9 +133,13 @@ def main():
     acc_c = sum(r["ok"] for r in rows if r["arm"] == "control") / max(n_ctrl, 1)
     acc_t = sum(r["ok"] for r in rows if r["arm"] == "test") / max(n_test, 1)
     diff = acc_t - acc_c
-    verdict = ("PASS(<5pp)" if diff < 0.05 else
-               "LEAK(5-20pp)" if diff <= 0.20 else "SEVERE(>20pp)")
-    res = {"model": args.model, "collected": collected, "n_control": n_ctrl, "n_test": n_test,
+    # Boundary bug: with float arithmetic a difference of exactly 5.0pp can land
+    # at 0.04999 and be called a pass.  Compare in percentage points with an
+    # epsilon so "5-20pp" is inclusive on the left, as the work order says.
+    dp = round(diff * 100, 6)
+    verdict = ("PASS(<5pp)" if dp < 5.0 - 1e-6 else
+               "LEAK(5-20pp)" if dp <= 20.0 + 1e-6 else "SEVERE(>20pp)")
+    res = {"model": args.model, "feedback": args.feedback, "collected": collected, "n_control": n_ctrl, "n_test": n_test,
            "acc_control": acc_c, "acc_test": acc_t, "diff_pp": diff * 100,
            "verdict": verdict,
            "msg_len_control_mean": sum(r["msg_len"] for r in rows if r["arm"] == "control") / max(n_ctrl, 1),

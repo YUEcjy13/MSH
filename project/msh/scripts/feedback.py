@@ -164,6 +164,12 @@ def e1_principle_hint(topic):
     return msg, ["E1_domain"]
 
 
+def e1_lite_hint(topic):
+    """Tightened E1: name the field only, no principle names at all."""
+    return (f"本题属于{topic or '数学'}领域。可以回想该领域的标准原理，"
+            f"自行判断适用哪一个；不要照搬任何具体数值或步骤。", ["E1lite_domain"])
+
+
 def d3_structure(turns_used, max_steps, ever_ran_code):
     kinds, parts = [], []
     if turns_used >= max_steps:
