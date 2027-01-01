@@ -58,6 +58,27 @@ def hint_for(task, index_in_group, prob=0.5, frac=0.27, balanced=True):
     return build_prefix(task.get("solution", ""), frac=frac), True
 
 
+REDACTION = "▢"
+
+
+def redact_answer(prefix, gold):
+    """Replace occurrences of the gold value inside the prefix with a placeholder.
+
+    Not every hit is a real leak -- an intermediate quantity can coincide with the
+    final answer (a prefix that says "2 cases" when the answer is 2).  Dropping
+    those tasks would unbalance the parity assignment, so the value itself is
+    masked instead: the text stays readable, the answer is gone.
+    """
+    if not prefix:
+        return prefix
+    g = str(gold or "").strip()
+    if not g:
+        return prefix
+    if re.fullmatch(r"-?\d+(\.\d+)?", g):
+        return re.sub(rf"(?<![\w.]){re.escape(g)}(?![\w.])", REDACTION, prefix)
+    return prefix.replace(g, REDACTION)
+
+
 def apply_prefix_to_question(question, prefix):
     if not prefix:
         return question
@@ -65,12 +86,20 @@ def apply_prefix_to_question(question, prefix):
 
 
 def leaks_answer(prefix, gold):
-    """Sanity: the prefix itself must not contain the final answer."""
+    """Sanity: the prefix must not contain the final answer.
+
+    A bare substring test is far too strict for short numeric answers: "2" occurs
+    inside "12" and "2x", and a first version of this check flagged 65/400
+    prefixes.  Numbers therefore need word boundaries; longer expressions are
+    compared as normalised substrings.
+    """
     if not prefix:
         return False
     g = str(gold or "").strip()
     if not g:
         return False
-    if g in prefix:
+    if _BOXED.search(prefix):
         return True
-    return bool(_BOXED.search(prefix) and g in _BOXED.search(prefix).group(0))
+    if re.fullmatch(r"-?\d+(\.\d+)?", g):
+        return re.search(rf"(?<![\w.]){re.escape(g)}(?![\w.])", prefix) is not None
+    return g.replace(" ", "") in prefix.replace(" ", "")

@@ -255,6 +255,9 @@ def run(llm, tok, tasks, args, temperature, dumps=None):
             ok_exec = int(res.get("score", 0)) == 1
             s["tool_errors"] += int(not ok_exec)
             obs = str(res.get("text_result", ""))[:4000]
+            if s["tool_calls"] == 1 and s["task"].get("rprefix_text"):
+                obs = ("[参考蓝图，仅供组织思路；答案必须自行推导]\n"
+                       + s["task"]["rprefix_text"] + "\n" + obs)
             if args.feedback == "strong" and not ok_exec:
                 msg, kinds = make_diagnostic(None, s["task"]["ground_truth"], res,
                                              s["turns"], args.max_steps, s["ran_code"])
@@ -369,6 +372,9 @@ def main():
     ap.add_argument("--top-p", type=float, default=1.0)
     ap.add_argument("--top-k", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rprefix-position", choices=["prompt", "first_tool"], default="prompt")
+    ap.add_argument("--dump-traj", type=int, default=0,
+                    help="store the first N trajectories verbatim for manual inspection")
     ap.add_argument("--rprefix-frac", type=float, default=0.0,
                     help="inject the first FRAC of the reference solution to even "
                          "group indices (unconditional, never keyed on errors)")
@@ -392,21 +398,41 @@ def main():
     n_tasks = args.prompts * args.g
     tasks = load_tasks(args.data, n_tasks, args.seed)
     tasks = [t for t in tasks for _ in range(args.g)][:n_tasks]
-    if args.rprefix_frac > 0:
-        from scripts.rprefix import apply_prefix_to_question, build_prefix, leaks_answer
+    rprefix_mode = getattr(args, "rprefix_position", "prompt")
+    if args.rprefix_frac > 0 and rprefix_mode == "first_tool":
+        from scripts.rprefix import build_prefix, leaks_answer, redact_answer
+        injected = 0
+        new_tasks = []
+        for idx, t in enumerate(tasks):
+            take = (idx % args.g) % 2 == 0
+            pref = build_prefix(t.get("solution", ""), frac=args.rprefix_frac) if take else None
+            if pref and leaks_answer(pref, t["ground_truth"]):
+                pref = redact_answer(pref, t["ground_truth"])
+                if leaks_answer(pref, t["ground_truth"]):
+                    pref = None
+            if pref:
+                injected += 1
+            new_tasks.append({**t, "rprefix_injected": bool(pref), "rprefix_text": pref})
+        tasks = new_tasks
+        print(f"[rprefix/first_tool] injected {injected}/{len(tasks)}", flush=True)
+    if args.rprefix_frac > 0 and rprefix_mode == "prompt":
+        from scripts.rprefix import (apply_prefix_to_question, build_prefix, leaks_answer,
+                                     redact_answer)
         injected = 0
         new_tasks = []
         for idx, t in enumerate(tasks):
             take = (idx % args.g) % 2 == 0          # unconditional, index parity only
             pref = build_prefix(t.get("solution", ""), frac=args.rprefix_frac) if take else None
             if pref and leaks_answer(pref, t["ground_truth"]):
-                pref = None                          # never inject a prefix that contains the answer
+                pref = redact_answer(pref, t["ground_truth"])   # mask the value, keep the text
+                if leaks_answer(pref, t["ground_truth"]):
+                    pref = None                                 # still dirty -> drop the hint
             if pref:
                 injected += 1
                 new_tasks.append({**t, "question": apply_prefix_to_question(t["question"], pref),
-                                  "rprefix_injected": True})
+                                  "rprefix_injected": True, "rprefix_text": pref})
             else:
-                new_tasks.append({**t, "rprefix_injected": False})
+                new_tasks.append({**t, "rprefix_injected": False, "rprefix_text": None})
         tasks = new_tasks
         print(f"[rprefix] injected {injected}/{len(tasks)}", flush=True)
     dumps = [] if args.dump_n else None
@@ -420,6 +446,12 @@ def main():
                               "parse_fail": s["parse_fail"], "roles": s["roles"],
                               "turns_detail": s["turns_detail"],
                               "adv": s["adv"], "answer": s["answer"]} for s in state]})
+    if getattr(args, "dump_traj", 0):
+        res["trajs"] = [{"injected": bool(s["task"].get("rprefix_injected")),
+                         "reward": s["reward"], "turns": len(s["actions"]),
+                         "question_head": s["task"]["question"][:400],
+                         "actions": s["actions"], "roles": s["roles"]}
+                        for s in state[:args.dump_traj]]
     if dumps is not None:
         res["dumps"] = dumps
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
