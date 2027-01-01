@@ -450,6 +450,7 @@ def main():
         res["trajs"] = [{"injected": bool(s["task"].get("rprefix_injected")),
                          "reward": s["reward"], "turns": len(s["actions"]),
                          "question_head": s["task"]["question"][:400],
+                         "question_full": s["task"]["question"],
                          "actions": s["actions"], "roles": s["roles"]}
                         for s in state[:args.dump_traj]]
     if dumps is not None:
