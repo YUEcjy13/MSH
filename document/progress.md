@@ -1761,3 +1761,10 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 系统盘可用空间由 448M 增加到 13G。
 - 建立工作目录 `/home/work/rsi`（code/dataset/document/paper/model/project），确定目录存放规则。
 - 摸排开发机存储、GPU、网络情况（见 §1），建立本文件。
+
+### 2027-01-02（Step 2 冒烟：TIM 27.2% 过门；**`dA_clean_assist` 五步全负，50% 蓝图在训练器里增益归零**）
+
+- `biFull` × prompt 50% × 5 步：TIM 中位 26.4%、`MGM_sign` 14.3%、`γ_ref = 0.736` 已预注册；`grad_norm` 0.037 稳定。
+- **`R_hint` 0.228 vs `R_no_hint` 0.231（ΔR −0.3pp，SE 3.3pp）**；与 probe 的 +10.9pp 合并后 **+1.2pp（z=0.38）** ⇒ **R-2 的"50% 有效"被证伪**。
+- 实测 308 s/步 ⇒ 60 步 5.1 GPU·h/臂，6 臂 ≈ 31 GPU·h。
+- **Step 3 暂缓提交**，等外部模型在"照跑 6 臂 / 缩成 4 臂 / 换 E1 scaffold"之间裁决。
