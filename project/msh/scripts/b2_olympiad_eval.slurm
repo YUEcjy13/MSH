@@ -23,6 +23,6 @@ cd "$MSH/project/msh"
 [ -f "$CK/$ARM/adapter_config.json" ] || { echo "skip $ARM s$SEED"; exit 0; }
 date +"start $ARM s$SEED %F %T"
 "$MSH/envs/vllm/bin/python" -m scripts.math_eval \
-  --adapter "$CK/$ARM" --data "$MSH/dataset/olympiadbench/OE_TO_maths_en_COMP.parquet" --n 674 \
+  --adapter "$CK/$ARM" --data "$MSH/dataset/olympiadbench/OE_TO_maths_en_COMP.parquet" --n 674 --max-model-len 24576 \
   --out "runs/hijack_rl/ob_s${SEED}_${ARM}.json" || echo "OB $ARM s$SEED FAILED"
 date +"done $ARM s$SEED %F %T"

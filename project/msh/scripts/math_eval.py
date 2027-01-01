@@ -69,6 +69,8 @@ def main():
     ap.add_argument("--max-steps", type=int, default=5)
     ap.add_argument("--max-new", type=int, default=4096)
     ap.add_argument("--temperature", type=float, default=0.4)
+    ap.add_argument("--max-model-len", type=int, default=24576,
+                    help="OlympiadBench questions can exceed 16k tokens")
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -78,7 +80,7 @@ def main():
     from vllm.lora.request import LoRARequest
 
     tok = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
-    llm = LLM(model=args.model, dtype="bfloat16", max_model_len=16384,
+    llm = LLM(model=args.model, dtype="bfloat16", max_model_len=args.max_model_len,
               gpu_memory_utilization=args.gpu_mem, enforce_eager=False,
               trust_remote_code=True, disable_log_stats=True,
               enable_lora=args.adapter is not None, max_lora_rank=16)
