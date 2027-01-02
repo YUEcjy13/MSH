@@ -173,7 +173,7 @@ def dual_axis(rollouts):
     }
 
 
-def apply_arm(rollouts, g, arm, scale_gamma=None, eb_window=None):
+def apply_arm(rollouts, g, arm, scale_gamma=None, eb_window=None, eb_max_groups=None):
     """Fill ``adv`` in place for one arm and return the diagnostics dict.
 
     ``scale_gamma`` is the pre-registered constant for ``scaleMatched``; it is
@@ -193,6 +193,9 @@ def apply_arm(rollouts, g, arm, scale_gamma=None, eb_window=None):
         if eb_window is None:
             eb_window = []
         eb_window.extend(batch_stats(rollouts, g))
+        cap = (eb_max_groups or 5 * max(1, len(groups)))
+        if len(eb_window) > cap:                  # keep exactly the last K batches
+            del eb_window[:len(eb_window) - cap]
         tau2, v_bar = window_tau2(eb_window)
         w = eb_weight(tau2, v_bar)
         eb_info = {"tau2": tau2, "eb_weight": w, "eb_groups": len(eb_window),

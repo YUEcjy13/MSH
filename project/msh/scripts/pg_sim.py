@@ -1,0 +1,213 @@
+"""Controlled policy-gradient phase diagram (work order 2027-01-15 S-2).
+
+A tabular MDP small enough to run on CPU, but with the *structure* that matters:
+a multi-turn episode where the agent can compute (tool call) or answer, and where
+the scaffold changes the probability of **recovering from a failed computation**
+-- never the reward directly.  The group success gap dR is therefore an emergent
+quantity measured from the sampled rollouts, as the work order requires.
+
+MDP
+    state  = (turn t in 0..T-1, last computation ok/err)      -> 2T <= 10 states
+    action = compute | answer
+    compute: succeeds with q; a hinted trajectory that just failed recovers with
+             q + lambda (1 - q) instead of q.  lambda is the *injection strength*
+             we scan; the scaffold never touches the reward.
+    answer:  correct with p_ok after a good computation, p_err after a bad one.
+
+Arms
+    vanilla     A = (R - mean_G) / sd_G on every turn
+    biTraj      err := min(A, 0), rec := max(A, 0)      (module 2)
+    biStrat     stratified baseline, fixed eta = 2      (module 1, fixed)
+    biStratEB   same but with weight tau2/(tau2 + v)    (module 1, empirical Bayes)
+
+Everything is vectorised across ``seeds`` with numpy; the G rollouts of a group are
+sampled per step.  Reported: measured dR(lambda), final greedy accuracy per arm,
+and the wall-clock cost so the "10 minutes" claim can be checked rather than assumed.
+"""
+from __future__ import annotations
+
+import argparse
+import time
+
+import numpy as np
+
+TURNS = 5
+S_OK, S_ERR = 0, 1
+A_COMPUTE, A_ANSWER = 0, 1
+N_STATES = 2 * TURNS
+N_ACTIONS = 2
+
+
+def softmax(x):
+    x = x - x.max(axis=-1, keepdims=True)
+    e = np.exp(x)
+    return e / e.sum(axis=-1, keepdims=True)
+
+
+def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10):
+    """Sample one group of G trajectories for every seed.
+
+    Roles follow the trainer's definition: a failed computation is ``err``, the next
+    computation after an ``err`` is ``rec``, everything else is ``norm``.
+    """
+    S = seeds
+    if theta.ndim == 3:                                # (S, N_STATES, N_ACTIONS)
+        theta = np.broadcast_to(theta[:, None, :, :], (S, G, N_STATES, N_ACTIONS))
+    # start *without* a successful computation: answering immediately must be bad,
+    # otherwise the optimal policy is 'answer at turn 0' and the scaffold is moot.
+    state = np.full((S, G), S_ERR, dtype=np.int64)    # t = 0, c = err
+    done = np.zeros((S, G), dtype=bool)
+    reward = np.zeros((S, G), dtype=np.float64)
+    hinted = rng.random((S, G)) < 0.5
+    states, actions, roles = [], [], []
+    for t in range(TURNS):
+        prev_err = (state % 2) == S_ERR
+        flat = theta.reshape(S * G, N_STATES, N_ACTIONS)
+        r_idx = np.arange(S * G)
+        prob = softmax(flat[r_idx, state.ravel()]).reshape(S, G, N_ACTIONS)
+        a = (rng.random((S, G)) > prob[..., A_COMPUTE]).astype(np.int64)
+        comp = (a == A_COMPUTE) & ~done
+        q_eff = np.where(hinted & prev_err, q + lam * (1 - q), q)
+        ok = rng.random((S, G)) < q_eff
+        role = np.where(comp & ~ok, 2, np.where(comp & ok & prev_err, 1, 0))
+        states.append(state.copy()); actions.append(a); roles.append(role)
+        ans = (a == A_ANSWER) & ~done
+        p_correct = np.where((state % 2) == S_OK, p_ok, p_err)
+        hit = rng.random((S, G)) < p_correct
+        reward = np.where(ans, hit.astype(np.float64), reward)
+        done = done | ans
+        nxt = np.minimum(t + 1, TURNS - 1) * 2 + np.where(ok, S_OK, S_ERR)
+        state = np.where(comp, nxt, state)
+    return reward, hinted, np.stack(states), np.stack(actions), np.stack(roles)
+
+
+def group_adv(reward):
+    mu = reward.mean(axis=1, keepdims=True)
+    sd = reward.std(axis=1, keepdims=True)
+    return np.where(sd > 0, (reward - mu) / np.where(sd > 0, sd, 1.0), 0.0)
+
+
+def stratified_adv(reward, hinted, eta=2.0, weight=None):
+    adv = group_adv(reward)
+    mu_g = reward.mean(axis=1, keepdims=True)
+    out = np.empty_like(adv)
+    for key in (True, False):
+        m = hinted == key
+        cnt = m.sum(axis=1, keepdims=True).clip(min=1)
+        mu_s = (reward * m).sum(axis=1, keepdims=True) / cnt
+        if weight is None:
+            w = cnt / (cnt + eta)
+        else:
+            w = weight
+        shift = w * (mu_s - mu_g) / np.where(adv.std(axis=1, keepdims=True) > 0,
+                                             reward.std(axis=1, keepdims=True), 1.0)
+        out += np.where(m, -shift, 0.0)
+    return adv + out
+
+
+def eb_weight_from_window(window):
+    if not window:
+        return 0.0, 0.0
+    d = np.array([w[0] for w in window]); v = np.array([w[1] for w in window])
+    tau2 = max(0.0, float((d ** 2).mean() - v.mean()))
+    return tau2, (tau2 / (tau2 + v.mean()) if tau2 > 0 else 0.0)
+
+
+def train(method, lam, seeds, steps, G, lr, rng, window_batches=5):
+    theta = np.zeros((seeds, N_STATES, N_ACTIONS))
+    window = []
+    acc_hist = []
+    for it in range(steps):
+        reward, hinted, states, actions, roles = rollout(theta, G, seeds, lam, rng)
+        adv = group_adv(reward)
+        if method in ("biStrat", "biStratEB"):
+            if method == "biStrat":
+                adv = stratified_adv(reward, hinted, eta=2.0)
+            else:
+                d = (reward * hinted).sum(1) / np.maximum(hinted.sum(1), 1) \
+                    - (reward * ~hinted).sum(1) / np.maximum((~hinted).sum(1), 1)
+                v = (reward * hinted).var(1) / max(hinted.sum(1).mean(), 1) \
+                    + (reward * ~hinted).var(1) / max((~hinted).sum(1).mean(), 1)
+                window.extend(zip(d.tolist(), v.tolist()))
+                window = window[-window_batches * 16:]
+                _, w = eb_weight_from_window(window)
+                adv = stratified_adv(reward, hinted, weight=w)
+        # policy gradient on the sampled (state, action) pairs
+        grad = np.zeros_like(theta)
+        theta_b = np.broadcast_to(theta[:, None, :, :],
+                                  (seeds, G, N_STATES, N_ACTIONS))
+        flat_theta = theta_b.reshape(seeds * G, N_STATES, N_ACTIONS)
+        r_idx = np.arange(seeds * G)
+        rows = np.arange(seeds)[:, None] * N_STATES
+        for t in range(TURNS):
+            idx = states[t] + rows
+            prob = softmax(flat_theta[r_idx, states[t].ravel()]
+                           ).reshape(seeds, G, N_ACTIONS)
+            a_t = adv
+            if method == "biTraj":                    # err := min(A,0), rec := max(A,0)
+                a_t = np.where(roles[t] == 2, np.minimum(adv, 0.0), adv)
+                a_t = np.where(roles[t] == 1, np.maximum(adv, 0.0), a_t)
+            onehot = np.eye(N_ACTIONS)[actions[t]]
+            g = (onehot - prob) * a_t[:, :, None]
+            np.add.at(grad.reshape(-1, N_ACTIONS), idx.reshape(-1), g.reshape(-1, N_ACTIONS))
+        theta += lr * grad / (G * seeds)
+        if it % 50 == 0:
+            acc_hist.append(greedy_acc(theta, lam, rng)[0])
+    return theta, greedy_acc(theta, lam, rng)
+
+
+def greedy_acc(theta, lam, rng, q=0.35, n=2000):
+    """Greedy-policy accuracy and mean number of computations per episode."""
+    r, _, _, actions, _ = rollout(theta, n, theta.shape[0], lam, rng, q=q)
+    computes = (actions == A_COMPUTE).sum(axis=0).mean(axis=1)
+    return r.mean(axis=1), computes
+
+
+def reference_policy():
+    """Compute on every turn but the last, then answer -- the yardstick for dR.
+
+    dR is an *environment* property, so it is measured under a fixed reference
+    behaviour rather than under whatever policy training happens to produce.
+    """
+    th = np.zeros((1, N_STATES, N_ACTIONS))
+    for t in range(TURNS):
+        for c in (S_OK, S_ERR):
+            th[0, t * 2 + c] = ([+10.0, -10.0] if t < TURNS - 1 else [-10.0, +10.0])
+    return th
+
+
+def measure_dR(lam, rng, q=0.35, n=20000):
+    """Emergent success gap under the reference policy: measured, never set."""
+    r, hinted, _, _, _ = rollout(reference_policy(), n, 1, lam, rng, q=q)
+    return float(r[hinted].mean() - r[~hinted].mean())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", type=int, default=8)
+    ap.add_argument("--steps", type=int, default=300)
+    ap.add_argument("--g", type=int, default=8)
+    ap.add_argument("--lr", type=float, default=0.25)
+    ap.add_argument("--lams", default="0,0.2,0.4,0.6,0.8")
+    args = ap.parse_args()
+    rng = np.random.default_rng(0)
+    lams = [float(x) for x in args.lams.split(",")]
+    print(f"seeds={args.seeds} steps={args.steps} G={args.g} lr={args.lr}")
+    arms = ("vanilla", "biTraj", "biStrat", "biStratEB")
+    print(f"{'lambda':>7} {'dR':>8} " + " ".join(f"{m:>10}" for m in arms)
+          + "   computes/episode " + " ".join(f"{m[:6]:>7}" for m in arms))
+    t0 = time.time()
+    for lam in lams:
+        dR = measure_dR(lam, rng)
+        row, comps = [], []
+        for m in arms:
+            _, (acc, computes) = train(m, lam, args.seeds, args.steps, args.g, args.lr, rng)
+            row.append((float(np.mean(acc)), float(np.std(acc, ddof=1))))
+            comps.append(float(np.mean(computes)))
+        print(f"{lam:7.2f} {dR:8.4f} " + " ".join(f"{m:6.3f}±{sd:4.3f}" for m, sd in row)
+              + "   " + " ".join(f"{c:7.2f}" for c in comps))
+    print(f"\nwall clock: {time.time() - t0:.1f}s")
+
+
+if __name__ == "__main__":
+    main()

@@ -253,9 +253,8 @@ def main():
         lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
         roll = rollout(llm, tok, args, lora, chunk)
         info = apply_arm(roll, args.g, args.arm, scale_gamma=args.scale_gamma,
-                         eb_window=eb_window)
-        if len(eb_window) > args.eb_window_batches * args.prompts:
-            del eb_window[:len(eb_window) - args.eb_window_batches * args.prompts]
+                         eb_window=eb_window,
+                         eb_max_groups=args.eb_window_batches * args.prompts)
         model.train(); opt.zero_grad()
         loss = token_loss(model, tok, roll)
         if not (loss == loss) or abs(loss) == float("inf"):
