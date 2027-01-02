@@ -90,7 +90,7 @@ def group_adv(reward):
 def stratified_adv(reward, hinted, eta=2.0, weight=None):
     adv = group_adv(reward)
     mu_g = reward.mean(axis=1, keepdims=True)
-    out = np.empty_like(adv)
+    out = np.zeros_like(adv)      # empty_like + '+=' accumulates into garbage
     for key in (True, False):
         m = hinted == key
         cnt = m.sum(axis=1, keepdims=True).clip(min=1)
@@ -113,10 +113,10 @@ def eb_weight_from_window(window):
     return tau2, (tau2 / (tau2 + v.mean()) if tau2 > 0 else 0.0)
 
 
-def train(method, lam, seeds, steps, G, lr, rng, window_batches=5):
+def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=None):
     theta = np.zeros((seeds, N_STATES, N_ACTIONS))
     window = []
-    acc_hist = []
+    acc_hist, grad_norms = [], []
     for it in range(steps):
         reward, hinted, states, actions, roles = rollout(theta, G, seeds, lam, rng)
         adv = group_adv(reward)
@@ -124,13 +124,21 @@ def train(method, lam, seeds, steps, G, lr, rng, window_batches=5):
             if method == "biStrat":
                 adv = stratified_adv(reward, hinted, eta=2.0)
             else:
-                d = (reward * hinted).sum(1) / np.maximum(hinted.sum(1), 1) \
-                    - (reward * ~hinted).sum(1) / np.maximum((~hinted).sum(1), 1)
-                v = (reward * hinted).var(1) / max(hinted.sum(1).mean(), 1) \
-                    + (reward * ~hinted).var(1) / max((~hinted).sum(1).mean(), 1)
+                # Unbiased Var(mean) per stratum: m(1-m)/(n-1).  Using the
+                # masked array's var() mixes the zeroed entries in and divides by
+                # n, which understates v by ~2-4x and inflates tau2 -- that is what
+                # made EB behave like fixed eta at lambda = 0.
+                nh = np.maximum(hinted.sum(1), 1.0)
+                nc = np.maximum((~hinted).sum(1), 1.0)
+                mh = (reward * hinted).sum(1) / nh
+                mc = (reward * ~hinted).sum(1) / nc
+                d = mh - mc
+                v = mh * (1 - mh) / np.maximum(nh - 1, 1) + mc * (1 - mc) / np.maximum(nc - 1, 1)
                 window.extend(zip(d.tolist(), v.tolist()))
                 window = window[-window_batches * 16:]
                 _, w = eb_weight_from_window(window)
+                if force_weight is not None:      # audit: EB with module 1 switched off
+                    w = force_weight
                 adv = stratified_adv(reward, hinted, weight=w)
         # policy gradient on the sampled (state, action) pairs
         grad = np.zeros_like(theta)
@@ -150,10 +158,13 @@ def train(method, lam, seeds, steps, G, lr, rng, window_batches=5):
             onehot = np.eye(N_ACTIONS)[actions[t]]
             g = (onehot - prob) * a_t[:, :, None]
             np.add.at(grad.reshape(-1, N_ACTIONS), idx.reshape(-1), g.reshape(-1, N_ACTIONS))
+        gn = float(np.sqrt((grad ** 2).sum(axis=(1, 2)).mean()))
+        grad_norms.append(gn)
         theta += lr * grad / (G * seeds)
         if it % 50 == 0:
             acc_hist.append(greedy_acc(theta, lam, rng)[0])
-    return theta, greedy_acc(theta, lam, rng)
+    acc, comp = greedy_acc(theta, lam, rng)
+    return theta, (acc, comp, float(np.mean(grad_norms)))
 
 
 def greedy_acc(theta, lam, rng, q=0.35, n=2000):
@@ -195,17 +206,22 @@ def main():
     print(f"seeds={args.seeds} steps={args.steps} G={args.g} lr={args.lr}")
     arms = ("vanilla", "biTraj", "biStrat", "biStratEB")
     print(f"{'lambda':>7} {'dR':>8} " + " ".join(f"{m:>10}" for m in arms)
-          + "   computes/episode " + " ".join(f"{m[:6]:>7}" for m in arms))
+          + "   computes|gradnorm " + " ".join(f"{m[:6]:>13}" for m in arms))
     t0 = time.time()
     for lam in lams:
         dR = measure_dR(lam, rng)
         row, comps = [], []
         for m in arms:
-            _, (acc, computes) = train(m, lam, args.seeds, args.steps, args.g, args.lr, rng)
+            theta_m, (acc, computes, gn) = train(m, lam, args.seeds, args.steps, args.g,
+                                                 args.lr, rng)
+            if m == "vanilla":                 # dR measured under the *learned* policy
+                rr, hh, _, _, _ = rollout(theta_m, 4000, args.seeds, lam, rng)
+                post_dR = float((rr * hh).sum() / hh.sum()
+                                - (rr * ~hh).sum() / (~hh).sum())
             row.append((float(np.mean(acc)), float(np.std(acc, ddof=1))))
-            comps.append(float(np.mean(computes)))
-        print(f"{lam:7.2f} {dR:8.4f} " + " ".join(f"{m:6.3f}±{sd:4.3f}" for m, sd in row)
-              + "   " + " ".join(f"{c:7.2f}" for c in comps))
+            comps.append((float(np.mean(computes)), gn))
+        print(f"{lam:7.2f} {dR:8.4f} (post {post_dR:+.4f}) " + " ".join(f"{m:6.3f}±{sd:4.3f}" for m, sd in row)
+              + "   " + " ".join(f"{c:5.2f}/{g:5.3f}" for c, g in comps))
     print(f"\nwall clock: {time.time() - t0:.1f}s")
 
 
