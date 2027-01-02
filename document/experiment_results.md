@@ -3829,3 +3829,18 @@ prompt 50%、60 步、seed 0；`biStrat` = 固定 η=2，`biStratEB` = 权重 τ
 **⇒ 学习会放大 ΔR**（策略学得更愿意计算，暴露在脚手架恢复优势下的机会更多）⇒ **相图横轴若用参考策略的 ΔR 会低估高 λ 区的异质性**；论文需注明用哪个口径。
 
 **token-broadcast 变体没有必要再做**：在这个玩具里，一轮 M 个 token 共享同一优势，梯度只是乘以 M（等价于学习率缩放），**不会改变臂间差异的相对大小**；真实与仿真的落差已由 bug 修复解释。
+
+---
+
+## E132 五环境口径表（工作单 2027-01-19 C-1）：**只有 2 个环境能统一重算，其余必须标"步级口径"**
+
+| 环境 | 现有产物 | 逐轨迹 | 逐 turn | turn token | **可重算** | 已报数值（出处） |
+|---|---|---|---|---|---|---|
+| **MBPP+** | `runs/**/grpo_m1_*.json`（每步 `R_scaff/R_bare/ERR`） | ✗ | ✗ | ✗ | **仅步级** | MGM ≈ 0%（E-series，步级） |
+| **SciWorld** | `runs/hijack_rl/sci_*.json`（同上，末步指标全 0 的是 smoke） | ✗ | ✗ | ✗ | **仅步级** | 语法摩擦 53%、成本 37–78 GPU·h（E-series 诊断） |
+| **BFCL** | `bfcl_diag_base_128*.json`（128 eps） | ✓ | ✓（`roles`） | ✗ | **部分**：rec%、回合权 MGM；**TIM 不可** | 盲区 0/10 vs 10/10；MGM 12.54% |
+| **Math-Weak** | `p2_cont_s0_*.json`、`eval_*.json` | ✗ | ✗ | ✗ | **仅步级** | MGM 4.86%；弱档三 seed 均值 vanilla 0.3573 / biTraj 0.3740 |
+| **Math-Scaffold** | `s2_hint_*.json`（512 eps）、`trackB_*.json` | ✓ | ✓ | **✓ `ntok`** | **全部** | TIM 33.4%（R-2 prompt50）/ 26.2%（Track B fixed）/ 4.5%（EB）；MGM_sign 18.6%；ΔA_clean +0.0247 |
+
+**⇒ 论文 Table 2 只能对 BFCL（部分）与 Math-Scaffold（完整）写成统一口径；其余三个必须标"步级口径，不可与逐 turn 指标并列比较"。**
+**⇒ 这正是工作单预判的"支柱 4 必须缩范围"。**
