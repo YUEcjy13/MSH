@@ -36,6 +36,10 @@ S_OK, S_ERR = 0, 1
 A_COMPUTE, A_ANSWER = 0, 1
 N_STATES = 2 * TURNS
 N_ACTIONS = 2
+# The hint must be part of the observation: in the real setting the scaffold changes
+# the prompt, so the policy can condition on it.  Without this the stratum carries no
+# actionable information and stratification can only add noise (see E134).
+N_AUG = 2 * N_STATES
 
 
 def softmax(x):
@@ -44,15 +48,20 @@ def softmax(x):
     return e / e.sum(axis=-1, keepdims=True)
 
 
-def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10):
+def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10, lam_ok=None):
+    """``lam_ok`` is the second half of the scaffold: a supplied intermediate also
+    raises the chance the final answer is right.  Defaults to ``lam`` so one knob
+    drives both channels, and dR stays an emergent quantity."""
     """Sample one group of G trajectories for every seed.
 
     Roles follow the trainer's definition: a failed computation is ``err``, the next
     computation after an ``err`` is ``rec``, everything else is ``norm``.
     """
     S = seeds
+    if lam_ok is None:
+        lam_ok = lam
     if theta.ndim == 3:                                # (S, N_STATES, N_ACTIONS)
-        theta = np.broadcast_to(theta[:, None, :, :], (S, G, N_STATES, N_ACTIONS))
+        theta = np.broadcast_to(theta[:, None, :, :], (S, G, N_AUG, N_ACTIONS))
     # start *without* a successful computation: answering immediately must be bad,
     # otherwise the optimal policy is 'answer at turn 0' and the scaffold is moot.
     state = np.full((S, G), S_ERR, dtype=np.int64)    # t = 0, c = err
@@ -62,17 +71,19 @@ def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10):
     states, actions, roles = [], [], []
     for t in range(TURNS):
         prev_err = (state % 2) == S_ERR
-        flat = theta.reshape(S * G, N_STATES, N_ACTIONS)
+        aug = hinted.astype(np.int64) * N_STATES + state        # observation includes hint
+        flat = theta.reshape(S * G, N_AUG, N_ACTIONS)
         r_idx = np.arange(S * G)
-        prob = softmax(flat[r_idx, state.ravel()]).reshape(S, G, N_ACTIONS)
+        prob = softmax(flat[r_idx, aug.ravel()]).reshape(S, G, N_ACTIONS)
         a = (rng.random((S, G)) > prob[..., A_COMPUTE]).astype(np.int64)
         comp = (a == A_COMPUTE) & ~done
         q_eff = np.where(hinted & prev_err, q + lam * (1 - q), q)
         ok = rng.random((S, G)) < q_eff
         role = np.where(comp & ~ok, 2, np.where(comp & ok & prev_err, 1, 0))
-        states.append(state.copy()); actions.append(a); roles.append(role)
+        states.append(aug.copy()); actions.append(a); roles.append(role)
         ans = (a == A_ANSWER) & ~done
-        p_correct = np.where((state % 2) == S_OK, p_ok, p_err)
+        p_ok_eff = np.where(hinted, np.minimum(0.98, p_ok + lam_ok * (1 - p_ok)), p_ok)
+        p_correct = np.where((state % 2) == S_OK, p_ok_eff, p_err)
         hit = rng.random((S, G)) < p_correct
         reward = np.where(ans, hit.astype(np.float64), reward)
         done = done | ans
@@ -114,12 +125,18 @@ def eb_weight_from_window(window):
 
 
 def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=None):
-    theta = np.zeros((seeds, N_STATES, N_ACTIONS))
+    theta = np.zeros((seeds, N_AUG, N_ACTIONS))
     window = []
     acc_hist, grad_norms = [], []
     for it in range(steps):
         reward, hinted, states, actions, roles = rollout(theta, G, seeds, lam, rng)
         adv = group_adv(reward)
+        if method == "scaleMatched":
+            # Same intervention magnitude as the stratified arm, spent uniformly:
+            # the control for "stratification is just a smaller step size".
+            ref = stratified_adv(reward, hinted, eta=2.0)
+            gamma = float(np.abs(ref).mean() / max(np.abs(adv).mean(), 1e-9))
+            adv = adv * gamma
         if method in ("biStrat", "biStratEB"):
             if method == "biStrat":
                 adv = stratified_adv(reward, hinted, eta=2.0)
@@ -143,10 +160,10 @@ def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=
         # policy gradient on the sampled (state, action) pairs
         grad = np.zeros_like(theta)
         theta_b = np.broadcast_to(theta[:, None, :, :],
-                                  (seeds, G, N_STATES, N_ACTIONS))
-        flat_theta = theta_b.reshape(seeds * G, N_STATES, N_ACTIONS)
+                                  (seeds, G, N_AUG, N_ACTIONS))
+        flat_theta = theta_b.reshape(seeds * G, N_AUG, N_ACTIONS)
         r_idx = np.arange(seeds * G)
-        rows = np.arange(seeds)[:, None] * N_STATES
+        rows = np.arange(seeds)[:, None] * N_AUG
         for t in range(TURNS):
             idx = states[t] + rows
             prob = softmax(flat_theta[r_idx, states[t].ravel()]
@@ -180,16 +197,17 @@ def reference_policy():
     dR is an *environment* property, so it is measured under a fixed reference
     behaviour rather than under whatever policy training happens to produce.
     """
-    th = np.zeros((1, N_STATES, N_ACTIONS))
-    for t in range(TURNS):
-        for c in (S_OK, S_ERR):
-            th[0, t * 2 + c] = ([+10.0, -10.0] if t < TURNS - 1 else [-10.0, +10.0])
+    th = np.zeros((1, N_AUG, N_ACTIONS))
+    for h in (0, N_STATES):
+        for t in range(TURNS):
+            for c in (S_OK, S_ERR):
+                th[0, h + t * 2 + c] = ([+10.0, -10.0] if t < TURNS - 1 else [-10.0, +10.0])
     return th
 
 
-def measure_dR(lam, rng, q=0.35, n=20000):
+def measure_dR(lam, rng, q=0.35, n=20000, lam_ok=None):
     """Emergent success gap under the reference policy: measured, never set."""
-    r, hinted, _, _, _ = rollout(reference_policy(), n, 1, lam, rng, q=q)
+    r, hinted, _, _, _ = rollout(reference_policy(), n, 1, lam, rng, q=q, lam_ok=lam_ok)
     return float(r[hinted].mean() - r[~hinted].mean())
 
 
@@ -200,11 +218,17 @@ def main():
     ap.add_argument("--g", type=int, default=8)
     ap.add_argument("--lr", type=float, default=0.25)
     ap.add_argument("--lams", default="0,0.2,0.4,0.6,0.8")
+    ap.add_argument("--dr-theory", action="store_true",
+                    help="print the derived balance threshold |dR|* = 2 sigma sqrt(1/|S|-1/G)")
     args = ap.parse_args()
     rng = np.random.default_rng(0)
+    if args.dr_theory:
+        p = 0.35; sigma = (p * (1 - p)) ** 0.5
+        thr = 2 * sigma * (1 / 4 - 1 / 8) ** 0.5
+        print(f"theory: sigma={sigma:.3f} -> |dR|* = 2*sigma*sqrt(1/|S|-1/G) = {thr*100:.1f}pp")
     lams = [float(x) for x in args.lams.split(",")]
     print(f"seeds={args.seeds} steps={args.steps} G={args.g} lr={args.lr}")
-    arms = ("vanilla", "biTraj", "biStrat", "biStratEB")
+    arms = ("vanilla", "biTraj", "biStrat", "biStratEB", "scaleMatched")
     print(f"{'lambda':>7} {'dR':>8} " + " ".join(f"{m:>10}" for m in arms)
           + "   computes|gradnorm " + " ".join(f"{m[:6]:>13}" for m in arms))
     t0 = time.time()
