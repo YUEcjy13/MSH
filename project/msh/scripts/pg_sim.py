@@ -48,7 +48,8 @@ def softmax(x):
     return e / e.sum(axis=-1, keepdims=True)
 
 
-def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10, lam_ok=None):
+def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10, lam_ok=None,
+            hide_hint=False):
     """``lam_ok`` is the second half of the scaffold: a supplied intermediate also
     raises the chance the final answer is right.  Defaults to ``lam`` so one knob
     drives both channels, and dR stays an emergent quantity."""
@@ -71,7 +72,8 @@ def rollout(theta, G, seeds, lam, rng, q=0.35, p_ok=0.85, p_err=0.10, lam_ok=Non
     states, actions, roles = [], [], []
     for t in range(TURNS):
         prev_err = (state % 2) == S_ERR
-        aug = hinted.astype(np.int64) * N_STATES + state        # observation includes hint
+        aug = (state if hide_hint
+               else hinted.astype(np.int64) * N_STATES + state)   # includes hint unless hidden
         flat = theta.reshape(S * G, N_AUG, N_ACTIONS)
         r_idx = np.arange(S * G)
         prob = softmax(flat[r_idx, aug.ravel()]).reshape(S, G, N_ACTIONS)
@@ -124,12 +126,17 @@ def eb_weight_from_window(window):
     return tau2, (tau2 / (tau2 + v.mean()) if tau2 > 0 else 0.0)
 
 
-def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=None):
+HIDE_HINT = False
+
+
+def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=None,
+          ref_gnorm=None):
     theta = np.zeros((seeds, N_AUG, N_ACTIONS))
     window = []
     acc_hist, grad_norms = [], []
     for it in range(steps):
-        reward, hinted, states, actions, roles = rollout(theta, G, seeds, lam, rng)
+        reward, hinted, states, actions, roles = rollout(theta, G, seeds, lam, rng,
+                                                         hide_hint=HIDE_HINT)
         adv = group_adv(reward)
         if method == "scaleMatched":
             # Same intervention magnitude as the stratified arm, spent uniformly:
@@ -177,11 +184,14 @@ def train(method, lam, seeds, steps, G, lr, rng, window_batches=5, force_weight=
             np.add.at(grad.reshape(-1, N_ACTIONS), idx.reshape(-1), g.reshape(-1, N_ACTIONS))
         gn = float(np.sqrt((grad ** 2).sum(axis=(1, 2)).mean()))
         grad_norms.append(gn)
-        theta += lr * grad / (G * seeds)
+        step_lr = lr
+        if ref_gnorm is not None and it < len(ref_gnorm) and gn > 0:
+            step_lr = lr * ref_gnorm[it] / gn          # matched update magnitude
+        theta += step_lr * grad / (G * seeds)
         if it % 50 == 0:
             acc_hist.append(greedy_acc(theta, lam, rng)[0])
     acc, comp = greedy_acc(theta, lam, rng)
-    return theta, (acc, comp, float(np.mean(grad_norms)))
+    return theta, (acc, comp, float(np.mean(grad_norms))), grad_norms
 
 
 def greedy_acc(theta, lam, rng, q=0.35, n=2000):
@@ -207,7 +217,8 @@ def reference_policy():
 
 def measure_dR(lam, rng, q=0.35, n=20000, lam_ok=None):
     """Emergent success gap under the reference policy: measured, never set."""
-    r, hinted, _, _, _ = rollout(reference_policy(), n, 1, lam, rng, q=q, lam_ok=lam_ok)
+    r, hinted, _, _, _ = rollout(reference_policy(), n, 1, lam, rng, q=q, lam_ok=lam_ok,
+                                 hide_hint=HIDE_HINT)
     return float(r[hinted].mean() - r[~hinted].mean())
 
 
@@ -218,15 +229,22 @@ def main():
     ap.add_argument("--g", type=int, default=8)
     ap.add_argument("--lr", type=float, default=0.25)
     ap.add_argument("--lams", default="0,0.2,0.4,0.6,0.8")
+    ap.add_argument("--hide-hint", action="store_true",
+                    help="keep the hint out of the observation (module 1's actual regime)")
+    ap.add_argument("--match-lr", action="store_true",
+                    help="rescale each arm's update to vanilla's per-step gradient norm")
     ap.add_argument("--dr-theory", action="store_true",
                     help="print the derived balance threshold |dR|* = 2 sigma sqrt(1/|S|-1/G)")
     args = ap.parse_args()
     rng = np.random.default_rng(0)
+    global HIDE_HINT
+    HIDE_HINT = args.hide_hint
     if args.dr_theory:
         p = 0.35; sigma = (p * (1 - p)) ** 0.5
         thr = 2 * sigma * (1 / 4 - 1 / 8) ** 0.5
         print(f"theory: sigma={sigma:.3f} -> |dR|* = 2*sigma*sqrt(1/|S|-1/G) = {thr*100:.1f}pp")
     lams = [float(x) for x in args.lams.split(",")]
+    ref_gn = {}
     print(f"seeds={args.seeds} steps={args.steps} G={args.g} lr={args.lr}")
     arms = ("vanilla", "biTraj", "biStrat", "biStratEB", "scaleMatched")
     print(f"{'lambda':>7} {'dR':>8} " + " ".join(f"{m:>10}" for m in arms)
@@ -236,8 +254,11 @@ def main():
         dR = measure_dR(lam, rng)
         row, comps = [], []
         for m in arms:
-            theta_m, (acc, computes, gn) = train(m, lam, args.seeds, args.steps, args.g,
-                                                 args.lr, rng)
+            theta_m, (acc, computes, gn), _gns = train(
+                m, lam, args.seeds, args.steps, args.g, args.lr, rng,
+                ref_gnorm=(ref_gn[lam] if args.match_lr and m != "vanilla" else None))
+            if m == "vanilla":
+                ref_gn[lam] = _gns
             if m == "vanilla":                 # dR measured under the *learned* policy
                 rr, hh, _, _, _ = rollout(theta_m, 4000, args.seeds, lam, rng)
                 post_dR = float((rr * hh).sum() / hh.sum()
