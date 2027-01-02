@@ -66,6 +66,9 @@ def main():
     ap.add_argument("--adapter", default=None, help="LoRA checkpoint dir; omit for the base model")
     ap.add_argument("--data", default=str(MSH / "dataset/math500/test.jsonl"))
     ap.add_argument("--n", type=int, default=500)
+    ap.add_argument("--samples", type=int, default=1,
+                    help="samples per problem; the reported R is the per-problem mean "
+                         "(avg@N), so the paired comparison stays per problem")
     ap.add_argument("--max-steps", type=int, default=5)
     ap.add_argument("--max-new", type=int, default=4096)
     ap.add_argument("--temperature", type=float, default=0.4)
@@ -88,6 +91,9 @@ def main():
     tool = InformalMathToolGroup(log_requests=False,
                                  tool_config={"enable_python_code": True, "python_code_timeout": 30})
     tasks = load_math500(args.data)[:args.n]
+    n_problems = len(tasks)
+    if args.samples > 1:
+        tasks = [t for t in tasks for _ in range(args.samples)]
     sp = SamplingParams(temperature=args.temperature, top_p=1.0, top_k=50,
                         max_tokens=args.max_new, stop=["</python_code>", "</answer>"],
                         include_stop_str_in_output=True)
@@ -112,18 +118,25 @@ def main():
             res = tool.execute_tool("python_code", {"code": act.content})
             s["memory"].append(f"[Action {s['turns']}: '{text}', Observation {s['turns']}: '{str(res.get('text_result',''))[:4000]}']")
 
-    scores, by_level = [], {}
-    for s in st:
-        ok = float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
-        scores.append(ok)
+    raw = [float(compute_score("".join(s["actions"]), s["task"]["ground_truth"]) > 0)
+           for s in st]
+    if args.samples > 1:
+        scores = [sum(raw[i:i + args.samples]) / args.samples
+                  for i in range(0, len(raw), args.samples)]
+        st = st[::args.samples]
+    else:
+        scores = raw
+    by_level = {}
+    for s, ok in zip(st, scores):
         by_level.setdefault(s["task"]["level"], []).append(ok)
-    res = {"adapter": args.adapter, "n": len(st),
+    res = {"adapter": args.adapter, "n": len(st), "samples": args.samples,
+           "n_problems": n_problems,
            "R": sum(scores) / max(len(scores), 1),
            "tool_call_traj_frac": sum(1 for s in st if s["tool_calls"] > 0) / max(len(st), 1),
            # per-task scores: every eval sees the same 500 problems in the same
            # order, so arm comparisons can be paired afterwards.  The paired SE is
            # far below the 3.07pp unpaired one (task difficulty dominates).
-           "scores": scores,
+           "scores": scores, "scores_raw": raw,
            "tasks": [s["task"]["question"][:80] for s in st],
            "by_level": {k: {"n": len(v), "R": sum(v) / len(v)} for k, v in by_level.items()}}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
