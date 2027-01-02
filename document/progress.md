@@ -1762,6 +1762,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 建立工作目录 `/home/work/rsi`（code/dataset/document/paper/model/project），确定目录存放规则。
 - 摸排开发机存储、GPU、网络情况（见 §1），建立本文件。
 
+### 2027-01-02 晚（工作单 01-12 / 01-13：E120 收尾 + EB 仿真与实现 + 可计算 hint 探针）
+
+- **E120 收尾**：seed-1 续训跑完（61–200）。两 seed × 200 步终态配对差 −1.20pp / +3.40pp，**合并 +1.10pp（SE 1.84，t=0.60）⇒ 无分叉**；四格全部低于基座 0.410。
+  **教训**：seed-1 续训没开 `--snapshot-every`，Bare 曲线无法重建。
+- **EB 仿真（P0-2）**：插件式方差低估 25% ⇒ ΔR=0 时 EB 仍保留 21% 权重（拟合噪声）；无偏修正后 ΔR=0 正确关闭，但 **ΔR=10pp 时 45.9% 误关、权重仅 0.049**。⇒ 16×G8 的信息量无法区分 0 与 10pp。
+- **EB 实现（P0-1）**：`biStratEB`/`biFullEB`，权重性质锁定 + 滑动窗口 + 每步落盘 τ̂²/权重/η_EB；单测 6 条。
+- **可计算 hint（P0-3）**：`milestone` / `code` 两候选，覆盖率 33.1% / 23.4%，**零泄露**；探针 job 2145184（2 卡 × 512 eps）门控 ΔR ≥ +15pp 且 z ≥ 4。
+
 ### 2027-01-02（Step 2 冒烟：TIM 27.2% 过门；**`dA_clean_assist` 五步全负，50% 蓝图在训练器里增益归零**）
 
 - `biFull` × prompt 50% × 5 步：TIM 中位 26.4%、`MGM_sign` 14.3%、`γ_ref = 0.736` 已预注册；`grad_norm` 0.037 稳定。
