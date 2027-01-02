@@ -1762,6 +1762,14 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 建立工作目录 `/home/work/rsi`（code/dataset/document/paper/model/project），确定目录存放规则。
 - 摸排开发机存储、GPU、网络情况（见 §1），建立本文件。
 
+### 2027-01-19（排雷完成：仿真两个 bug；base 口径按预注册裁决；"退化"断言撤回）
+
+- **仿真审计（A）抓到两个 bug**：`stratified_adv` 用 `np.empty_like` 后 `+=`（未初始化累加，优势翻倍）；EB 的 `v̂` 用掩码数组求方差（低估 1.5–4×）。修复后 **`w=0` 时 EB 与 vanilla 逐位一致**，相图与大方向一致：模块 1 全程略差于 vanilla（−0.4~−1.3pp）、**EB 始终优于 fixed**、模块 2 在 ΔR≥12pp 翻正。
+- **B/C**：`0.3740` 是数字巧合（biTraj 三 seed 均值 vs 今天 vanilla seed-0）；题内采样方差在五个 checkpoint 上相同 ⇒ 排除"base 方差大"。
+- **D 独占 base avg@4 = 0.3695** ⇒ 按预注册边界（≤0.375）采用 avg@4；四个 checkpoint 相对 base 全在 **±1.6pp** 内 ⇒ **撤回"相对基座退化"与"复现 TACA −5.27pp"的断言**。
+- **C-1**：五环境统一口径表只覆盖 BFCL（部分）与 Math-Scaffold（完整）。
+- 全部作业结束，队列清空；本轮 GPU ≈ 1.7 h。
+
 ### 2027-01-03 凌晨（Track B 完成：EB 把干预量压到 1/5.8，avg@4 差 +0.45pp）
 
 - **训练期**：`TIM` 26.2% → **4.5%**、`MGM_sign` 9.9% → 1.8%、`dA_clean_assist` −0.121 → −0.025；`eb_weight` 均值 0.107、**30%（18/60）步数模块 1 完全关闭**、中位 τ̂² 0.0082 ⇒ **与 E125 仿真预测一致**。
