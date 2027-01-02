@@ -168,7 +168,9 @@ def main():
     ap.add_argument("--model", default="/seu_nvme/ogai/models/Qwen2.5-7B-Instruct")
     ap.add_argument("--arm", required=True,
                     choices=["vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched",
-                             "biStrat", "biFull"])
+                             "biStrat", "biFull", "biStratEB", "biFullEB"])
+    ap.add_argument("--eb-window-batches", type=int, default=5,
+                    help="sliding window (batches) for the EB tau^2 estimate")
     ap.add_argument("--scale-gamma", type=float, default=None,
                     help="pre-registered constant for scaleMatched (gamma_ref = 1 - TIM_ref); "
                          "required for the 6-arm table, see work order 2027-01-11 §2.1")
@@ -233,6 +235,7 @@ def main():
     tasks_all = load_tasks(str(MSH / "dataset/math_lighteval/train.parquet"),
                            args.prompts * 64, seed=args.seed)
     metrics, adapter_id = [], 0
+    eb_window = []                       # per-group (d, v); capped to K batches below
     for step in range(args.start_step, args.steps + 1):
         t0 = time.time()
         chunk = tasks_all[((step - 1) * args.prompts) % max(1, len(tasks_all) - args.prompts):][:args.prompts]
@@ -249,7 +252,10 @@ def main():
             chunk = [t for t in chunk for _ in range(args.g)][:args.prompts * args.g]
         lora = LoRARequest(f"{args.arm}{adapter_id}", adapter_id, str(ckpt))
         roll = rollout(llm, tok, args, lora, chunk)
-        info = apply_arm(roll, args.g, args.arm, scale_gamma=args.scale_gamma)
+        info = apply_arm(roll, args.g, args.arm, scale_gamma=args.scale_gamma,
+                         eb_window=eb_window)
+        if len(eb_window) > args.eb_window_batches * args.prompts:
+            del eb_window[:len(eb_window) - args.eb_window_batches * args.prompts]
         model.train(); opt.zero_grad()
         loss = token_loss(model, tok, roll)
         if not (loss == loss) or abs(loss) == float("inf"):
@@ -285,6 +291,8 @@ def main():
                "TIM": info.get("TIM"),
                "dA_clean_assist": info.get("dA_clean_assist"),
                "dA_clean_final": info.get("dA_clean_final"),
+               "eb_tau2": info.get("tau2"), "eb_weight": info.get("eb_weight"),
+               "eb_groups": info.get("eb_groups"), "eta_eb": info.get("eta_eb"),
                "n_clean_success": info.get("n_clean_success"),
                "R_hint": (sum(r["reward"] for r in roll if r.get("hinted"))
                           / max(1, sum(1 for r in roll if r.get("hinted")))),

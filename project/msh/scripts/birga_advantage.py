@@ -48,7 +48,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-ARMS = ("vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched", "biStrat", "biFull")
+ARMS = ("vanilla", "tacaAP", "biGroup", "biTraj", "scaleMatched", "biStrat", "biFull",
+        "biStratEB", "biFullEB")
 
 
 def group_normalise(rewards):
@@ -172,17 +173,40 @@ def dual_axis(rollouts):
     }
 
 
-def apply_arm(rollouts, g, arm, scale_gamma=None):
+def apply_arm(rollouts, g, arm, scale_gamma=None, eb_window=None):
     """Fill ``adv`` in place for one arm and return the diagnostics dict.
 
     ``scale_gamma`` is the pre-registered constant for ``scaleMatched``; it is
     the only supported mode for the 6-arm table (see module docstring).
+    ``eb_window`` is a mutable list of past per-group (d, v) pairs used by the
+    ``biStratEB`` / ``biFullEB`` arms; the current batch is appended to it.
     """
     assert arm in ARMS, arm
     groups = [rollouts[i:i + g] for i in range(0, len(rollouts), g)]
     _set_vanilla_reference(groups)
     stratified = arm in ("biStrat", "biFull")
-    for grp in groups:
+    eb = arm in ("biStratEB", "biFullEB")
+    eb_info = {}
+    if eb:
+        from scripts.eb import (batch_stats, eb_weight, eta_from_weight, shrink_baselines,
+                                window_tau2)
+        if eb_window is None:
+            eb_window = []
+        eb_window.extend(batch_stats(rollouts, g))
+        tau2, v_bar = window_tau2(eb_window)
+        w = eb_weight(tau2, v_bar)
+        eb_info = {"tau2": tau2, "eb_weight": w, "eb_groups": len(eb_window),
+                   "eta_eb": eta_from_weight(w, g // 2), "v_bar": v_bar}
+        for grp in groups:
+            mu, mu_g = shrink_baselines(grp, w)
+            R = [r["reward"] for r in grp]
+            sd = (sum((x - mu_g) ** 2 for x in R) / len(R)) ** 0.5
+            for r in grp:
+                base = (r["reward"] - mu[bool(r.get("hinted"))]) / sd if sd > 0 else 0.0
+                r["base_adv"] = base
+                for t in r["turns"]:
+                    t["adv"] = base
+    for grp in ([] if eb else groups):
         if stratified:
             mu, mu_g = stratified_baseline(grp)
             R = [r["reward"] for r in grp]
@@ -212,7 +236,7 @@ def apply_arm(rollouts, g, arm, scale_gamma=None):
         for grp in groups:
             info["shifts"].append({"err": _shift(grp, "err", "down")})
             info["shifts"][-1]["rec"] = _shift(grp, "rec", "up")
-    elif arm in ("biTraj", "biFull"):
+    elif arm in ("biTraj", "biFull", "biFullEB"):
         for r in rollouts:
             a = r["base_adv"]
             for t in r["turns"]:
@@ -245,6 +269,7 @@ def apply_arm(rollouts, g, arm, scale_gamma=None):
                 t["adv"] = t["adv"] * gamma
 
     info["removed_mass_share"] = _removed_share(rollouts)
+    info.update(eb_info)
     info.update(dual_axis(rollouts))
     return info
 

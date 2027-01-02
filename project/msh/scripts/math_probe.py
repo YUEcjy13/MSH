@@ -373,6 +373,9 @@ def main():
     ap.add_argument("--top-k", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--rprefix-position", choices=["prompt", "first_tool"], default="prompt")
+    ap.add_argument("--hint-kind", choices=["none", "milestone", "code"], default="none",
+                    help="work order 2027-01-13 P0-3: hand over a computable intermediate "
+                         "quantity instead of prose; injected on even group members")
     ap.add_argument("--dump-traj", type=int, default=0,
                     help="store the first N trajectories verbatim for manual inspection")
     ap.add_argument("--rprefix-frac", type=float, default=0.0,
@@ -396,7 +399,11 @@ def main():
               trust_remote_code=True, disable_log_stats=True)
 
     n_tasks = args.prompts * args.g
-    tasks = load_tasks(args.data, n_tasks, args.seed)
+    # The computable-hint candidates need a larger pool: only ~25-33% of solutions
+    # contain a usable computed intermediate, and every group must carry one, else
+    # the hint contrast is diluted by all-clean groups.
+    pool = n_tasks * 5 if args.hint_kind != "none" else n_tasks
+    tasks = load_tasks(args.data, pool, args.seed)
     tasks = [t for t in tasks for _ in range(args.g)][:n_tasks]
     rprefix_mode = getattr(args, "rprefix_position", "prompt")
     if args.rprefix_frac > 0 and rprefix_mode == "first_tool":
@@ -435,6 +442,26 @@ def main():
                 new_tasks.append({**t, "rprefix_injected": False, "rprefix_text": None})
         tasks = new_tasks
         print(f"[rprefix] injected {injected}/{len(tasks)}", flush=True)
+    if args.hint_kind != "none":
+        from scripts.hints_v2 import build_hint
+        base = load_tasks(args.data, pool, args.seed)
+        keep, groups = [], 0
+        for t in base:
+            if groups >= args.prompts:
+                break
+            h = build_hint(args.hint_kind, t)
+            if not h:
+                continue
+            groups += 1
+            for j in range(args.g):
+                if j % 2 == 0:
+                    keep.append({**t, "question": t["question"] + "\n\n" + h,
+                                 "rprefix_injected": True, "rprefix_text": h})
+                else:
+                    keep.append({**t, "rprefix_injected": False, "rprefix_text": None})
+        tasks = keep
+        print(f"[hint/{args.hint_kind}] filled {groups}/{args.prompts} groups "
+              f"from a pool of {len(base)}", flush=True)
     dumps = [] if args.dump_n else None
     state, wall, ntok = run(llm, tok, tasks, args, args.temperature, dumps)
     res = summarise(state, args, wall, ntok)
