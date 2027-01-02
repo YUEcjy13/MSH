@@ -1762,6 +1762,13 @@ proxy_off() { unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PR
 - 建立工作目录 `/home/work/rsi`（code/dataset/document/paper/model/project），确定目录存放规则。
 - 摸排开发机存储、GPU、网络情况（见 §1），建立本文件。
 
+### 2027-01-02 深夜（S-2 两个可计算 hint 均未过门；Track B 已提交）
+
+- **S-2（job 2145184，各 512 eps）**：`milestone` ΔR **+0.4pp**（z=0.09）、`code` ΔR **−7.0pp**（z=−1.72）⇒ 两个候选都没过 ΔR≥+15pp、z≥4 的门控，`code` 方向为负。
+- **8 个 prompt 型脚手架并排看：无一达到 ΔR≥+10pp 且 z≥3** ⇒ 稳定的零结果，可写成边界条件："prompt 型提示改变 token 分布（TIM 26–33%），但不改变组内奖励结构"。
+- **Track B 已提交**（job 2145190 `biStrat` vs `biStratEB`，60 步 prompt 50%；评测 2145193 链式：曲线 500×1 + 终态 avg@4），预算约 18 GPU·h。
+- `math_eval` 新增 `--samples`（avg@N），并继续落盘逐题分数。
+
 ### 2027-01-02 晚（工作单 01-12 / 01-13：E120 收尾 + EB 仿真与实现 + 可计算 hint 探针）
 
 - **E120 收尾**：seed-1 续训跑完（61–200）。两 seed × 200 步终态配对差 −1.20pp / +3.40pp，**合并 +1.10pp（SE 1.84，t=0.60）⇒ 无分叉**；四格全部低于基座 0.410。
